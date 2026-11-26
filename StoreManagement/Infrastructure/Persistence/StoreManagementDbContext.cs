@@ -3,14 +3,16 @@ using Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 using Hampcoders.Electrolink.API.Analytics.Infrastructure.Persistence.EFC.Reports;
 using Hampcoders.Electrolink.API.Analytics.Infrastructure.Persistence.EFC.Planning;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
+using Hampcoders.Electrolink.API.IoTDevices.Infrastructure.Persistence;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Microsoft.EntityFrameworkCore;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 
 namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 
-// Store-centric model (stores, telemetry, alerts, notification routes, kitchen operations, energy planning, compliance,
-// audit trail); schema from its EF migrations.
+// Store-centric model (stores, IoT devices, telemetry, alerts, notification routes, kitchen operations, energy planning,
+// compliance, audit trail); schema from its EF migrations.
 public sealed class StoreManagementDbContext(DbContextOptions<StoreManagementDbContext> options) : DbContext(options)
 {
     public DbSet<Alert> Alerts => Set<Alert>();
@@ -19,6 +21,7 @@ public sealed class StoreManagementDbContext(DbContextOptions<StoreManagementDbC
     public DbSet<ElectricalEquipment> Equipment => Set<ElectricalEquipment>();
 
     public DbSet<EquipmentDeviceBinding> DeviceBindings => Set<EquipmentDeviceBinding>();
+    public DbSet<Device> Devices => Set<Device>();
     public DbSet<EquipmentMeasurement> Measurements => Set<EquipmentMeasurement>();
     public DbSet<StoreNotificationPreference> NotificationPreferences => Set<StoreNotificationPreference>();
     public DbSet<AlertDispatch> AlertDispatches => Set<AlertDispatch>();
@@ -55,6 +58,7 @@ public sealed class StoreManagementDbContext(DbContextOptions<StoreManagementDbC
         modelBuilder.MapKitchenOperations();
         modelBuilder.MapEnergyPlanning();
         modelBuilder.MapCompliance();
+        modelBuilder.MapIoTDevices();
         modelBuilder.HasDefaultSchema("store_management");
         var stores = modelBuilder.Entity<Store>();
         stores.ToTable("stores");
@@ -97,12 +101,9 @@ public sealed class StoreManagementDbContext(DbContextOptions<StoreManagementDbC
         bindings.Property(b => b.OwnerUserId).HasConversion(id => id.Value, value => UserId.From(value)).HasMaxLength(100).IsRequired();
         bindings.Property(b => b.DeviceId).HasMaxLength(100).IsRequired();
         bindings.Property(b => b.SerialNumber).HasMaxLength(200).IsRequired();
-        bindings.Property(b => b.EdgeDeviceId).HasMaxLength(200).IsRequired();
-        bindings.Property(b => b.LegacyPropertyId).HasMaxLength(100).IsRequired();
-        bindings.Property(b => b.AuthorizedProfileId).HasMaxLength(100).IsRequired();
         bindings.HasIndex(b => b.EquipmentId).IsUnique();
         bindings.HasIndex(b => b.DeviceId).IsUnique();
-        bindings.HasIndex(b => b.EdgeDeviceId).IsUnique();
+        bindings.HasOne<Device>().WithMany().HasForeignKey(b => b.DeviceId).OnDelete(DeleteBehavior.Restrict);
         bindings.HasOne<ElectricalEquipment>().WithMany().HasForeignKey(b => b.EquipmentId).OnDelete(DeleteBehavior.Restrict);
         var measurements = modelBuilder.Entity<EquipmentMeasurement>();
         measurements.ToTable("measurements");

@@ -1,7 +1,5 @@
 using System.Security.Claims;
-using Hampcoders.Electrolink.API.Processing.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
-using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Components;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Queries;
 using Hampcoders.Electrolink.API.Processing.Domain.Services;
@@ -87,18 +85,12 @@ public class DeviceMonitoringController(
     }
 
     [HttpGet("{deviceId}/relay/history")]
-    [AllowEdgeApiKey]
-    [RequireRelayHistoryDeviceAccess]
     [ApiDocOperation(Summary = "Get relay command history for device", OperationId = "GetRelayHistory")]
     [ProducesResponseType(typeof(RelayCommandHistoryResource), StatusCodes.Status200OK)]
     public async Task<ActionResult<RelayCommandHistoryResource>> GetRelayHistory(string deviceId, [FromServices] IDeviceAccessService access)
     {
-        // The machine channel is already scoped by [RequireRelayHistoryDeviceAccess]; a human needs access to the device itself.
-        if (HttpContext.Features.Get<EdgeApiKeyAuthenticationFeature>() is null)
-        {
-            if (ActorUserId is not { } actorUserId) return Unauthorized();
-            if (!await access.CanAccessDeviceAsync(actorUserId, deviceId)) return ResourceNotFound();
-        }
+        if (ActorUserId is not { } actorUserId) return Unauthorized();
+        if (!await access.CanAccessDeviceAsync(actorUserId, deviceId)) return ResourceNotFound();
 
         var commands = await queryService.Handle(new GetRelayCommandHistoryQuery(deviceId));
         return Ok(RelayHistoryResourceFromEntityAssembler.ToResourceFromEntities(deviceId, commands));

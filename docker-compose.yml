@@ -48,14 +48,9 @@ services:
       # HS256 requiere >= 32 caracteres (Program.cs:166-167).
       TokenSettings__Secret: "${TOKEN_SECRET:-dev-only-secret-change-me-32-chars-min}"
 
-      # --- Edge API ---------------------------------------------------------
-      # RequireEdgeApiKey compara este valor con el header X-Api-Key.
-      EdgeApi__ApiKey: "${EDGE_API_KEY:-dev-edge-key}"
-      # F-09: estas listas se leen en código pero faltaban en appsettings.json.
-      # Vacías = el edge recibe 403 en todo (fail-closed). Descomenta y ajusta
-      # los IDs de dispositivo que quieras autorizar:
-      # EdgeApi__EquipmentReadings__AllowedDeviceIds__0: "dev-edge-0001"
-      # EdgeApi__RelayHistory__AllowedDeviceIds__0: "dev-edge-0001"
+      # --- Clave interna (POST /api/v1/alerts/dispatch, cabecera X-Internal-Key) ---
+      InternalApi__Key: "${INTERNAL_API_KEY:-dev-internal-key}"
+      # Los ESP32 se autentican con su propia X-Device-Key (POST /api/v1/stores/{storeId}/devices).
 
       # --- Proveedores externos (desactivados en local) ---------------------
       # Implementaciones Null* → la API arranca sin credenciales de terceros.

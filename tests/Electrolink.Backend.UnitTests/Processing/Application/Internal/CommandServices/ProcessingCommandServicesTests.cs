@@ -16,7 +16,6 @@ using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
 using Hampcoders.Electrolink.API.StoreManagement.Application;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 using MediatR;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Electrolink.Backend.UnitTests.Processing.ProcessingTestData;
 
@@ -705,107 +704,5 @@ public class RelayCommandServiceTests
 
         // Assert
         Assert.Equal(expected, relay.Status);
-    }
-}
-
-public class OfflineReadingsSyncCommandServiceTests
-{
-    private readonly Fake<IEquipmentTelemetryRepository> _telemetry = new();
-    private readonly Fake<IDeviceReadingStreamCommandService> _legacy = new();
-
-    private OfflineReadingsSyncCommandService CreateSut() => new(
-        new EquipmentTelemetryService(null!, _telemetry.Object, null!, new ConfigurationBuilder().Build(), Alerts()), _legacy.Object,
-        NullLogger<OfflineReadingsSyncCommandService>.Instance);
-
-    private static AlertMaterializer Alerts() => new(new Fake<IAlertRepository>().Object, new Fake<IAlertDispatcher>().Object,
-        new Fake<IMediator>().Object, new Fake<IOnDutyWorkerPort>().Object, NullLogger<AlertMaterializer>.Instance);
-
-    private static OfflineReading Reading(string id, DateTime? at = null, string device = Device) =>
-        new(device, id, at ?? DateTime.UtcNow, 220, 5, 0.95f, 60, "EdgeBufferReplay", null);
-
-    [Fact]
-    public async Task Handle_WithoutReadings_ThrowsArgumentException()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(new SyncOfflineReadingsBatchCommand("panel-1", []), CancellationToken.None);
-
-        // Assert
-        await Assert.ThrowsAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_WithReadingMissingId_ThrowsArgumentException()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(new SyncOfflineReadingsBatchCommand("panel-1", [Reading(" ")]), CancellationToken.None);
-
-        // Assert
-        await Assert.ThrowsAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_UnboundDeviceReadings_ReplaysThroughLegacyStreamInChronologicalOrder()
-    {
-        // Arrange
-        var now = DateTime.UtcNow;
-        _legacy.Returns(nameof(IDeviceReadingStreamCommandService.Handle), true);
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new SyncOfflineReadingsBatchCommand("panel-1", [Reading("rd-2", now), Reading("rd-1", now.AddMinutes(-5))]),
-            CancellationToken.None);
-
-        // Assert
-        Assert.Equal((2, 2, "panel-1"), (result.Received, result.Accepted, result.PanelId));
-        Assert.Equal(["rd-1", "rd-2"], _legacy.Calls.Select(c => c.Arg<IngestDeviceReadingCommand>().ReadingId));
-    }
-
-    [Fact]
-    public async Task Handle_WhenLegacyStreamRejectsReading_ReportsRejection()
-    {
-        // Arrange
-        _legacy.Returns(nameof(IDeviceReadingStreamCommandService.Handle), false);
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new SyncOfflineReadingsBatchCommand(null, [Reading("rd-1")]), CancellationToken.None);
-
-        // Assert
-        Assert.Equal((1, EdgeReadingOutcome.Rejected), (result.Rejected, result.Results.Single().Status));
-    }
-
-    [Fact]
-    public async Task Handle_WhenLegacyDeviceIsUnknown_ReportsRejectionWithReason()
-    {
-        // Arrange
-        _legacy.Throws(nameof(IDeviceReadingStreamCommandService.Handle), new KeyNotFoundException("Device dev-1 is not registered."));
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new SyncOfflineReadingsBatchCommand(null, [Reading("rd-1")]), CancellationToken.None);
-
-        // Assert
-        Assert.Equal("Device dev-1 is not registered.", result.Results.Single().Reason);
-    }
-
-    [Fact]
-    public async Task Handle_WhenDeviceHasAnotherIdentity_RejectsWithoutLegacyReplay()
-    {
-        // Arrange
-        _telemetry.Returns(nameof(IEquipmentTelemetryRepository.HasOtherIdentity), true);
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new SyncOfflineReadingsBatchCommand(null, [Reading("rd-1")]), CancellationToken.None);
-
-        // Assert
-        Assert.Equal(1, result.Rejected);
-        Assert.Empty(_legacy.Calls);
     }
 }

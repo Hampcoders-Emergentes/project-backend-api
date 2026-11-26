@@ -77,7 +77,8 @@ public sealed class AuditLoggingMiddleware(RequestDelegate next, AuditLogQueue q
             var code = threw && !context.Response.HasStarted ? StatusCodes.Status500InternalServerError : context.Response.StatusCode;
             var isAuthentication = AuthenticationPrefixes.Any(p => request.Path.StartsWithSegments(p));
             var denied = code is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden;
-            var isMachine = context.Features.Get<EdgeApiKeyAuthenticationFeature>() != null;
+            // Successful machine traffic (1 Hz telemetry, internal dispatch) is not audited; its failures are.
+            var isMachine = context.Features.Get<Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.MachineAuthenticationFeature>() != null;
             var isRead = HttpMethods.IsGet(request.Method);
             var sensitiveRead = request.Path.Value?.EndsWith("/download", StringComparison.OrdinalIgnoreCase) == true;
             var includeReads = configuration.GetValue("Audit:IncludeReads", false);

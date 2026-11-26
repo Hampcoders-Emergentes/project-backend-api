@@ -12,8 +12,6 @@ public sealed class EquipmentTelemetryRepository(StoreManagementDbContext contex
     public Task<EquipmentDeviceBinding?> ByDevice(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.DeviceId == id, ct);
     public async Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct) =>
         (await context.Equipment.AsNoTracking().SingleOrDefaultAsync(e => e.Id == equipmentId, ct) ?? throw new HierarchyNotFoundException()).Thresholds;
-    public Task<bool> HasOtherIdentity(string id, CancellationToken ct) => context.DeviceBindings.AnyAsync(b => b.DeviceId == id || b.SerialNumber == id, ct);
-    public Task<EquipmentDeviceBinding?> ByEdgeId(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.EdgeDeviceId == id, ct);
     public Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct) =>
         context.Measurements.AsNoTracking().SingleOrDefaultAsync(r => r.BindingId == bindingId && r.ReadingId == readingId, ct);
     public Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct) => context.Measurements.AsNoTracking()

@@ -8,8 +8,9 @@ namespace Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 public sealed record EquipmentStatusRow(string EquipmentId, string Name, string AreaId, string AreaName, bool IsBound,
     int DisconnectionThresholdMin, DateTime? LastCapturedAtUtc, string? LastAnomalyType);
 
-/// <summary>Sensor linked to an equipment.</summary>
-public sealed record SensorBindingRow(string BindingId, string DeviceId, string SerialNumber, string EdgeDeviceId, DateTime LinkedAtUtc);
+/// <summary>Sensor linked to an equipment, with the device's heartbeat-based connectivity.</summary>
+public sealed record SensorBindingRow(string BindingId, string DeviceId, string SerialNumber, DateTime LinkedAtUtc,
+    string DeviceConnectionState, DateTime? DeviceLastSeenAtUtc);
 
 /// <summary>
 ///     Live view of one equipment: limits, sensor, latest measurement (by capture time) and the last time any

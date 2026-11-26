@@ -10,8 +10,6 @@ public interface IEquipmentTelemetryRepository
     Task<EquipmentDeviceBinding?> ByDevice(string deviceId, CancellationToken ct);
     /// <summary>Persisted thresholds of the equipment (the single source for anomaly evaluation).</summary>
     Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct);
-    Task<bool> HasOtherIdentity(string id, CancellationToken ct);
-    Task<EquipmentDeviceBinding?> ByEdgeId(string edgeId, CancellationToken ct);
     Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct);
     Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct);
     Task<List<EquipmentMeasurement>> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,

@@ -2,7 +2,7 @@ using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Hampcoders.Electrolink.API.AlertManagement.Application;
-using Hampcoders.Electrolink.API.Processing.Infrastructure.Pipeline.Middleware.Attributes;
+using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.StoreManagement.Application;
 using Microsoft.AspNetCore.Mvc;
 namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;
@@ -11,13 +11,13 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;
 public sealed record DispatchAlertResource([Required, StringLength(70)] string AlertId);
 
 /// <summary>
-///     Internal dispatch trigger for the ingestion pipeline (X-Api-Key). Re-sends a stored alert to in-app clients and
+///     Internal dispatch trigger for trusted services (X-Internal-Key, see InternalApi:Key). Re-sends a stored alert to in-app clients and
 ///     queues the external routes the store requires that were not queued yet; safe to call repeatedly.
 /// </summary>
 [ApiController]
 [Route("api/v1/alerts/dispatch")]
 [Produces("application/json")]
-[RequireEdgeApiKey]
+[RequireInternalApiKey]
 public sealed class AlertDispatchController(AlertService alerts) : ControllerBase
 {
     [HttpPost]

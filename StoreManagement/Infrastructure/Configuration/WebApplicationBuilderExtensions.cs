@@ -24,7 +24,7 @@ public static class WebApplicationBuilderExtensions
         services.AddScoped<IStoreHierarchyRepository, StoreHierarchyRepository>();
         services.AddScoped<StoreHierarchyService>();
         services.AddScoped<IEquipmentTelemetryRepository, EquipmentTelemetryRepository>();
-        services.AddScoped<IDeviceLinkAuthority, ExistingAssetsDeviceLinkAuthority>();
+        services.AddScoped<IDeviceLinkAuthority, DeviceRegistryLinkAuthority>();
         services.AddScoped<EquipmentTelemetryService>();
         services.AddScoped<IAlertRepository, AlertRepository>();
         services.AddScoped<AlertMaterializer>();

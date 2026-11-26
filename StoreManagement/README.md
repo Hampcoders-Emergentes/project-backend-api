@@ -47,15 +47,17 @@ Requieren la identidad humana IAM y acceso a toda la ascendencia del equipo. Act
 
 La autoridad verifica, en lectura: UserId → perfil Active y sujeto HomeOwner/Company activo mediante contratos Profiles; dispositivo Assets Installed; AssignedPropertyId de propiedad activa/no archivada del mismo ClientIdentity. ID interno y serie proceden del mismo agregado; el ID Edge debe ser exactamente uno de esos dos y no colisionar con otra identidad Assets. No se equipara StoreId con PropertyId ni se modifica la instalación heredada. Es legitimidad lógica para el vínculo, no prueba de traslado/instalación física en el nuevo local.
 
-### Entrada de máquina conservada
+### Entrada de dispositivos (ESP32 / Wokwi)
 
-Se conservan `POST /api/v1/iot/edge/readings`, el cuerpo IngestReadingResource y `GET /api/v1/iot/edge/devices/{deviceId}/thresholds`. La clave válida sigue siendo obligatoria. Para un ID vinculado, el nuevo servicio exige además coincidencia exacta en `EdgeApi:EquipmentReadings:AllowedDeviceIds` y vuelve a comprobar la autoridad actual del vínculo. Lista ausente/vacía → 403 para vinculados. No se cambió appsettings/.env ni se habilitaron IDs reales.
+Los ESP32 envían HTTPS directamente, autenticados con su propia cabecera `X-Device-Key: <deviceId>.<secreto>`. El gerente registra cada dispositivo en `POST /api/v1/stores/{storeId}/devices` (la clave se devuelve una sola vez; `POST .../{deviceId}/key-rotation` emite otra y anula la anterior) y lo vincula a un equipo con `POST .../equipment/{equipmentId}/device-binding` (`{ "deviceId": "dev-…" }`, mismo local y mismo titular). Rutas del dispositivo:
 
-Una clave global autentica el canal, no identifica un gateway. Todos sus poseedores comparten el alcance configurado. Esta lista es independiente de RelayHistory:AllowedDeviceIds; no modifica relay/history ni acredita compatibilidad del Edge desplegado con ese flujo.
+- `POST /api/v1/devices/me/readings`: una lectura; reenvío idéntico → 204 sin otra fila, mismo readingId con otros valores → 409.
+- `POST /api/v1/devices/me/readings/batch`: hasta 1000 lecturas acumuladas sin conexión; resultado por lectura ACCEPTED/DUPLICATE/CONFLICT/REJECTED.
+- `POST /api/v1/devices/me/heartbeat`: latido en reposo (cada petición autenticada ya cuenta como latido).
+- `GET /api/v1/devices/me/thresholds`: umbrales del equipo vinculado.
 
-El ID Edge canónico está separado del ID interno y la serie. Un alias alternativo de un dispositivo ya vinculado se rechaza y no cae al legado. Un ID reservado en el alcance nuevo pero sin vínculo también se rechaza. IDs no vinculados ni reservados conservan el flujo heredado; sus defaults demo y otros riesgos previos **no quedan corregidos o aceptados** por M3.2. Para el recorrido vinculado no se crea stream, propietario, Property o vínculo demo.
+La identidad sale de la clave, no del cuerpo: un `deviceId` en el cuerpo que no coincide → 400. Dispositivo sin vínculo → 409; dado de baja o con serie distinta a la del vínculo → 401/403. Sin conexión durante más de `IoT:OfflineAfterSeconds` (30 s) el dispositivo pasa a OFFLINE y `sensors/connectivity` lo muestra DISCONNECTED.
 
-Misma lectura (BindingId, ReadingId) con payload equivalente y captura UTC normalizada → 204 sin otro registro. El mismo ID con valores/origen distintos → 409 sin sobrescribir. No se promete deduplicación distribuida; la clave compuesta impide dos filas lógicas, pero las carreras de base/concurrencia no se ejecutaron. Un error SQL distinto de unicidad no se convierte en éxito.
 
 ### Medición y detección
 

@@ -9,8 +9,8 @@ using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Mi
 namespace Hampcoders.Electrolink.API.StoreManagement.Interfaces.REST;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record LinkEquipmentDeviceResource([Required, StringLength(100)] string DeviceId,
-    [Required, StringLength(200)] string EdgeDeviceId);
+/// <param name="DeviceId">Id of an active device registered to the same store (see /stores/{storeId}/devices).</param>
+public sealed record LinkEquipmentDeviceResource([Required, StringLength(36)] string DeviceId);
 
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}")]
@@ -18,7 +18,7 @@ public sealed class EquipmentDeviceController(EquipmentTelemetryService telemetr
 {
     [HttpPost("device-binding")]
     public Task<ActionResult<DeviceBindingResource>> Link(string storeId, string areaId, string equipmentId, LinkEquipmentDeviceResource body) =>
-        Execute(actor => telemetry.Link(actor, storeId, areaId, equipmentId, body.DeviceId, body.EdgeDeviceId, HttpContext.RequestAborted),
+        Execute(actor => telemetry.Link(actor, storeId, areaId, equipmentId, body.DeviceId, HttpContext.RequestAborted),
             value => CreatedAtAction(nameof(GetBinding), new { storeId, areaId, equipmentId }, value));
     [HttpGet("device-binding")]
     public Task<ActionResult<DeviceBindingResource>> GetBinding(string storeId, string areaId, string equipmentId) =>

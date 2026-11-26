@@ -28,9 +28,10 @@ public sealed record StoreElectricalGridStatusResource(string StoreId, DateTime 
     double? AverageVoltage, double? MinVoltage, double? MaxVoltage, double? AveragePowerFactor, double? AverageFrequency,
     double? MaxLeakageCurrentAmps, IReadOnlyDictionary<string, int> RiskLevelCounts, IReadOnlyList<GridEquipmentResource> Equipment);
 
-/// <param name="Status">CONNECTED or DISCONNECTED (no telemetry received within the equipment's disconnection threshold).</param>
-/// <param name="LastTelemetryReceivedAtUtc">Heartbeat: last time any reading from the sensor reached the platform.</param>
-public sealed record SensorConnectivityResource(string SensorId, string SerialNumber, string EdgeDeviceId, string EquipmentId,
+/// <param name="Status">CONNECTED while the device's heartbeats keep it ONLINE; DISCONNECTED once it has been silent for
+/// longer than the offline window (IoT:OfflineAfterSeconds, 30 s by default) or has never been seen.</param>
+/// <param name="LastTelemetryReceivedAtUtc">Last heartbeat: the latest authenticated request from the device (readings included).</param>
+public sealed record SensorConnectivityResource(string SensorId, string SerialNumber, string EquipmentId,
     string EquipmentName, string AreaId, string AreaName, string Status, DateTime? LastTelemetryReceivedAtUtc,
     DateTime? LastReadingCapturedAtUtc, long? SecondsSinceLastTelemetry, int DisconnectionThresholdMin, DateTime LinkedAtUtc);
 
@@ -95,10 +96,11 @@ public sealed class StoreOperationsService(StoreHierarchyService hierarchy, ISto
         var sensors = rows.Where(r => r.Sensor != null).Select(r =>
         {
             var threshold = r.Thresholds.DisconnectionThresholdMin;
-            var connected = r.LastReceivedAtUtc != null && now - r.LastReceivedAtUtc.Value <= TimeSpan.FromMinutes(threshold);
-            return new SensorConnectivityResource(r.Sensor!.DeviceId, r.Sensor.SerialNumber, r.Sensor.EdgeDeviceId, r.EquipmentId,
-                r.Name, r.AreaId, r.AreaName, connected ? "CONNECTED" : "DISCONNECTED", r.LastReceivedAtUtc, r.Last?.CapturedAtUtc,
-                r.LastReceivedAtUtc == null ? null : (long)Math.Max(0, (now - r.LastReceivedAtUtc.Value).TotalSeconds),
+            var connected = r.Sensor!.DeviceConnectionState == Hampcoders.Electrolink.API.IoTDevices.Domain.Model.DeviceConnectionState.Online;
+            var lastHeartbeat = r.Sensor.DeviceLastSeenAtUtc ?? r.LastReceivedAtUtc;
+            return new SensorConnectivityResource(r.Sensor.DeviceId, r.Sensor.SerialNumber, r.EquipmentId,
+                r.Name, r.AreaId, r.AreaName, connected ? "CONNECTED" : "DISCONNECTED", lastHeartbeat, r.Last?.CapturedAtUtc,
+                lastHeartbeat == null ? null : (long)Math.Max(0, (now - lastHeartbeat.Value).TotalSeconds),
                 threshold, r.Sensor.LinkedAtUtc);
         }).OrderBy(s => s.Status == "CONNECTED" ? 1 : 0).ThenBy(s => s.AreaName, StringComparer.Ordinal)
             .ThenBy(s => s.EquipmentName, StringComparer.Ordinal).ToList();

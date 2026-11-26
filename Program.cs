@@ -22,6 +22,7 @@ using Hampcoders.Electrolink.API.Shared.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.IoTDevices.Infrastructure.Configuration;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Email;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
 using System.Text.Json.Serialization;
@@ -71,6 +72,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 });
 
 builder.AddStoreManagementContextService(connectionString);
+builder.Services.AddIoTDevices(builder.Configuration);
 
 // OpenAPI document (built in) rendered by Scalar at /scalar/v1; spec at /openapi/v1.json
 builder.Services.AddOpenApi("v1", options =>
@@ -177,12 +179,6 @@ builder.Logging.AddConsole();
 
 var app = builder.Build();
 
-// The edge allowlists fail closed, so an empty one would otherwise surface only as 403s at request time.
-foreach (var allowlistKey in new[] { "EdgeApi:EquipmentReadings:AllowedDeviceIds", "EdgeApi:RelayHistory:AllowedDeviceIds" })
-{
-    if (!app.Configuration.GetSection(allowlistKey).GetChildren().Any(entry => !string.IsNullOrWhiteSpace(entry.Value)))
-        app.Logger.LogWarning("{AllowlistKey} has no device IDs: edge requests it guards will get 403. Use indexed entries ({AllowlistKey}:0).", allowlistKey, allowlistKey);
-}
 
 // DB schema. AppDbContext is created from its current model (EnsureCreated): it only acts on an empty database
 // and never updates an existing one. It must run first: once any table exists it skips everything.

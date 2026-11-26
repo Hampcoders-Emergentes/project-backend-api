@@ -3,6 +3,7 @@ using Hampcoders.Electrolink.API.IAM.Domain.Model.Queries;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.IAM.Domain.Services;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.ErrorHandling;
 
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Components;
@@ -24,19 +25,37 @@ public class RequestAuthorizationMiddleware(RequestDelegate next)
             return;
         }
 
-        // Machine access must be explicit. Human filters/policies still need the loaded user,
-        // even when the request also carries a valid Edge key.
-        var apiKey = context.Request.Headers["X-Api-Key"].FirstOrDefault();
-        if (AllowsEdgeApiKey(endpoint) && !string.IsNullOrEmpty(apiKey))
+        // Machine endpoints accept only their own credential; a human token never unlocks them, and they never fall back to one.
+        if (endpoint?.Metadata.GetMetadata<RequireDeviceKeyAttribute>() is not null)
         {
-            var config = context.RequestServices.GetRequiredService<IConfiguration>();
-            var configuredKey = config["EdgeApi:ApiKey"];
-            if (EdgeApiKeyComparer.Matches(apiKey, configuredKey))
+            var presented = context.Request.Headers[RequireDeviceKeyAttribute.HeaderName].FirstOrDefault();
+            var device = string.IsNullOrEmpty(presented)
+                ? null
+                : await context.RequestServices.GetRequiredService<IDeviceCredentialAuthenticator>()
+                    .AuthenticateAsync(presented, context.RequestAborted);
+            if (device is null)
             {
-                context.Features.Set(new EdgeApiKeyAuthenticationFeature());
-                await next(context);
+                await ApiProblemDetails.WriteAsync(context, StatusCodes.Status401Unauthorized, "A valid device key is required.");
                 return;
             }
+            context.Features.Set(new MachineAuthenticationFeature(MachineAuthenticationFeature.Device, device.DeviceId));
+            context.Items[AuthenticatedDevice.ItemKey] = device;
+            await next(context);
+            return;
+        }
+
+        if (endpoint?.Metadata.GetMetadata<RequireInternalApiKeyAttribute>() is not null)
+        {
+            var presented = context.Request.Headers[RequireInternalApiKeyAttribute.HeaderName].FirstOrDefault();
+            var configured = context.RequestServices.GetRequiredService<IConfiguration>()[RequireInternalApiKeyAttribute.ConfigurationKey];
+            if (!ApiKeyComparer.Matches(presented, configured))
+            {
+                await ApiProblemDetails.WriteAsync(context, StatusCodes.Status401Unauthorized, "A valid internal API key is required.");
+                return;
+            }
+            context.Features.Set(new MachineAuthenticationFeature(MachineAuthenticationFeature.Internal, "internal"));
+            await next(context);
+            return;
         }
 
         var token = context.Request.Headers["Authorization"].FirstOrDefault()?.Split(" ").Last();
@@ -80,14 +99,5 @@ public class RequestAuthorizationMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    private static bool AllowsEdgeApiKey(Endpoint? endpoint)
-    {
-        if (endpoint is null) return false;
-        var metadata = endpoint.Metadata;
-        return metadata.GetMetadata<AllowEdgeApiKeyAttribute>() is not null
-               && metadata.GetMetadata<AuthorizeAttribute>() is null
-               && metadata.GetMetadata<RequireAccessRoleAttribute>() is null
-               && metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() is null;
-    }
 
 }

@@ -11,17 +11,12 @@ public sealed class EquipmentDeviceBinding
     public UserId OwnerUserId { get; private set; } = null!;
     public string DeviceId { get; private set; } = null!;
     public string SerialNumber { get; private set; } = null!;
-    public string EdgeDeviceId { get; private set; } = null!;
-    public string LegacyPropertyId { get; private set; } = null!;
-    public string AuthorizedProfileId { get; private set; } = null!;
     public DateTime LinkedAtUtc { get; private set; }
     private EquipmentDeviceBinding() { }
-    public static EquipmentDeviceBinding Link(string equipmentId, UserId actor, string deviceId, string serial,
-        string edgeId, string propertyId, string profileId) => new()
+    public static EquipmentDeviceBinding Link(string equipmentId, UserId actor, string deviceId, string serial) => new()
     {
         Id = "binding-" + Guid.NewGuid().ToString("N"), EquipmentId = HierarchyValue.Id(equipmentId, "equipment-"),
-        OwnerUserId = actor, DeviceId = deviceId, SerialNumber = serial, EdgeDeviceId = edgeId,
-        LegacyPropertyId = propertyId, AuthorizedProfileId = profileId, LinkedAtUtc = DateTime.UtcNow
+        OwnerUserId = actor, DeviceId = deviceId, SerialNumber = serial, LinkedAtUtc = DateTime.UtcNow
     };
 }
 

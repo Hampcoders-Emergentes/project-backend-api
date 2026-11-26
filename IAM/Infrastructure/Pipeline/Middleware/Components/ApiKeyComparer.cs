@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Components;
 
-internal static class EdgeApiKeyComparer
+internal static class ApiKeyComparer
 {
     // FixedTimeEquals returns early when lengths differ, so both keys are hashed to a fixed length first.
     public static bool Matches(string? provided, string? expected) =>

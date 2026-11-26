@@ -18,6 +18,7 @@ public sealed class StoreDashboardReadRepository(StoreManagementDbContext contex
                                join s in context.Stores.AsNoTracking() on a.StoreId equals s.Id
                                where s.Id == storeId && s.OwnerUserId == actor
                                from b in context.DeviceBindings.AsNoTracking().Where(b => b.EquipmentId == e.Id).DefaultIfEmpty()
+                               from d in context.Devices.AsNoTracking().Where(d => b != null && d.Id == b.DeviceId).DefaultIfEmpty()
                                orderby a.Name, e.Name, e.Id
                                select new
                                {
@@ -26,8 +27,10 @@ public sealed class StoreDashboardReadRepository(StoreManagementDbContext contex
                                    e.Thresholds.MinPowerFactor, e.Thresholds.NominalFrequency, e.Thresholds.DisconnectionThresholdMin,
                                    e.Thresholds.NormalLimitAmps, e.Thresholds.AlertLimitAmps,
                                    BindingId = b == null ? null : b.Id, DeviceId = b == null ? null : b.DeviceId,
-                                   SerialNumber = b == null ? null : b.SerialNumber, EdgeDeviceId = b == null ? null : b.EdgeDeviceId,
-                                   LinkedAtUtc = b == null ? (DateTime?)null : b.LinkedAtUtc
+                                   SerialNumber = b == null ? null : b.SerialNumber,
+                                   LinkedAtUtc = b == null ? (DateTime?)null : b.LinkedAtUtc,
+                                   DeviceConnectionState = d == null ? null : d.ConnectionState,
+                                   DeviceLastSeenAtUtc = d == null ? null : d.LastSeenAtUtc
                                }).ToListAsync(ct);
         var bindingIds = equipment.Where(e => e.BindingId != null).Select(e => e.BindingId!).ToList();
         // Latest measurement per binding, in one query (ties on capture time resolved by reading id).
@@ -47,7 +50,8 @@ public sealed class StoreDashboardReadRepository(StoreManagementDbContext contex
             var thresholds = ThresholdConfig.Create(e.NominalVoltage, e.MaxConsumptionWatts, e.MaxCurrentAmps, e.MinPowerFactor,
                 e.NominalFrequency, e.DisconnectionThresholdMin, e.NormalLimitAmps, e.AlertLimitAmps);
             return new EquipmentLiveRow(e.Id, e.Name, e.AreaId, e.AreaName, thresholds,
-                e.BindingId == null ? null : new SensorBindingRow(e.BindingId, e.DeviceId!, e.SerialNumber!, e.EdgeDeviceId!, e.LinkedAtUtc!.Value),
+                e.BindingId == null ? null : new SensorBindingRow(e.BindingId, e.DeviceId!, e.SerialNumber!, e.LinkedAtUtc!.Value,
+                    e.DeviceConnectionState ?? Hampcoders.Electrolink.API.IoTDevices.Domain.Model.DeviceConnectionState.NeverSeen, e.DeviceLastSeenAtUtc),
                 last == null ? null : new EquipmentElectricalSnapshot(last.CapturedAtUtc, last.Voltage, last.Current, last.PowerFactor,
                     last.Frequency, last.LeakageCurrentAmps, last.AnomalyType, last.Severity, last.RelativeHumidityPercent,
                     last.PanelSurfaceMoistureDetected),
