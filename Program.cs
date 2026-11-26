@@ -13,16 +13,12 @@ using Hampcoders.Electrolink.API.Monitoring.Infrastructure.Interfaces.ASP.Config
 using Hampcoders.Electrolink.API.Planning.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.JSON;
-using Hampcoders.Electrolink.API.Analytics.Application.Internal.CommandServices;
-using Hampcoders.Electrolink.API.Processing.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Analytics.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Processing.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Npgsql;
 using Hampcoders.Electrolink.API.Shared.Infrastructure;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Configuration;
@@ -132,7 +128,6 @@ builder.Services.AddHostedService<OutboxProcessorBackgroundService>();
 builder.Services.AddHostedService<CleanupOrphanedFilesJob>();
 
 
-// Add Cortex Mediator for Event Handling
 
 builder.Services.AddAuthentication(options =>
     {
@@ -166,21 +161,10 @@ builder.Services.AddAuthentication(options =>
 // role change or tier change does not keep failing (stale-claims 401/403).
 builder.Services.AddCurrentClaimsRefresh();
 
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("PremiumOnly", policy =>
-        policy.Requirements.Add(new SubscriptionTierRequirement("PREMIUM", "ENTERPRISE")));
-    options.AddPolicy("EnterpriseOnly", policy =>
-        policy.Requirements.Add(new SubscriptionTierRequirement("ENTERPRISE")));
-});
+builder.Services.AddAuthorization();
 
-builder.Services.AddMediatR(
-    typeof(SubscriptionCommandService).Assembly,
-    typeof(TechnicianMetricsCommandService).Assembly,
-    typeof(DeviceReadingStreamCommandService).Assembly,
-    typeof(Hampcoders.Electrolink.API.Profiles.Application.Internal.CommandServices.ProfileCommandService).Assembly);
+builder.Services.AddMediatR(typeof(Program).Assembly);
 
-builder.Services.AddScoped<IAuthorizationHandler, SubscriptionTierHandler>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

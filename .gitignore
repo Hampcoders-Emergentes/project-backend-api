@@ -29,3 +29,6 @@ appsettings.Development.json
 
 # Cache folders
 *.cache
+
+# Static analysis output
+.sonarqube/

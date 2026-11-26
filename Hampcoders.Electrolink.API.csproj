@@ -33,7 +33,6 @@
         <!-- EntityFrameworkCore Database Persistence related packages -->
         <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational.Design" Version="1.1.6" />
         <PackageReference Include="NetTopologySuite" Version="2.6.0" />
         <!-- PostgreSQL Database Persistence related packages -->
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
@@ -56,30 +55,7 @@
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
         <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.19.2" />
         <PackageReference Include="Stripe.net" Version="48.3.0" />
-        <PackageReference Include="Cortex.Mediator" Version="1.6.1" />
         <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Analytics\Application\" />
-      <Folder Include="Analytics\Domain\" />
-      <Folder Include="Analytics\Infrastructure\" />
-      <Folder Include="Analytics\Interfaces\" />
-      <Folder Include="Assets\Application\Internal\OutboundServices\" />
-      <Folder Include="docs\apis\" />
-      <Folder Include="docs\output\" />
-      <Folder Include="Planning\Application\" />
-      <Folder Include="Planning\Domain\" />
-        <Folder Include="Subscriptions\" />
-        <Folder Include="tactical-docs\tactical\" />
-        <Folder Include="Processing\Application\" />
-        <Folder Include="Processing\Domain\" />
-        <Folder Include="Processing\Infrastructure\" />
-        <Folder Include="Processing\Interfaces\" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Content Include="Profiles\.DS_Store" />
     </ItemGroup>
 
     <ItemGroup>

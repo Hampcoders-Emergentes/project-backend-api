@@ -1,6 +1,5 @@
 ﻿using System.Text.Json;
 using MediatR;
-using Cortex.Mediator.Notifications;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Entities;
