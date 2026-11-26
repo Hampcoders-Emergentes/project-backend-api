@@ -1,0 +1,48 @@
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Email;
+using Hampcoders.Electrolink.API.Notifications.Application;
+using Hampcoders.Electrolink.API.Notifications.Domain.Model;
+using Hampcoders.Electrolink.API.Notifications.Domain.Repositories;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Dispatch;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Persistence;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime;
+using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
+
+namespace Hampcoders.Electrolink.API.Notifications.Infrastructure.Configuration;
+
+public static class NotificationsServiceCollectionExtensions
+{
+    /// <summary>Notifications: store routes, realtime hub, email/SMS/webhook channels with a durable, retried dispatch queue.</summary>
+    public static IServiceCollection AddNotifications(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddEmailDelivery(configuration);
+        services.AddScoped<IStoreNotificationPreferenceRepository, StoreNotificationPreferenceRepository>();
+        services.AddScoped<StoreNotificationPreferenceService>();
+        services.AddScoped<IStoreNotificationRoutesFacade, StoreNotificationRoutesFacade>();
+        // Hub payloads use the same enum policy as the REST API (member names, not numbers).
+        services.AddSignalR().AddJsonProtocol(options =>
+            options.PayloadSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+        services.AddScoped<IStoreRealtimeChannel, SignalRStoreRealtimeAdapter>();
+        services.AddScoped<IStoreManagerNotifier, StoreManagerNotifier>();
+        // Alert routing: persisted queue for external channels, read by the dispatch worker.
+        services.AddScoped<IAlertRoutingPolicyPort, StoreRoutingPolicyAdapter>();
+        services.AddScoped<IAlertDispatchRepository, AlertDispatchRepository>();
+        services.AddScoped<IAlertNotificationsFacade, AlertDispatcher>();
+        services.Configure<AlertProviderSettings>(configuration.GetSection("Notifications"));
+        services.Configure<CriticalEscalationSettings>(configuration.GetSection("Notifications:CriticalEscalation"));
+        services.AddScoped<IExternalAlertChannel, EmailAlertChannel>();
+        // Third-party providers: HTTP SMS gateway when configured (otherwise SMS are logged) and signed webhooks.
+        if (string.IsNullOrWhiteSpace(configuration["Notifications:Sms:GatewayUrl"]))
+            services.AddScoped<IExternalAlertChannel, LoggingSmsAlertChannel>();
+        else
+            services.AddScoped<IExternalAlertChannel, HttpSmsGatewayAlertChannel>();
+        services.AddHttpClient(nameof(HttpSmsGatewayAlertChannel));
+        services.AddHttpClient(WebhookAlertChannel.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddScoped<IExternalAlertChannel, WebhookAlertChannel>();
+        // GET /api/v1/notification-channels: DELIVERED vs LOG_ONLY per channel, derived from the registrations above.
+        services.AddScoped<INotificationChannelReadinessPort, NotificationChannelReadinessAdapter>();
+        services.AddScoped<NotificationChannelReadinessQueryService>();
+        services.AddHostedService<AlertDispatchWorker>();
+        return services;
+    }
+}

@@ -1,5 +1,6 @@
+using Hampcoders.Electrolink.API.IoTDevices.Interfaces.ACL;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Electrolink.Backend.UnitTests.TestDoubles;
-using Hampcoders.Electrolink.API.IoTDevices.Application;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Repositories;
 using Hampcoders.Electrolink.API.IoTDevices.Interfaces.Events;

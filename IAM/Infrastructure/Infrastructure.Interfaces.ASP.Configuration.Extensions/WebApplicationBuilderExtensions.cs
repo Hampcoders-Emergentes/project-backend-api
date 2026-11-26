@@ -1,4 +1,5 @@
-﻿using Hampcoders.Electrolink.API.IAM.Application.Internal.CommandServices;
+﻿using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
+using Hampcoders.Electrolink.API.IAM.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;

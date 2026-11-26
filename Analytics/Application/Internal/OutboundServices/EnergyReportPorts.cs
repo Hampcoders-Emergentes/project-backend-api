@@ -1,13 +1,7 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.ValueObjects;
-
 namespace Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 
-/// <summary>Outbound port: electricity tariff that applies to a store.</summary>
-public interface IUtilityRateProvider
-{
-    Task<UtilityRateSchedule> ForStore(string storeId, CancellationToken ct);
-}
 
 /// <summary>Outbound port: durable, time-limited storage of generated report files.</summary>
 public interface IEnergyReportStorage

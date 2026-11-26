@@ -1,5 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.ValueObjects;
 using Electrolink.Backend.UnitTests.TestDoubles;
 
 namespace Electrolink.Backend.UnitTests.Analytics.Application.Internal;

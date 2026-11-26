@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using System.Security.Cryptography;
 using System.Text;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;

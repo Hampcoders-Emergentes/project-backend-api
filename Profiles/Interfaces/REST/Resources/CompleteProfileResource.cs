@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
 using System.ComponentModel.DataAnnotations;
 
 namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;

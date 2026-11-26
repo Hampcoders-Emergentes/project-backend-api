@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.OpenApi;

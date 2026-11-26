@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 
 /// <summary>Public ACL of Profiles &amp; Preferences for other contexts.</summary>

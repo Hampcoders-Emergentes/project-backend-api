@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using MediatR;
 
 namespace Hampcoders.Electrolink.API.IoTDevices.Interfaces.Events;

@@ -1,4 +1,5 @@
-﻿using System.Runtime.Serialization;
+﻿using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+using System.Runtime.Serialization;
 
 namespace Hampcoders.Electrolink.API.Profiles.Domain.Model.Exceptions;
 

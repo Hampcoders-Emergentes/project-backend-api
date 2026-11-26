@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 
 /// <summary>

@@ -1,6 +1,5 @@
+using Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.StoreManagement.Interfaces.ACL;
-
 namespace Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 
 /// <summary>Store ownership checks through the StoreManagement ACL.</summary>

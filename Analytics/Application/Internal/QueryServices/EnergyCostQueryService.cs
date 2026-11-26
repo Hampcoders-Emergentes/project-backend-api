@@ -1,6 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.Enums;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Analytics.Domain.Services;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 

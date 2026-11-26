@@ -1,8 +1,7 @@
+using Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Repositories;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.StoreManagement.Interfaces.ACL;
-
 namespace Hampcoders.Electrolink.API.IoTDevices.Application;
 
 public sealed record DeviceResource(string Id, string StoreId, string SerialNumber, string? FirmwareVersion, string Status,

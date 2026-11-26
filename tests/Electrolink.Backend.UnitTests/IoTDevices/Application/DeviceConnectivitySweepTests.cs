@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.IoTDevices.Application;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;

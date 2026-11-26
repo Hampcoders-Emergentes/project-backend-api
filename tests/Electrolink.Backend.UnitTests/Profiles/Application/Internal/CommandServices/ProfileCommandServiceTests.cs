@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Profiles.Application.Internal.CommandServices;

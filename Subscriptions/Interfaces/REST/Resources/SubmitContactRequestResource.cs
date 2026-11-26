@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 

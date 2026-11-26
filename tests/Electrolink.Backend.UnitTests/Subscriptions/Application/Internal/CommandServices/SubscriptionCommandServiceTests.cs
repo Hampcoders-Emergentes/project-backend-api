@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
@@ -11,7 +12,6 @@ using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Repository;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
 using Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL;
-using Hampcoders.Electrolink.API.Shared.Infrastructure;
 using MediatR;
 using SubscriptionStatus = Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects.SubscriptionStatus;
 using Microsoft.Extensions.Configuration;

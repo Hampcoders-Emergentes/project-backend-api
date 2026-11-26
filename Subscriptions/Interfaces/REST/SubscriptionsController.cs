@@ -1,4 +1,6 @@
-﻿using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
+﻿using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Queries;
@@ -6,7 +8,6 @@ using Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
 using Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.Transform;
-using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

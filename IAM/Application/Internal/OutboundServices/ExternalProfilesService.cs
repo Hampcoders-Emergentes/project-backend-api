@@ -1,4 +1,5 @@
-﻿using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
+﻿using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 
 namespace Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 

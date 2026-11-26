@@ -1,4 +1,5 @@
-﻿namespace Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.Resources;
+﻿using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
+namespace Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.Resources;
 
 using System.ComponentModel.DataAnnotations;
 

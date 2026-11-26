@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;

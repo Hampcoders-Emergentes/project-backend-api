@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using System.Text.Json.Serialization;
 
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;

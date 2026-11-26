@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Hampcoders.Electrolink.API.Shared.Interfaces.REST;

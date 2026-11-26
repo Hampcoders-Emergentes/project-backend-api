@@ -1,6 +1,7 @@
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
-using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using UserId = Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId;
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;

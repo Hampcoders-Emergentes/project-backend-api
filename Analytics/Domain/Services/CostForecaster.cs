@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 namespace Hampcoders.Electrolink.API.Analytics.Domain.Services;
 
 public sealed record CostForecast(string Method, decimal ProjectedCost, double ProjectedKwh, decimal LinearProjectedCost,

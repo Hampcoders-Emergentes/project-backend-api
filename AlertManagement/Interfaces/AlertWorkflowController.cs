@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Idempotency;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
@@ -5,8 +7,6 @@ using Hampcoders.Electrolink.API.AlertManagement.Application;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
-using Hampcoders.Electrolink.API.StoreManagement.Application;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Idempotency;
 using Microsoft.AspNetCore.Mvc;
 using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes.AuthorizeAttribute;
 namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;

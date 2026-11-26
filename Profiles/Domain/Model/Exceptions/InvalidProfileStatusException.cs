@@ -1,4 +1,5 @@
-﻿using System.Runtime.Serialization;
+﻿using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
+using System.Runtime.Serialization;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 

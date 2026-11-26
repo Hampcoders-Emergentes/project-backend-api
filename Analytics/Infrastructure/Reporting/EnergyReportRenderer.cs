@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using System.Globalization;
 using System.Text;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;

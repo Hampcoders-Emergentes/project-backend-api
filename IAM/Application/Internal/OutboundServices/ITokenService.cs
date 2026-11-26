@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 
 namespace Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;

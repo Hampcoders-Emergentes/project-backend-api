@@ -1,8 +1,7 @@
+using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
 using System.Globalization;
 using System.Net;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
-using Hampcoders.Electrolink.API.Shared.Application.Notifications;
-
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Notifications;
 
 /// <summary>

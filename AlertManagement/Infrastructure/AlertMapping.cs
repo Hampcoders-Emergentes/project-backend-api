@@ -1,5 +1,7 @@
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
-using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model;
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Microsoft.EntityFrameworkCore;
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 
@@ -38,15 +40,5 @@ public static class AlertMapping
         sequences.Property(x => x.StoreId).HasColumnName("store_id").HasMaxLength(38);
         sequences.Property(x => x.LastSequence).HasColumnName("last_sequence");
         sequences.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Cascade);
-
-        var d = model.Entity<AlertDispatch>();
-        d.ToTable("alert_dispatches", "alert_management"); d.HasKey(x => x.Id);
-        d.Property(x => x.Id).HasMaxLength(41);
-        d.Property(x => x.AlertId).HasMaxLength(70).IsRequired(); d.Property(x => x.StoreId).HasMaxLength(38).IsRequired();
-        d.Property(x => x.Channel).HasMaxLength(30).IsRequired(); d.Property(x => x.Destination).HasMaxLength(254).IsRequired();
-        d.Property(x => x.Status).HasMaxLength(20).IsRequired(); d.Property(x => x.LastError).HasMaxLength(500);
-        d.HasIndex(x => new { x.AlertId, x.Channel, x.Destination }).IsUnique();
-        d.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
-        d.HasOne<Alert>().WithMany().HasForeignKey(x => x.AlertId).OnDelete(DeleteBehavior.Restrict);
     }
 }

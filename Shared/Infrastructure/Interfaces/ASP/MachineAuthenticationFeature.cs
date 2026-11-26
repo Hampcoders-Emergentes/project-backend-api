@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP;
 
 /// <summary>

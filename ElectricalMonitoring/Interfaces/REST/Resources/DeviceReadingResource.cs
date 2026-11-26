@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using System.ComponentModel.DataAnnotations;
 
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;

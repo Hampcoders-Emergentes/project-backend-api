@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.Resources;
 
 /// <summary>Public receipt check of a demo request: no personal data.</summary>

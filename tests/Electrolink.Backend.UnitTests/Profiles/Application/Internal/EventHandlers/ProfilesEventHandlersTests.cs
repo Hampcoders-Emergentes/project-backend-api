@@ -1,16 +1,12 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Events;
-using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
-using Hampcoders.Electrolink.API.Profiles.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Profiles.Application.Internal.EventHandlers;
-using Hampcoders.Electrolink.API.Profiles.Application.Internal.OutboundServices;
-using Hampcoders.Electrolink.API.Profiles.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Commands;
-using Hampcoders.Electrolink.API.Profiles.Domain.Model.Queries;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Profiles.Domain.Repositories;
 using Hampcoders.Electrolink.API.Profiles.Domain.Services;

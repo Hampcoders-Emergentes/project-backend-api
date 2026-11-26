@@ -1,4 +1,6 @@
-﻿namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
+﻿using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
 
 public record MyProfileResource(
     string ProfileId,

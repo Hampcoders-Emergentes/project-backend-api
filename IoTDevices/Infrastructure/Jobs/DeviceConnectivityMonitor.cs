@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.IoTDevices.Application;
 using Microsoft.Extensions.Options;
 

@@ -1,14 +1,10 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
+using Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 using Electrolink.Backend.UnitTests.TestDoubles;
-using Hampcoders.Electrolink.API.IAM.Application.Internal.EventHandlers;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
-using Hampcoders.Electrolink.API.IAM.Domain.Model.Events;
-using Hampcoders.Electrolink.API.IAM.Domain.Model.Queries;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;
-using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
-using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
-using Hampcoders.Electrolink.API.StoreManagement.Interfaces.ACL;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Electrolink.Backend.UnitTests.IAM.IamTestData;
 

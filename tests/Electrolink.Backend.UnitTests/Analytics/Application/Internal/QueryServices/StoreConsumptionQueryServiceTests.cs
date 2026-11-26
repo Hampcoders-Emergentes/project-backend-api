@@ -1,12 +1,9 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.QueryServices;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Enums;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.Analytics.Domain.Repositories;
-using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
-using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using static Electrolink.Backend.UnitTests.Analytics.Application.Internal.AnalyticsTestData;
 
 namespace Electrolink.Backend.UnitTests.Analytics.Application.Internal.QueryServices;

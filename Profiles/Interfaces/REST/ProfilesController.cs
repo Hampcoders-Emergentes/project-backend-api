@@ -1,4 +1,7 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.OpenApi;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
+using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using System.Net.Mime;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Queries;
@@ -6,10 +9,7 @@ using Hampcoders.Electrolink.API.Profiles.Domain.Services;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions.Filters;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Transform;
-using Hampcoders.Electrolink.API.Shared.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.OpenApi;
-
 namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST;
 
 [Route("api/v1/[controller]")]

@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.AlertManagement.Domain;
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
 public record ThresholdConfig

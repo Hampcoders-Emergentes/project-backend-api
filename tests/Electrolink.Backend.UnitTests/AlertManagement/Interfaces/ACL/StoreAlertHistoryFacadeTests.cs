@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Hampcoders.Electrolink.API.AlertManagement.Interfaces.ACL;

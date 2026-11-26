@@ -1,4 +1,4 @@
-﻿using Hampcoders.Electrolink.API.Shared.Infrastructure;
+﻿using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.PaymentGateway;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.QueryServices;
@@ -32,6 +32,21 @@ public static class WebApplicationBuilderExtensions
                 context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
         });
+
+        // Payment gateway: Stripe, or a null provider when ExternalProviders:Payment=disabled.
+        var paymentProvider = builder.Configuration["ExternalProviders:Payment"] ?? "stripe";
+        switch (paymentProvider.ToLowerInvariant())
+        {
+            case "stripe":
+                builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection("Stripe"));
+                builder.Services.AddScoped<IPaymentProvider, StripePaymentProvider>();
+                break;
+            case "disabled":
+                builder.Services.AddScoped<IPaymentProvider, Hampcoders.Electrolink.API.Subscriptions.Infrastructure.PaymentGateway.NullPaymentProvider>();
+                break;
+            default:
+                throw new InvalidOperationException($"Unknown payment provider: '{paymentProvider}'. Supported: stripe, disabled");
+        }
 
         builder.Services.AddScoped<SubscriptionPlanPriceResolver>();
         builder.Services.Configure<SubscriptionSettings>(builder.Configuration.GetSection("Stripe"));

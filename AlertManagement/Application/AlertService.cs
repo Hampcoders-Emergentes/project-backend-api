@@ -1,6 +1,11 @@
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Application.Time;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
-using Hampcoders.Electrolink.API.StoreManagement.Application;
+using Hampcoders.Electrolink.API.AlertManagement.Interfaces.Events;
+using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
+using Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 
@@ -9,7 +14,7 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 ///     the external fallback dispatches the store's routes require. After the commit, <see cref="PublishCommitted"/>
 ///     raises <see cref="AlertRaisedEvent"/> so in-app clients are told.
 /// </summary>
-public sealed class AlertMaterializer(IAlertRepository repository, IAlertDispatcher dispatcher, MediatR.IMediator mediator,
+public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotificationsFacade notifications, MediatR.IMediator mediator,
     IOnDutyWorkerPort roster, ILogger<AlertMaterializer> logger)
 {
     private readonly List<(string StoreId, Alert Alert)> _staged = [];
@@ -26,7 +31,7 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertDispatc
         if (storeId != null) alert.AttributeOnDutyWorker(await roster.OnDutyAt(storeId, alert.CapturedAtUtc, ct));
         repository.Add(alert);
         if (!live || storeId == null) return;
-        await dispatcher.PlanExternal(alert, storeId, ct);
+        await notifications.QueueExternal(AlertService.NotificationRequest(alert, storeId), ct);
         _staged.Add((storeId, alert));
     }
 
@@ -37,7 +42,11 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertDispatc
         _staged.Clear();
         foreach (var (storeId, alert) in pending)
         {
-            try { await mediator.Publish(new AlertRaisedEvent(storeId, AlertService.ToResource(alert)), ct); }
+            try
+            {
+                await mediator.Publish(new AlertRaisedEvent(storeId, AlertService.ToResource(alert)), ct);
+                await mediator.Publish(AlertService.Raised(alert, storeId), ct);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogError(ex, "[Alerts] Could not announce alert {AlertId}", alert.Id);
@@ -87,8 +96,8 @@ public sealed record ResolveAlertCommand(UserId Actor, string AlertId, string? N
 /// <summary>Alert and the store it belongs to, returned by the store-less alert commands (assign, resolve).</summary>
 public sealed record AlertTransitionResult(string StoreId, AlertResource Alert);
 
-public sealed class AlertService(StoreHierarchyService hierarchy, IAlertRepository repository, IAlertDispatcher dispatcher,
-    IAlertDispatchRepository dispatches, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger)
+public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository repository, IAlertNotificationsFacade notifications,
+    IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger)
 {
     public const int ActiveAlertsLimit = 100;
     public const int MaxChangesPageSize = 200;
@@ -147,9 +156,9 @@ public sealed class AlertService(StoreHierarchyService hierarchy, IAlertReposito
         if (string.IsNullOrWhiteSpace(alertId) || alertId.Length > 70) throw new ArgumentException("Invalid alertId.");
         var alert = await repository.FindById(alertId, ct) ?? throw new HierarchyNotFoundException();
         var storeId = await repository.StoreIdOfEquipment(alert.EquipmentId, ct) ?? throw new HierarchyNotFoundException();
-        var queued = await dispatcher.PlanExternal(alert, storeId, ct);
-        await dispatches.Save(ct);
-        var published = await dispatcher.PublishRealtime(storeId, Resource(alert), ct);
+        var queued = await notifications.QueueExternal(NotificationRequest(alert, storeId), ct);
+        await repository.Save(ct);
+        var published = await AlertRealtime.Publish(notifications, realtime, logger, storeId, Resource(alert), ct);
         return new(alert.Id, storeId, alert.Severity, published, queued);
     }
 
@@ -171,7 +180,7 @@ public sealed class AlertService(StoreHierarchyService hierarchy, IAlertReposito
     /// </summary>
     public async Task<AlertResource> Handle(ReportEquipmentAnomalyCommand command, CancellationToken ct)
     {
-        await hierarchy.GetEquipment(command.Actor, command.StoreId, command.AreaId, command.EquipmentId, ct);
+        await stores.RequireEquipment(command.Actor, command.StoreId, command.AreaId, command.EquipmentId, ct);
         var now = DateTime.UtcNow;
         var onDuty = await roster.OnDutyAt(command.StoreId, now, ct);
         WorkerAttribution? reporter = null;
@@ -186,10 +195,14 @@ public sealed class AlertService(StoreHierarchyService hierarchy, IAlertReposito
         var alert = Alert.ReportManually(command.EquipmentId, command.Actor, command.Category, command.Description, reporter ?? onDuty, now);
         alert.AttributeOnDutyWorker(onDuty);
         repository.Add(alert);
-        await dispatcher.PlanExternal(alert, command.StoreId, ct);
+        await notifications.QueueExternal(NotificationRequest(alert, command.StoreId), ct);
         await repository.Save(ct);
         var resource = Resource(alert);
-        try { await mediator.Publish(new AlertRaisedEvent(command.StoreId, resource), ct); }
+        try
+        {
+            await mediator.Publish(new AlertRaisedEvent(command.StoreId, resource), ct);
+            await mediator.Publish(Raised(alert, command.StoreId), ct);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "[Alerts] Could not announce alert {AlertId}", alert.Id);
@@ -234,9 +247,12 @@ public sealed class AlertService(StoreHierarchyService hierarchy, IAlertReposito
         return from == null && to == null ? null : ExplicitUtcInterval.Parse(from, to);
     }
     private Task StoreAccess(StoreAlertScope scope, CancellationToken ct) => scope.EquipmentId == null
-        ? hierarchy.GetStore(scope.Actor, scope.StoreId, ct)
-        : hierarchy.GetEquipmentInStore(scope.Actor, scope.StoreId, scope.EquipmentId, ct);
-    private Task<EquipmentResource> Access(AlertScope s, CancellationToken ct) => hierarchy.GetEquipment(s.Actor, s.StoreId, s.AreaId, s.EquipmentId, ct);
+        ? stores.RequireStore(scope.Actor, scope.StoreId, ct)
+        : stores.RequireEquipmentInStore(scope.Actor, scope.StoreId, scope.EquipmentId, ct);
+    private Task<EquipmentSnapshot> Access(AlertScope s, CancellationToken ct) => stores.RequireEquipment(s.Actor, s.StoreId, s.AreaId, s.EquipmentId, ct);
+    internal static AlertNotificationRequest NotificationRequest(Alert a, string storeId) => new(a.Id, storeId, a.Severity, a.IsCritical);
+    internal static AlertRaised Raised(Alert a, string storeId) => new(a.Id, storeId, a.EquipmentId, a.AnomalyType, a.Severity, a.Source,
+        a.IsCriticalLeakage, a.CreatedAtUtc);
     internal static AlertResource ToResource(Alert a) => Resource(a);
     private static AlertResource Resource(Alert a) => new(a.Id, a.BindingId, a.ReadingId, a.EquipmentId, a.AnomalyType,
         a.DetectionSeverity, a.Severity, a.CapturedAtUtc, a.CreatedAtUtc, a.Status, a.AcknowledgedByUserId, a.AcknowledgedAtUtc,

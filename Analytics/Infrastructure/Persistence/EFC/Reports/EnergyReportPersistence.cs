@@ -1,8 +1,7 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates;
-using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
-using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.Analytics.Infrastructure.Persistence.EFC.Reports;

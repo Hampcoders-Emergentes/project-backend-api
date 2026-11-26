@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;

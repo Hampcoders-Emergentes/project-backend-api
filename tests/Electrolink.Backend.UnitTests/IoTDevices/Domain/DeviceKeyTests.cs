@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 
 namespace Electrolink.Backend.UnitTests.IoTDevices.Domain;

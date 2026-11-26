@@ -1,5 +1,4 @@
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
 namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration;

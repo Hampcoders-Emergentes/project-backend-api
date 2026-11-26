@@ -1,8 +1,7 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP;
 using System.Threading.Channels;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;
-using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Components;
-
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
 
 /// <summary>In-memory buffer between the request pipeline and the database, so auditing never delays a response.</summary>

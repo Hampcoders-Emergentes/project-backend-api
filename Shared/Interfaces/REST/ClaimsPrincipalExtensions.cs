@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
+using System.Security.Claims;
 
 namespace Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 

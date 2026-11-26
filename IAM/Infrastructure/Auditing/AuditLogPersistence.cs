@@ -1,7 +1,7 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;
-using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;

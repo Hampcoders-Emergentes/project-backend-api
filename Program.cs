@@ -1,4 +1,23 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.ErrorHandling;
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.RateLimiting;
+using Hampcoders.Electrolink.API.StoreAssets.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.IoTDevices.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.AlertManagement.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Configuration;
+using Hampcoders.Electrolink.API.EnergyMaintenance.Infrastructure.Configuration;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Infrastructure.Interfaces.ASP.Configuration.Extensions;
+using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions;
+using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Interfaces.ASP.Configuration.Extensions;
+using Hampcoders.Electrolink.API.Analytics.Infrastructure.Interfaces.ASP.Configuration.Extensions;
+using Hampcoders.Electrolink.API.Shared.Infrastructure;
+using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
+using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Extensions;
+using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
+using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.JWT.Configuration;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime;
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Concurrency;
+using Hampcoders.Electrolink.API.Shared.Infrastructure.OpenApi;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Repositories;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration;
@@ -7,23 +26,12 @@ using Hampcoders.Electrolink.API.Shared.Infrastructure.BackgroundServices;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using MediatR; 
-using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Extensions;
-using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Analytics.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Npgsql;
-using Hampcoders.Electrolink.API.Shared.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
-using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Configuration;
-using Hampcoders.Electrolink.API.IoTDevices.Infrastructure.Configuration;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Email;
-using Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing;
 using System.Text.Json.Serialization;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.ErrorHandling;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Idempotency;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.RateLimiting;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -66,8 +74,13 @@ builder.Services.AddDbContext<ElectroLinkDbContext>(options =>
         options.LogTo(Console.WriteLine, LogLevel.Error);
 });
 
-builder.AddStoreManagementContextService();
+// The 10 bounded contexts (IAM, Profiles, Subscriptions and Analytics are registered below).
+builder.Services.AddStoreAssets();
 builder.Services.AddIoTDevices(builder.Configuration);
+builder.Services.AddElectricalMonitoring();
+builder.Services.AddAlertManagement();
+builder.Services.AddNotifications(builder.Configuration);
+builder.Services.AddEnergyMaintenance();
 
 // OpenAPI document (built in) rendered by Scalar at /scalar/v1; spec at /openapi/v1.json
 builder.Services.AddOpenApi("v1", options =>
@@ -116,7 +129,6 @@ builder.AddProfilesContextServices();
 builder.AddSubscriptionServices();
 builder.AddAnalyticsContextServices();
 builder.Services.AddExternalProviders(builder.Configuration);
-builder.Services.AddEmailDelivery(builder.Configuration);
 
 builder.Services.AddScoped<IOrphanedFileRepository, OrphanedFileRepository>();
 builder.Services.AddHostedService<OutboxProcessorBackgroundService>();
@@ -201,7 +213,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 // Real-time alerts/store events (CORS policy FrontendPolicy is applied globally by UseCors above).
-app.MapHub<Hampcoders.Electrolink.API.AlertManagement.Infrastructure.Realtime.AlertsHub>("/hubs/alerts");
+app.MapHub<Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime.AlertsHub>("/hubs/alerts");
 // RequestAuthorizationMiddleware only honours the IAM attribute, so the docs endpoints are marked with it.
 var anonymousDocs = new Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes.AllowAnonymousAttribute();
 app.MapOpenApi().WithMetadata(anonymousDocs);

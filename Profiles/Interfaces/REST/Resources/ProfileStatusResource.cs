@@ -1,4 +1,5 @@
-﻿namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
+﻿using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
 
 /// <summary>
 /// Resource de respuesta para GET /me/status.

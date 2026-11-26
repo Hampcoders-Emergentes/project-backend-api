@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;

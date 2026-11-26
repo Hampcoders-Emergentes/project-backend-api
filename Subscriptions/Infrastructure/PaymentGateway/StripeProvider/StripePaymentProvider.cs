@@ -1,5 +1,6 @@
-using Hampcoders.Electrolink.API.Shared.Infrastructure;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration;
+using Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
+using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Aggregates;
 using Microsoft.Extensions.Options;
 using Stripe;
 using StripeSubscription = Stripe.Subscription;
@@ -78,46 +79,6 @@ public class StripePaymentProvider : IPaymentProvider
         }
     }
 
-    public async Task<EnterpriseCheckoutSessionResult> CreateEnterpriseCheckoutSessionAsync(
-        ExternalCustomerId customerId, decimal pricePerDevice, int deviceCount,
-        string successUrl, string cancelUrl,
-        IReadOnlyDictionary<string, string>? metadata = null)
-    {
-        try
-        {
-            var options = new SessionCreateOptions
-            {
-                Customer = customerId.Value,
-                Mode = "payment",
-                LineItems =
-                [
-                    new SessionLineItemOptions
-                    {
-                        PriceData = new Stripe.Checkout.SessionLineItemPriceDataOptions
-                        {
-                            Currency = "usd",
-                            UnitAmount = ToCents(pricePerDevice),
-                            ProductData = new Stripe.Checkout.SessionLineItemPriceDataProductDataOptions
-                            {
-                                Name = "Enterprise per-device fee"
-                            }
-                        },
-                        Quantity = deviceCount
-                    }
-                ],
-                SuccessUrl = successUrl,
-                CancelUrl = cancelUrl,
-                Metadata = metadata?.ToDictionary(k => k.Key, k => k.Value) ?? []
-            };
-            var service = new SessionService(_client);
-            var session = await service.CreateAsync(options);
-            return new EnterpriseCheckoutSessionResult(session.Id, session.Url ?? string.Empty);
-        }
-        catch (StripeException ex)
-        {
-            throw new PaymentProviderException("Stripe", "Failed to create enterprise checkout session", ex, ex.StripeError?.Code);
-        }
-    }
 
     public async Task CancelSubscriptionAsync(string externalSubscriptionId, bool cancelAtPeriodEnd)
     {
@@ -133,13 +94,13 @@ public class StripePaymentProvider : IPaymentProvider
         }
     }
 
-    public async Task<SubscriptionStatus> GetSubscriptionStatusAsync(string externalSubscriptionId)
+    public async Task<ProviderSubscriptionStatus> GetSubscriptionStatusAsync(string externalSubscriptionId)
     {
         try
         {
             var service = new global::Stripe.SubscriptionService(_client);
             global::Stripe.Subscription sub = await service.GetAsync(externalSubscriptionId);
-            return new SubscriptionStatus(
+            return new ProviderSubscriptionStatus(
                 sub.Status,
                 DateTime.UtcNow,
                 sub.CanceledAt,
@@ -152,31 +113,6 @@ public class StripePaymentProvider : IPaymentProvider
         }
     }
 
-    public async Task<RefundResult> CreateRefundAsync(string paymentIntentId, decimal? amount, string reason)
-    {
-        try
-        {
-            var options = new RefundCreateOptions
-            {
-                PaymentIntent = paymentIntentId,
-                Amount = amount.HasValue ? ToCents(amount.Value) : null,
-                Reason = reason switch
-                {
-                    "requested_by_customer" => RefundReasons.RequestedByCustomer,
-                    "duplicate" => RefundReasons.Duplicate,
-                    "fraudulent" => RefundReasons.Fraudulent,
-                    _ => null
-                }
-            };
-            var service = new RefundService(_client);
-            var refund = await service.CreateAsync(options);
-            return new RefundResult(refund.Id);
-        }
-        catch (StripeException ex)
-        {
-            throw new PaymentProviderException("Stripe", "Failed to create refund", ex, ex.StripeError?.Code);
-        }
-    }
 
     public async Task<CustomerPortalUrl> OpenCustomerPortalAsync(ExternalCustomerId customerId, string returnUrl)
     {

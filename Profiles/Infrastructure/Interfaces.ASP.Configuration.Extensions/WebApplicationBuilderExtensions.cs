@@ -1,4 +1,5 @@
-﻿using Hampcoders.Electrolink.API.Profiles.Application.ACL;
+﻿using Hampcoders.Electrolink.API.Profiles.Infrastructure.Imaging;
+using Hampcoders.Electrolink.API.Profiles.Application.ACL;
 using Hampcoders.Electrolink.API.Profiles.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Profiles.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Profiles.Application.Internal.QueryServices;
@@ -21,5 +22,12 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IProfilesContextFacade, ProfilesContextFacade>();
         builder.Services.AddScoped<IProfileUniquenessChecker, ProfileUniquenessChecker>();
         builder.Services.AddScoped<ExternalIamService>();
-        builder.Services.AddScoped<DomainExceptionFilter>();    }
+        builder.Services.AddScoped<DomainExceptionFilter>();
+
+        // Manager compliance signature (US40)
+        builder.Services.AddScoped<IComplianceSignatureRepository, ComplianceSignatureRepository>();
+        builder.Services.AddSingleton<ISignatureImageReader, Hampcoders.Electrolink.API.Profiles.Infrastructure.Imaging.PngSignatureImageReader>();
+        builder.Services.AddScoped<ComplianceSignatureService>();
+        builder.Services.AddScoped<IComplianceSignatureFacade, ComplianceSignatureFacade>();
+    }
 }

@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,6 @@ public static class DeviceMapping
         devices.HasIndex(d => new { d.OwnerUserId, d.StoreId });
         // The connectivity sweep scans online devices by last heartbeat.
         devices.HasIndex(d => new { d.ConnectionState, d.LastSeenAtUtc });
-        devices.HasOne<Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store>().WithMany().HasForeignKey(d => d.StoreId).OnDelete(DeleteBehavior.Restrict);
+        devices.HasOne<Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store>().WithMany().HasForeignKey(d => d.StoreId).OnDelete(DeleteBehavior.Restrict);
     }
 }

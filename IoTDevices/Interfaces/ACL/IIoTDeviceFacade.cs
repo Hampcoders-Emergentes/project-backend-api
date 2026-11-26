@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Repositories;
 
 namespace Hampcoders.Electrolink.API.IoTDevices.Interfaces.ACL;

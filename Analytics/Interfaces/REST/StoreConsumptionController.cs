@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using System.Net.Mime;

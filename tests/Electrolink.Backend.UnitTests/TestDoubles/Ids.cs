@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 
 namespace Electrolink.Backend.UnitTests.TestDoubles;

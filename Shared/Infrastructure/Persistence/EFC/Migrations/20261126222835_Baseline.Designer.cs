@@ -1185,7 +1185,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.ToTable("staff_shift_assignments", "store_management");
                 });
 
-            modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", b =>
+            modelBuilder.Entity("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", b =>
                 {
                     b.Property<string>("Id")
                         .HasMaxLength(38)
@@ -1609,7 +1609,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Infrastructure.StoreAlertSequence", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1618,7 +1618,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates.EnergyReport", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1627,7 +1627,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates.StoreEnergyBudget", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1636,7 +1636,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates.StoreOpeningSchedule", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1704,7 +1704,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.IoTDevices.Domain.Model.Device", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1898,7 +1898,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.ComplianceSignature", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1977,7 +1977,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2032,7 +2032,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.OhsReport", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2041,7 +2041,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.PanelPauseSession", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2050,7 +2050,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.ShiftHandoverLog", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2059,7 +2059,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.StaffShiftAssignment", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2068,7 +2068,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.StoreArea", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -2077,7 +2077,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.StoreNotificationPreference", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -2086,7 +2086,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.WeeklySafetyChecklist", b =>
                 {
-                    b.HasOne("Hampcoders.Electrolink.API.StoreManagement.Domain.Model.Store", null)
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Cascade)

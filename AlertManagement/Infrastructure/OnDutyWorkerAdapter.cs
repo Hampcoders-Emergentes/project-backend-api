@@ -1,7 +1,6 @@
+using Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 using Hampcoders.Electrolink.API.AlertManagement.Application;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
-using Hampcoders.Electrolink.API.StoreManagement.Interfaces.ACL;
-
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 
 /// <summary>Anti-corruption adapter: reads the store's shift roster through the StoreManagement ACL.</summary>

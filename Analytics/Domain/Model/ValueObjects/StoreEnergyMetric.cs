@@ -1,8 +1,6 @@
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.Enums;
-
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 namespace Hampcoders.Electrolink.API.Analytics.Domain.Model.ValueObjects;
 
-public sealed record ConsumptionBucket(DateTime StartUtc, double Kwh);
 
 public sealed record EquipmentConsumption(string EquipmentId, string EquipmentName, double Kwh, double PeakKw, int SampleCount,
     IReadOnlyList<ConsumptionBucket> Series);

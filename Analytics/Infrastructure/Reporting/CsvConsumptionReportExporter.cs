@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 using System.Globalization;
 using System.Text;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;

@@ -1,4 +1,5 @@
-﻿using Hampcoders.Electrolink.API.IAM.Domain.Model.Events;
+﻿using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Profiles.Domain.Services;
 using MediatR;

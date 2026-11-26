@@ -1,10 +1,10 @@
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using System.Data.Common;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
-using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 
 /// <summary>Last change sequence handed out for a store (one row per store, created on its first alert change).</summary>

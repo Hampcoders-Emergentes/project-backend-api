@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
+using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;

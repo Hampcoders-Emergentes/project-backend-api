@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.Shared.Infrastructure;
 
 public static class FileStorageFolders

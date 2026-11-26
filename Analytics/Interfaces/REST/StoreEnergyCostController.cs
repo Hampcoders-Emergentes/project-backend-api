@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Energy;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using System.ComponentModel.DataAnnotations;
@@ -6,7 +7,6 @@ using System.Text.Json.Serialization;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.QueryServices;
-using Hampcoders.Electrolink.API.Analytics.Domain.Model.Enums;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Shared.Application.Time;
 using Microsoft.AspNetCore.Mvc;
