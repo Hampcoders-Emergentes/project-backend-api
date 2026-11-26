@@ -48,7 +48,7 @@ public class OutboxProcessorBackgroundService : BackgroundService
     private async Task ProcessOutboxMessagesAsync(CancellationToken stoppingToken)
     {
         using var scope = _serviceProvider.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ElectroLinkDbContext>();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
         var due = DateTime.UtcNow;

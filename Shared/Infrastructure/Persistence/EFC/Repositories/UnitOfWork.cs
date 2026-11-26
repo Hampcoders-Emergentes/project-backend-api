@@ -11,7 +11,7 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Repos
 ///     It requires the context to be passed in the constructor.
 /// </remarks>
 /// <see cref="IUnitOfWork" />
-public class UnitOfWork(AppDbContext context) : IUnitOfWork
+public class UnitOfWork(ElectroLinkDbContext context) : IUnitOfWork
 {
    /// <inheritdoc />
    public async Task CompleteAsync()

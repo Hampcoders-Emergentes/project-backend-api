@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,7 @@ using UserId = Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserI
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 
 // Shared transitional transaction boundary; no independent SaveChanges during materialization.
-public sealed class AlertRepository(StoreManagementDbContext context) : IAlertRepository
+public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertRepository
 {
     public Task<Alert?> BySource(string bindingId, string readingId, CancellationToken ct)
     {

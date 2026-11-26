@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -67,7 +68,7 @@ public static class ComplianceMapping
     }
 }
 
-public sealed class ComplianceRepository(StoreManagementDbContext context) : IComplianceRepository
+public sealed class ComplianceRepository(ElectroLinkDbContext context) : IComplianceRepository
 {
     public void Add(WeeklySafetyChecklist checklist) => context.Set<WeeklySafetyChecklist>().Add(checklist);
     public Task<WeeklySafetyChecklist?> FindChecklist(string storeId, string checklistId, CancellationToken ct) =>

@@ -1,10 +1,11 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 
-public sealed class StoreNotificationPreferenceRepository(StoreManagementDbContext context) : IStoreNotificationPreferenceRepository
+public sealed class StoreNotificationPreferenceRepository(ElectroLinkDbContext context) : IStoreNotificationPreferenceRepository
 {
     public Task<List<StoreNotificationPreference>> ListByStore(string storeId, CancellationToken ct) =>
         context.NotificationPreferences.AsNoTracking().Where(p => p.StoreId == storeId)

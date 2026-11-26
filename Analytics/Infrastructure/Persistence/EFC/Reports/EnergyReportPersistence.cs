@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
@@ -27,7 +28,7 @@ public static class EnergyReportMapping
 }
 
 /// <summary>Database-backed report storage: files are served by the download endpoint until they expire.</summary>
-public sealed class DbEnergyReportStorage(StoreManagementDbContext context) : IEnergyReportStorage
+public sealed class DbEnergyReportStorage(ElectroLinkDbContext context) : IEnergyReportStorage
 {
     public async Task Store(EnergyReport report, CancellationToken ct)
     {

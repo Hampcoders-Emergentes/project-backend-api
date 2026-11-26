@@ -68,7 +68,7 @@ public sealed class IntegrationEventPublisherTests : IDisposable
     }
 
     /// <summary>Real model with an unreachable Npgsql connection; persistence is intercepted so no database is needed.</summary>
-    private sealed class RecordingContext() : AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+    private sealed class RecordingContext() : ElectroLinkDbContext(new DbContextOptionsBuilder<ElectroLinkDbContext>()
         .UseNpgsql("Host=127.0.0.1;Port=1;Database=unit;Username=unit;Password=unit").Options)
     {
         public int SaveCount { get; private set; }

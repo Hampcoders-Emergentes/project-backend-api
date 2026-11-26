@@ -7,9 +7,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Repos
 
 public class OrphanedFileRepository : IOrphanedFileRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ElectroLinkDbContext _context;
 
-    public OrphanedFileRepository(AppDbContext context)
+    public OrphanedFileRepository(ElectroLinkDbContext context)
     {
         _context = context;
     }

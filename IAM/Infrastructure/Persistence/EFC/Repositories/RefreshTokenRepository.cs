@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Persistence.EFC.Repositories;
 
-public class RefreshTokenRepository(AppDbContext context) : IRefreshTokenRepository
+public class RefreshTokenRepository(ElectroLinkDbContext context) : IRefreshTokenRepository
 {
     public async Task AddAsync(RefreshToken token) => await context.Set<RefreshToken>().AddAsync(token);
 

@@ -53,7 +53,8 @@ NpgsqlConnection.GlobalTypeMapper.EnableDynamicJson();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (connectionString == null) throw new InvalidOperationException("Connection string not found");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+// One EF Core context for the whole monolith; schema comes only from its migrations.
+builder.Services.AddDbContext<ElectroLinkDbContext>(options =>
 {
     options.UseNpgsql(connectionString);
 
@@ -65,7 +66,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         options.LogTo(Console.WriteLine, LogLevel.Error);
 });
 
-builder.AddStoreManagementContextService(connectionString);
+builder.AddStoreManagementContextService();
 builder.Services.AddIoTDevices(builder.Configuration);
 
 // OpenAPI document (built in) rendered by Scalar at /scalar/v1; spec at /openapi/v1.json
@@ -172,15 +173,12 @@ builder.Logging.AddConsole();
 var app = builder.Build();
 
 
-// DB schema. AppDbContext is created from its current model (EnsureCreated): it only acts on an empty database
-// and never updates an existing one. It must run first: once any table exists it skips everything.
-// StoreManagementDbContext then applies its versioned EF Core migrations.
-// Set Database:MigrateOnStartup=false to manage the schema as a separate deployment step instead.
+// DB schema: versioned EF Core migrations of ElectroLinkDbContext (fresh database = Baseline migration).
+// Set Database:MigrateOnStartup=false to apply migrations as a separate deployment step instead.
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
-    scope.ServiceProvider.GetRequiredService<Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence.StoreManagementDbContext>().Database.Migrate();
+    scope.ServiceProvider.GetRequiredService<ElectroLinkDbContext>().Database.Migrate();
 }
 
 // Middleware

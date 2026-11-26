@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Repositories;
 using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
@@ -22,7 +23,7 @@ public static class AuditLogMapping
     }
 }
 
-public sealed class AuditLogRepository(StoreManagementDbContext context) : IAuditLogRepository
+public sealed class AuditLogRepository(ElectroLinkDbContext context) : IAuditLogRepository
 {
     public async Task AppendAsync(IReadOnlyCollection<AuditLogEntry> entries, CancellationToken ct)
     {

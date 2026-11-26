@@ -8,9 +8,9 @@ namespace Hampcoders.Electrolink.API.Shared.Application.Internal.EventPublisher;
 
 public class IntegrationEventPublisher : IIntegrationEventPublisher
 {
-    private readonly AppDbContext _context;
+    private readonly ElectroLinkDbContext _context;
 
-    public IntegrationEventPublisher(AppDbContext context)
+    public IntegrationEventPublisher(ElectroLinkDbContext context)
     {
         _context = context;
     }

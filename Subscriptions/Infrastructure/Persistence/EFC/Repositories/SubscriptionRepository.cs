@@ -9,7 +9,7 @@ using ProfileId = Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.Pr
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Persistence.EFC.Repositories;
 
-public class SubscriptionRepository(AppDbContext context)
+public class SubscriptionRepository(ElectroLinkDbContext context)
     : BaseRepository<Subscription, SubscriptionId>(context), ISubscriptionRepository
 {
     public async Task<Subscription?> FindByUserIdAsync(string userId)

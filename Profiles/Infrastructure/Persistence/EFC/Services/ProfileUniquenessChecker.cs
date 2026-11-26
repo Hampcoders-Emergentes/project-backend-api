@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.EFC.Services;
 
-public class ProfileUniquenessChecker(AppDbContext context) : IProfileUniquenessChecker
+public class ProfileUniquenessChecker(ElectroLinkDbContext context) : IProfileUniquenessChecker
 {
     public async Task EnsureDniIsUniqueAsync(Dni dni, ProfileId excludedProfileId)
     {

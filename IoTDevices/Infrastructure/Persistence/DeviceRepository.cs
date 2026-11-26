@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.IoTDevices.Domain.Repositories;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
@@ -7,7 +8,7 @@ using Npgsql;
 
 namespace Hampcoders.Electrolink.API.IoTDevices.Infrastructure.Persistence;
 
-public sealed class DeviceRepository(StoreManagementDbContext context) : IDeviceRepository
+public sealed class DeviceRepository(ElectroLinkDbContext context) : IDeviceRepository
 {
     public Task<Device?> FindAsync(string deviceId, CancellationToken ct) =>
         context.Devices.SingleOrDefaultAsync(d => d.Id == deviceId, ct);

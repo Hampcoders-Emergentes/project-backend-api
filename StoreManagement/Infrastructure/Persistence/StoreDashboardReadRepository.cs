@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
@@ -5,7 +6,7 @@ using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 
-public sealed class StoreDashboardReadRepository(StoreManagementDbContext context) : IStoreDashboardReadRepository
+public sealed class StoreDashboardReadRepository(ElectroLinkDbContext context) : IStoreDashboardReadRepository
 {
     public async Task<IReadOnlyList<EquipmentStatusRow>> EquipmentStatus(UserId actor, string storeId, CancellationToken ct) =>
         (await LiveEquipment(actor, storeId, ct)).Select(e => new EquipmentStatusRow(e.EquipmentId, e.Name, e.AreaId, e.AreaName,

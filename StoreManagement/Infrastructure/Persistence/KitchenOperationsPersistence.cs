@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
@@ -64,7 +65,7 @@ public static class KitchenOperationsMapping
     }
 }
 
-public sealed class KitchenOperationsRepository(StoreManagementDbContext context) : IKitchenOperationsRepository
+public sealed class KitchenOperationsRepository(ElectroLinkDbContext context) : IKitchenOperationsRepository
 {
     public void Add(StaffShiftAssignment shift) => context.Set<StaffShiftAssignment>().Add(shift);
     public void Remove(StaffShiftAssignment shift) => context.Set<StaffShiftAssignment>().Remove(shift);

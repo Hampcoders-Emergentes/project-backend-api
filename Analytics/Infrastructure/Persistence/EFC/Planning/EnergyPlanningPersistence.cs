@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Analytics.Domain.Repositories;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
@@ -29,7 +30,7 @@ public static class EnergyPlanningMapping
     }
 }
 
-public sealed class EnergyPlanningRepository(StoreManagementDbContext context) : IEnergyPlanningRepository
+public sealed class EnergyPlanningRepository(ElectroLinkDbContext context) : IEnergyPlanningRepository
 {
     public Task<List<StoreOpeningSchedule>> OpeningHours(string storeId, CancellationToken ct) =>
         context.Set<StoreOpeningSchedule>().AsNoTracking().Where(h => h.StoreId == storeId).ToListAsync(ct);

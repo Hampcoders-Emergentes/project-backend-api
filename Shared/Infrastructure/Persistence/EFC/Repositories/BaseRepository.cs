@@ -17,9 +17,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Repos
 /// </remarks>
 public class BaseRepository<TEntity, TId> : IBaseRepository<TEntity, TId> where TEntity : class
 {
-   protected readonly AppDbContext Context;
+   protected readonly ElectroLinkDbContext Context;
 
-   protected BaseRepository(AppDbContext context)
+   protected BaseRepository(ElectroLinkDbContext context)
    {
       Context = context;
    }

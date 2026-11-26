@@ -1,10 +1,11 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
 
 // Shares the ingestion unit of work: dispatches staged here commit together with their alert.
-public sealed class AlertDispatchRepository(StoreManagementDbContext context) : IAlertDispatchRepository
+public sealed class AlertDispatchRepository(ElectroLinkDbContext context) : IAlertDispatchRepository
 {
     public void Add(AlertDispatch dispatch) => context.AlertDispatches.Add(dispatch);
 

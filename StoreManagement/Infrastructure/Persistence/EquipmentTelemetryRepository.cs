@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.StoreManagement.Application;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 
-public sealed class EquipmentTelemetryRepository(StoreManagementDbContext context) : IEquipmentTelemetryRepository
+public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) : IEquipmentTelemetryRepository
 {
     public Task<EquipmentDeviceBinding?> ByEquipment(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.EquipmentId == id, ct);
     public Task<EquipmentDeviceBinding?> ByDevice(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.DeviceId == id, ct);

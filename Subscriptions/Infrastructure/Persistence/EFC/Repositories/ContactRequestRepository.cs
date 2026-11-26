@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Persistence.EFC.Repositories;
 
-public class ContactRequestRepository(AppDbContext context) : IContactRequestRepository
+public class ContactRequestRepository(ElectroLinkDbContext context) : IContactRequestRepository
 {
     public void Add(ContactRequest request) => context.Set<ContactRequest>().Add(request);
 

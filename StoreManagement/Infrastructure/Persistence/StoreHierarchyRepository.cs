@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
@@ -5,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence;
 
-public sealed class StoreHierarchyRepository(StoreManagementDbContext context) : IStoreHierarchyRepository
+public sealed class StoreHierarchyRepository(ElectroLinkDbContext context) : IStoreHierarchyRepository
 {
     private IQueryable<Store> Stores(UserId actor) => context.Stores.AsNoTracking().Where(s => s.OwnerUserId == actor);
     private IQueryable<StoreArea> Areas(UserId actor, string storeId) =>

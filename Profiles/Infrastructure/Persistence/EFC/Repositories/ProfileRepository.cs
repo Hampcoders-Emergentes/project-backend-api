@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.EFC.Repositories;
 
-public class ProfileRepository(AppDbContext context)
+public class ProfileRepository(ElectroLinkDbContext context)
     : BaseRepository<Profile, ProfileId>(context), IProfileRepository
 {
     public async Task<(string ProfileId, string ProfileStatus)?> FindProfileClaimsByUserIdAsync(UserId userId)

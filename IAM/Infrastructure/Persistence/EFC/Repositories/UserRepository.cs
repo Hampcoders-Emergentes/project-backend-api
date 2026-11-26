@@ -16,7 +16,7 @@ namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Persistence.EFC.Reposito
  *     This repository is used to manage users
  * </remarks>
  */
-public class UserRepository(AppDbContext context) : BaseRepository<User, UserId>(context), IUserRepository
+public class UserRepository(ElectroLinkDbContext context) : BaseRepository<User, UserId>(context), IUserRepository
 {
     /**
      * <summary>

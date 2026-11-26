@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.AlertManagement.Application;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
 using Hampcoders.Electrolink.API.AlertManagement.Infrastructure;
@@ -12,15 +13,14 @@ namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Configuratio
 
 public static class WebApplicationBuilderExtensions
 {
-    public static void AddStoreManagementContextService(this WebApplicationBuilder builder, string connectionString)
+    public static void AddStoreManagementContextService(this WebApplicationBuilder builder)
     {
-        builder.Services.AddStoreManagement(connectionString, builder.Configuration);
+        builder.Services.AddStoreManagement(builder.Configuration);
     }
 
-    public static IServiceCollection AddStoreManagement(this IServiceCollection services, string connectionString,
-        IConfiguration? configuration = null)
+    /// <summary>Store-centric services. Requires ElectroLinkDbContext to be registered by the host.</summary>
+    public static IServiceCollection AddStoreManagement(this IServiceCollection services, IConfiguration? configuration = null)
     {
-        services.AddDbContext<StoreManagementDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IStoreHierarchyRepository, StoreHierarchyRepository>();
         services.AddScoped<StoreHierarchyService>();
         services.AddScoped<IEquipmentTelemetryRepository, EquipmentTelemetryRepository>();
@@ -90,7 +90,6 @@ public static class WebApplicationBuilderExtensions
         services.AddScoped<ComplianceAssessmentService>();
         services.AddScoped<CertificateExpiryNotifier>();
         services.AddHostedService<Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Jobs.CertificateExpiryNotificationJob>();
-        // Schema comes from this context's EF migrations (applied at startup unless Database:MigrateOnStartup=false).
         return services;
     }
 }
