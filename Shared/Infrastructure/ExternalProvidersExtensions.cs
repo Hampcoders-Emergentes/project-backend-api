@@ -1,5 +1,3 @@
-using Hampcoders.Electrolink.API.Planning.Application.Internal.CommandServices;
-using Hampcoders.Electrolink.API.Planning.Domain.Services;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.ExternalProviders;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration;
@@ -14,7 +12,6 @@ public static class ExternalProvidersExtensions
     {
         AddPaymentProvider(services, configuration);
         AddFileStorageProvider(services, configuration);
-        AddTechnicianMatching(services);
         AddFileStorageService(services);
         return services;
     }
@@ -55,10 +52,6 @@ public static class ExternalProvidersExtensions
         }
     }
 
-    private static void AddTechnicianMatching(IServiceCollection services)
-    {
-        services.AddScoped<IMatchingService, DeterministicMatchingService>();
-    }
 
     private static void AddFileStorageService(IServiceCollection services)
     {

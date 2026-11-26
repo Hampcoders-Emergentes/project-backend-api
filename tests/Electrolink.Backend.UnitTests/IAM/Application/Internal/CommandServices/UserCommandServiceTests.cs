@@ -199,7 +199,7 @@ public class UserCommandServiceTests
         var (user, _, _) = await sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret1", "wizard"));
 
         // Assert
-        Assert.Equal(AccessRole.User, user.Role);
+        Assert.Equal(AccessRole.Manager, user.Role);
     }
 
     [Fact]
@@ -518,86 +518,5 @@ public class UserCommandServiceTests
 
         // Assert
         Assert.Equal(("hash:new-secret1", true), (user.PasswordHash.Value, session.IsRevoked));
-    }
-}
-
-public class StaffUserCommandServiceTests
-{
-    private readonly Fake<IUserRepository> _users = new();
-    private readonly Fake<IMediator> _mediator = new();
-
-    private StaffUserCommandService CreateSut() => new(_users.Object, Hashing().Object, new Fake<IUnitOfWork>().Object, _mediator.Object,
-        NullLogger<StaffUserCommandService>.Instance);
-
-    private static CreateStaffUserCommand Command(string role = "Maker", string confirmation = "secret1") =>
-        new(UserEmail, "secret1", confirmation, role, "Ana", "Diaz", null);
-
-    [Fact]
-    public async Task Handle_WithMismatchedConfirmation_ThrowsPasswordRejectedException()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(Command(confirmation: "other"));
-
-        // Assert
-        await Assert.ThrowsAsync<PasswordRejectedException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_WithTakenEmail_ThrowsEmailAlreadyInUseException()
-    {
-        // Arrange
-        _users.Returns(nameof(IUserRepository.ExistsByEmail), true);
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(Command());
-
-        // Assert
-        await Assert.ThrowsAsync<EmailAlreadyInUseException>(act);
-    }
-
-    [Theory]
-    [InlineData("User")]
-    [InlineData("Janitor")]
-    public async Task Handle_WithNonStaffRole_ThrowsArgumentException(string role)
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(Command(role));
-
-        // Assert
-        await Assert.ThrowsAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_WithStaffRole_CreatesUserWithThatRole()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var userId = await sut.Handle(Command("fieldmanager"));
-
-        // Assert
-        var user = _users.CallsTo(nameof(IUserRepository.AddAsync)).Single().Arg<User>();
-        Assert.Equal((userId, AccessRole.FieldManager), (user.Id.Value, user.Role));
-    }
-
-    [Fact]
-    public async Task Handle_WithStaffRole_PublishesStaffUserCreatedEvent()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        await sut.Handle(Command());
-
-        // Assert
-        Assert.Contains(_mediator.Calls, c => c.Args[0] is StaffUserCreatedEvent);
     }
 }

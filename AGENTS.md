@@ -2,7 +2,7 @@
 
 - After any code changes, build with `dotnet build` (no errors).
 - Run the app with `dotnet run --project Electrolink.API` and check startup completes (no EF Core/DI crashes).
-- Test the `complete-homeowner` flow by sending a POST to `/api/v1/profiles/complete-homeowner` with appropriate JWT — verify it no longer fails with `InvalidIdException` for ProfileId.
+- Test profile completion by sending a POST to `/api/v1/profiles/me/complete` with an appropriate JWT and personal data; the profile must become Active.
 
 # Known Naming / Edge Cases
 

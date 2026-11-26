@@ -33,12 +33,6 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
             .HasMaxLength(50)
             .IsRequired();
 
-        builder.Property(s => s.BusinessRole)
-            .HasColumnName("business_role")
-            .HasConversion(r => r.ToString(), v => BusinessRole.From(v))
-            .HasMaxLength(20)
-            .IsRequired();
-
         builder.Property(s => s.PlanType)
             .HasColumnName("plan_type")
             .HasConversion(p => p.ToString(), v => PlanType.From(v))
@@ -88,31 +82,6 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
             period.Property(p => p.PeriodEnd)
                 .HasColumnName("period_end");
         });
-
-        builder.OwnsOne(s => s.UsageCounters, usage =>
-        {
-            usage.WithOwner().HasForeignKey("id"); // 🔥 MISMO FIX
-
-            usage.Property(u => u.MonthlyRequestsUsed)
-                .HasColumnName("monthly_requests_used")
-                .HasDefaultValue(0);
-            usage.Property(u => u.MonthlyRequestsLimit)
-                .HasColumnName("monthly_requests_limit")
-                .HasDefaultValue(2);
-        });
-
-        builder.Property(s => s.InstallationServiceRequestId)
-            .HasColumnName("installation_service_request_id")
-            .HasMaxLength(100);
-
-        builder.Property(s => s.InstallationDeadlineAt)
-            .HasColumnName("installation_deadline_at");
-
-        builder.Property(s => s.ActiveDeviceCount)
-            .HasColumnName("active_device_count");
-
-        builder.Property(s => s.PricePerDevice)
-            .HasColumnName("price_per_device");
 
         builder.Property(s => s.UpdatedAt)
             .HasColumnName("updated_at");

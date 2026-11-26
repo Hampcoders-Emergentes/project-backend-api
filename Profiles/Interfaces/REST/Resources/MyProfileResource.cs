@@ -4,7 +4,6 @@ public record MyProfileResource(
     string ProfileId,
     string UserId,
     string Status,
-    string? BusinessRole,
     string? ProfilePictureUrl,
     string? FirstName,
     string? LastName,
@@ -15,7 +14,4 @@ public record MyProfileResource(
     string? District,
     string? City,
     string? Country,
-    string? PostalCode,
-    TechnicianProfileResource? Technician,
-    HomeownerProfileResource? Homeowner,
-    CompanyProfileResource? Company);
+    string? PostalCode);

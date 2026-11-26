@@ -91,10 +91,11 @@ public class UserCommandService(
         var hash = HashedPassword.FromHash(hashingService.HashPassword(command.Password));
         var role = Enum.TryParse<AccessRole>(command.Role, ignoreCase: true, out var parsedRole)
             ? parsedRole
-            : AccessRole.User;
+            : AccessRole.Manager;
 
-        if (role != AccessRole.User)
-            throw new FieldValidationException("role", ErrorCodes.RoleNotAllowed, "Public registration only allows User role.");
+        // Workers are provisioned by their store manager; admins are seeded. Self-registration is for managers only.
+        if (role != AccessRole.Manager)
+            throw new FieldValidationException("role", ErrorCodes.RoleNotAllowed, "Public registration only allows the Manager role.");
 
         var user = User.Create(Email.From(command.Email), hash, role);
         

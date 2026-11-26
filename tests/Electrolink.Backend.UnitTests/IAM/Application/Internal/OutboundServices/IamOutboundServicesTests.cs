@@ -20,7 +20,7 @@ public class IamOutboundServicesTests
     public async Task ExternalProfilesService_GetProfileClaimsAsync_ReturnsFacadeClaims()
     {
         // Arrange
-        var claims = ("prof-1", "Active", (string?)"Technician", (string?)Ids.Technician, (string?)"PRO");
+        var claims = ((string ProfileId, string ProfileStatus)?)("prof-1", "Active");
         var facade = new Fake<IProfilesContextFacade>().Returns(nameof(IProfilesContextFacade.GetProfileClaimsAsync), claims);
         var sut = new ExternalProfilesService(facade.Object);
 

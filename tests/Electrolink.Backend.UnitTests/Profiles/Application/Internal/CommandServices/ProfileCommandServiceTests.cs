@@ -44,11 +44,6 @@ public class ProfileCommandServiceTests
         return profile;
     }
 
-    private Profile GivenByTechnician(Profile profile)
-    {
-        _profiles.Returns(nameof(IProfileRepository.FindByTechnicianIdAsync), profile);
-        return profile;
-    }
 
     [Fact]
     public async Task Handle_CreateForNewUser_PersistsIncompleteProfile()
@@ -81,76 +76,49 @@ public class ProfileCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_UpdateSpecialtiesForUnknownTechnician_ThrowsArgumentException()
+    public async Task Handle_CompleteWhenProfileMissing_ThrowsArgumentException()
     {
         // Arrange
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new UpdateTechnicianSpecialtiesCommand(Ids.Technician, ["Repair"]));
+        var act = () => sut.Handle(CompleteCommand());
 
         // Assert
         await Assert.ThrowsAsync<ArgumentException>(act);
     }
 
     [Fact]
-    public async Task Handle_UpdateSpecialtiesWithUnknownNames_KeepsOnlyValidSpecialties()
-    {
-        // Arrange
-        var profile = GivenByTechnician(Technician());
-        var sut = CreateSut();
-
-        // Act
-        await sut.Handle(new UpdateTechnicianSpecialtiesCommand(profile.Technician!.TechnicianId.Value, ["repair", "juggling", "SolarInstallation"]));
-
-        // Assert
-        Assert.Equal([ESpecialty.Repair, ESpecialty.SolarInstallation], profile.Technician.Specialties);
-    }
-
-    [Fact]
-    public async Task Handle_CompleteAsTechnicianWhenProfileMissing_ThrowsArgumentException()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(TechnicianCommand());
-
-        // Assert
-        await Assert.ThrowsAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_CompleteAsTechnician_ActivatesProfileAndPublishesCompletion()
+    public async Task Handle_Complete_ActivatesProfileAndPublishesCompletion()
     {
         // Arrange
         GivenByUser(Incomplete());
         var sut = CreateSut();
 
         // Act
-        var profile = await sut.Handle(TechnicianCommand());
+        var profile = await sut.Handle(CompleteCommand());
 
         // Assert
-        Assert.Equal((EProfileStatus.Active, EBusinessRole.Technician), (profile.Status, profile.BusinessRole!.Value));
+        Assert.Equal((EProfileStatus.Active, "Ana Diaz"), (profile.Status, profile.PersonalData!.FullName));
         Assert.IsType<ProfileCompletedEvent>(_mediator.Calls.Single().Args[0]);
     }
 
     [Fact]
-    public async Task Handle_CompleteAsTechnicianWithInvalidDni_ThrowsInvalidDniException()
+    public async Task Handle_CompleteWithInvalidDni_ThrowsInvalidDniException()
     {
         // Arrange
         GivenByUser(Incomplete());
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(TechnicianCommand(dni: "123"));
+        var act = () => sut.Handle(CompleteCommand(dni: "123"));
 
         // Assert
         await Assert.ThrowsAsync<InvalidDniException>(act);
     }
 
     [Fact]
-    public async Task Handle_CompleteAsTechnicianWithDuplicateDni_PropagatesUniquenessFailure()
+    public async Task Handle_CompleteWithDuplicateDni_PropagatesUniquenessFailure()
     {
         // Arrange
         GivenByUser(Incomplete());
@@ -158,64 +126,21 @@ public class ProfileCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(TechnicianCommand());
+        var act = () => sut.Handle(CompleteCommand());
 
         // Assert
         await Assert.ThrowsAsync<InvalidOperationException>(act);
     }
 
     [Fact]
-    public async Task Handle_CompleteAsHomeowner_CreatesHomeownerRole()
-    {
-        // Arrange
-        GivenByUser(Incomplete());
-        var sut = CreateSut();
-
-        // Act
-        var profile = await sut.Handle(HomeownerCommand());
-
-        // Assert
-        Assert.Equal((EBusinessRole.HomeOwner, EContactTime.Evening), (profile.BusinessRole!.Value, profile.Homeowner!.PreferredContactTime));
-    }
-
-    [Fact]
-    public async Task Handle_CompleteAsCompanyWithoutRepresentative_LeavesPersonalDataEmpty()
-    {
-        // Arrange
-        GivenByUser(Incomplete());
-        var sut = CreateSut();
-
-        // Act
-        var profile = await sut.Handle(CompanyCommand());
-
-        // Assert
-        Assert.Equal((EBusinessRole.Company, "Acme SAC"), (profile.BusinessRole!.Value, profile.Company!.CompanyData.CompanyName));
-        Assert.Null(profile.PersonalData);
-    }
-
-    [Fact]
-    public async Task Handle_CompleteAsCompanyWithRepresentative_StoresPersonalData()
-    {
-        // Arrange
-        GivenByUser(Incomplete());
-        var sut = CreateSut();
-
-        // Act
-        var profile = await sut.Handle(CompanyCommand(firstName: "Luis"));
-
-        // Assert
-        Assert.Equal("Luis", profile.PersonalData!.FirstName);
-    }
-
-    [Fact]
     public async Task Handle_CompleteAlreadyActiveProfile_ThrowsInvalidProfileStatusException()
     {
         // Arrange
-        GivenByUser(Homeowner());
+        GivenByUser(Active());
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(TechnicianCommand());
+        var act = () => sut.Handle(CompleteCommand());
 
         // Assert
         await Assert.ThrowsAsync<InvalidProfileStatusException>(act);
@@ -225,7 +150,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_UpdatePersonalDataByAnotherUser_ThrowsUnauthorizedProfileAccessException()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         var sut = CreateSut();
 
         // Act
@@ -240,7 +165,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_UpdatePersonalDataWithPartialAddress_KeepsOtherAddressFields()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         var sut = CreateSut();
 
         // Act
@@ -266,67 +191,10 @@ public class ProfileCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_UpdateTechnicianData_UpdatesExperienceAndAboutMe()
-    {
-        // Arrange
-        var profile = GivenById(Technician());
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new UpdateTechnicianDataCommand(profile.ProfileId.Value, Ids.User, null, 9, "Solar expert"));
-
-        // Assert
-        Assert.Equal((9, "Solar expert"), (result.Technician!.ExperienceYears, result.Technician.AboutMe));
-    }
-
-    [Fact]
-    public async Task Handle_UpdateTechnicianDataOnHomeowner_ThrowsInvalidBusinessRoleException()
-    {
-        // Arrange
-        var profile = GivenById(Homeowner());
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(new UpdateTechnicianDataCommand(profile.ProfileId.Value, Ids.User, null, 9, null));
-
-        // Assert
-        await Assert.ThrowsAsync<InvalidBusinessRoleException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_UpdateCommunicationPreferences_MergesWithCurrentChannels()
-    {
-        // Arrange
-        var profile = GivenById(Homeowner());
-        var sut = CreateSut();
-
-        // Act
-        var result = await sut.Handle(new UpdateCommunicationPreferencesCommand(profile.ProfileId.Value, Ids.User, null, true, null, null, null));
-
-        // Assert
-        var prefs = result.Homeowner!.CommunicationPreferences;
-        Assert.Equal((true, true, false), (prefs.SmsNotifications, prefs.EmailNotifications, prefs.PushNotifications));
-    }
-
-    [Fact]
-    public async Task Handle_UpdateCommunicationPreferencesDisablingAllChannels_ThrowsAtLeastOneNotificationChannelRequiredException()
-    {
-        // Arrange
-        var profile = GivenById(Homeowner());
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(new UpdateCommunicationPreferencesCommand(profile.ProfileId.Value, Ids.User, false, false, false, null, null));
-
-        // Assert
-        await Assert.ThrowsAsync<AtLeastOneNotificationChannelRequiredException>(act);
-    }
-
-    [Fact]
     public async Task Handle_UploadProfilePicture_StoresUploadedPhoto()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         _storage.Returns(nameof(IFileStorageService.UploadProfilePhotoAsync), new FileUploadResult("https://img/a.jpg", "prov-a", "jpg", 10));
         var sut = CreateSut();
 
@@ -341,7 +209,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_GetPhotoUploadUrl_ReturnsSignedUploadForOwner()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         var signed = new SignedUploadData("https://upload", "sig", 1, "key");
         _storage.Returns(nameof(IFileStorageService.GetSignedUploadUrlForProfileAsync), signed);
         var sut = CreateSut();
@@ -357,7 +225,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_UpdatePhotoWhenPreviousPhotoExists_DeletesPreviousPhoto()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         profile.UpdateProfilePhoto(ProfilePhoto.Create("https://img/old.jpg", "prov-old"));
         var sut = CreateSut();
 
@@ -373,7 +241,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_UpdatePhotoWhenStorageFails_SchedulesOrphanCleanupAndRethrows()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         profile.UpdateProfilePhoto(ProfilePhoto.Create("https://img/old.jpg", "prov-old"));
         _storage.Throws(nameof(IFileStorageService.DeleteProfilePhotoAsync), new HttpRequestException("cdn down"));
         var sut = CreateSut();
@@ -390,7 +258,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_RemovePhotoWhenDeletionFails_SchedulesOrphanCleanup()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         profile.UpdateProfilePhoto(ProfilePhoto.Create("https://img/old.jpg", "prov-old"));
         _storage.Throws(nameof(IFileStorageService.DeleteProfilePhotoAsync), new HttpRequestException("cdn down"));
         var sut = CreateSut();
@@ -407,7 +275,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_RemovePhotoWithoutPhoto_DoesNotCallStorage()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         var sut = CreateSut();
 
         // Act
@@ -421,7 +289,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_DeactivateActiveProfile_MarksDeactivated()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         var sut = CreateSut();
 
         // Act
@@ -435,7 +303,7 @@ public class ProfileCommandServiceTests
     public async Task Handle_ReactivateDeactivatedProfile_MarksActive()
     {
         // Arrange
-        var profile = GivenById(Homeowner());
+        var profile = GivenById(Active());
         profile.Deactivate();
         var sut = CreateSut();
 
@@ -444,49 +312,5 @@ public class ProfileCommandServiceTests
 
         // Assert
         Assert.Equal(EProfileStatus.Active, profile.Status);
-    }
-
-    [Fact]
-    public async Task Handle_GrantIoTCertification_CertifiesTechnician()
-    {
-        // Arrange
-        var profile = GivenByTechnician(Technician());
-        var sut = CreateSut();
-
-        // Act
-        await sut.Handle(new GrantIoTCertificationCommand(profile.Technician!.TechnicianId.Value, "IoT Pro", "IEEE", DateTime.UtcNow.AddYears(-1),
-            null, "C-1", null));
-
-        // Assert
-        Assert.Equal((true, "IoT Pro"), (profile.Technician.IsIoTCertified, profile.Technician.IoTCertification!.Name));
-    }
-
-    [Fact]
-    public async Task Handle_GrantIoTCertificationForUnknownTechnician_ThrowsArgumentException()
-    {
-        // Arrange
-        var sut = CreateSut();
-
-        // Act
-        var act = () => sut.Handle(new GrantIoTCertificationCommand(Ids.Technician, "IoT Pro", "IEEE", DateTime.UtcNow, null, null, null));
-
-        // Assert
-        await Assert.ThrowsAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task Handle_RevokeIoTCertification_RemovesCertification()
-    {
-        // Arrange
-        var profile = GivenByTechnician(Technician());
-        var sut = CreateSut();
-        await sut.Handle(new GrantIoTCertificationCommand(profile.Technician!.TechnicianId.Value, "IoT Pro", "IEEE", DateTime.UtcNow.AddYears(-1),
-            null, null, null));
-
-        // Act
-        await sut.Handle(new RevokeIoTCertificationCommand(profile.Technician.TechnicianId.Value));
-
-        // Assert
-        Assert.False(profile.Technician.IsIoTCertified);
     }
 }

@@ -43,7 +43,7 @@ public sealed class AuditLogWriter(AuditLogQueue queue, IServiceScopeFactory sco
 
 /// <summary>
 ///     Records authenticated actions and access attempts. Logged: every non-GET request, every 401/403 response,
-///     every authentication endpoint call and report downloads. Not logged: successful machine (edge API key) traffic,
+///     every authentication endpoint call and report downloads. Not logged: successful machine traffic (device key, internal API key),
 ///     successful reads (unless Audit:IncludeReads is true), CORS preflights, health, docs and realtime hub traffic.
 ///     Must run before the IAM request authorization middleware so its 401/403 responses are seen.
 /// </summary>

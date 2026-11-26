@@ -28,7 +28,6 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IHashingService, HashingService>();
         builder.Services.AddScoped<IIamContextFacade, IamContextFacade>();
         builder.Services.AddScoped<ExternalProfilesService>();
-        builder.Services.AddScoped<IStaffUserCommandService, StaffUserCommandService>();
 
         // Audit trail: middleware -> in-memory queue -> batched background writer.
         builder.Services.AddSingleton<Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogQueue>();

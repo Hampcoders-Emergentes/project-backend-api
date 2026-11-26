@@ -28,7 +28,6 @@ public class SubscriptionCommandService(
         if (await subscriptionRepository.ExistsByProfileIdAsync(command.ProfileId))
             throw new InvalidOperationException($"Subscription already exists for profile {command.ProfileId}.");
 
-        var businessRole = await profileResolver.ResolveBusinessRoleAsync(command.UserId.Value);
         var email = await externalIamService.GetUserEmailAsync(command.UserId.Value);
         var name = await profileResolver.ResolveProfileFullNameAsync(command.UserId.Value)
                    ?? email.Split('@')[0];
@@ -40,16 +39,10 @@ public class SubscriptionCommandService(
                 ["profileId"] = command.ProfileId.Value
             }.AsReadOnly());
 
-        var billingPolicy = businessRole.Value == EBusinessRole.Homeowner
-            ? (IBillingPolicy)new HomeownerBillingPolicy()
-            : new EnterpriseBillingPolicy();
-
         var subscription = Subscription.Initialize(
             command.UserId,
             command.ProfileId,
-            businessRole,
-            StripeCustomerId.From(externalCustomerId.Value),
-            billingPolicy);
+            StripeCustomerId.From(externalCustomerId.Value));
 
         await subscriptionRepository.AddAsync(subscription);
         await unitOfWork.CompleteAsync();
@@ -64,9 +57,7 @@ public class SubscriptionCommandService(
         var planType = PlanType.From(command.PlanType);
         var billingCycle = BillingCycle.From(command.BillingCycle);
 
-        var priceId = planType.IsAnyEnterprise
-            ? priceResolver.ResolvePriceIdForRole(subscription.BusinessRole.Value, billingCycle.Value, planType.ToString())
-            : priceResolver.ResolvePriceIdForRole(subscription.BusinessRole.Value, billingCycle.Value);
+        var priceId = priceResolver.ResolvePriceId(planType, billingCycle);
 
         var metadata = new Dictionary<string, string>
         {
@@ -102,37 +93,6 @@ public class SubscriptionCommandService(
             StripeSubscriptionId.From(command.StripeSubscriptionId),
             BillingCycle.From(command.BillingCycle),
             BillingPeriod.Of(command.PeriodStart, command.PeriodEnd));
-
-        var paymentRecord = PaymentRecord.Create(
-            subscription.SubscriptionId,
-            StripeInvoiceId.From(command.StripeInvoiceId),
-            Money.Of(command.AmountPaid, command.Currency),
-            PaymentStatus.Succeeded,
-            DateTime.UtcNow);
-
-        subscription.AddPaymentRecord(paymentRecord);
-        subscriptionRepository.Update(subscription);
-        await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
-
-        return subscription;
-    }
-
-    public async Task<Subscription?> Handle(ActivateEnterpriseSubscriptionPendingInstallationCommand command)
-    {
-        var subscription = await subscriptionRepository.FindByStripeCustomerIdOrFailAsync(command.StripeCustomerId);
-
-        if (subscription.HasPaymentWithInvoice(command.StripeInvoiceId))
-            return null;
-
-        var planType = PlanType.From(command.PlanType);
-
-        subscription.ActivateEnterprisePendingInstallation(
-            StripeSubscriptionId.From(command.StripeSubscriptionId),
-            BillingPeriod.Of(command.PeriodStart, command.PeriodEnd),
-            command.InitialDeviceCount,
-            command.PricePerDevice,
-            planType);
 
         var paymentRecord = PaymentRecord.Create(
             subscription.SubscriptionId,
@@ -231,34 +191,6 @@ public class SubscriptionCommandService(
         return subscription;
     }
 
-    public async Task<Subscription> Handle(IncrementMonthlyRequestCounterCommand command)
-    {
-        var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(command.ProfileId);
-
-        if (subscription.PlanType.IsBasic && subscription.BusinessRole.Value == EBusinessRole.Homeowner)
-        {
-            subscription.IncrementRequestCounter();
-            subscriptionRepository.Update(subscription);
-        }
-
-        await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
-
-        return subscription;
-    }
-
-    public async Task Handle(ResetMonthlyRequestCountersCommand command)
-    {
-        var subscriptions = await subscriptionRepository.FindAllBasicHomeownersAsync();
-        foreach (var subscription in subscriptions)
-        {
-            subscription.ResetMonthlyCounters();
-            subscriptionRepository.Update(subscription);
-        }
-
-        await unitOfWork.CompleteAsync();
-    }
-
     public async Task<Subscription> Handle(UpdateBillingCycleCommand command)
     {
         var subscription = await subscriptionRepository.FindByStripeSubscriptionIdOrFailAsync(command.StripeSubscriptionId);
@@ -286,56 +218,6 @@ public class SubscriptionCommandService(
             command.ReturnUrl);
 
         return new CustomerPortalResult(result.Url);
-    }
-
-    public async Task<Subscription> Handle(CancelEnterpriseSubscriptionWithRefundCommand command)
-    {
-        var subscriptionId = SubscriptionId.From(command.SubscriptionId);
-        var subscription = await subscriptionRepository.FindByIdAsync(subscriptionId)
-            ?? throw new KeyNotFoundException($"Subscription {command.SubscriptionId} not found.");
-
-        var lastPayment = subscription.FindLastSuccessfulPayment();
-        if (lastPayment is null || lastPayment.StripePaymentIntentId is null)
-            throw new InvalidOperationException("No successful payment record found for this subscription.");
-
-        var refundResult = await paymentProvider.CreateRefundAsync(
-            lastPayment.StripePaymentIntentId.Value,
-            command.RefundAmount,
-            "requested_by_customer");
-
-        subscription.CancelWithRefund(refundResult.RefundId, command.Reason);
-
-        subscriptionRepository.Update(subscription);
-        await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
-
-        return subscription;
-    }
-
-    public async Task<Subscription> Handle(UpdateActiveDeviceCountCommand command)
-    {
-        var subscriptionId = SubscriptionId.From(command.SubscriptionId);
-        var subscription = await subscriptionRepository.FindByIdAsync(subscriptionId)
-            ?? throw new KeyNotFoundException($"Subscription {command.SubscriptionId} not found.");
-
-        subscription.UpdateActiveDeviceCount(command.NewActiveDeviceCount, command.Source);
-        subscriptionRepository.Update(subscription);
-        await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
-
-        return subscription;
-    }
-
-    public async Task Handle(RecordInstallationServiceRequestCommand command)
-    {
-        var subscriptionId = SubscriptionId.From(command.SubscriptionId);
-        var subscription = await subscriptionRepository.FindByIdAsync(subscriptionId)
-            ?? throw new KeyNotFoundException($"Subscription {command.SubscriptionId} not found.");
-
-        subscription.SetInstallationServiceRequestId(command.ServiceRequestId);
-        subscriptionRepository.Update(subscription);
-        await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
     }
 
     private async Task PublishAndClearAsync(Subscription subscription)

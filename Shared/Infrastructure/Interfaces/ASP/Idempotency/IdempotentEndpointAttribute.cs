@@ -143,12 +143,12 @@ internal sealed class IdempotencyFilter(IdempotencyStore store) : IAsyncActionFi
     private static UnprocessableEntityObjectResult Mismatch() =>
         new(new { message = "This Idempotency-Key was already used with a different request payload." });
 
-    /// <summary>Authenticated user id when there is one; anonymous callers (public forms) are scoped by client address.</summary>
+    /// <summary>Authenticated user or machine (device, internal service) when there is one; anonymous callers (public forms) are scoped by client address.</summary>
     private static string CallerOf(HttpContext context)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!string.IsNullOrEmpty(userId)) return "user:" + userId;
-        if (context.Request.Headers.ContainsKey("X-Api-Key")) return "edge:" + context.Request.Headers["X-Api-Key"].ToString().GetHashCode(StringComparison.Ordinal);
+        if (context.Features.Get<MachineAuthenticationFeature>() is { } machine) return machine.Kind + ":" + machine.Subject;
         return "anon:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
     }
 

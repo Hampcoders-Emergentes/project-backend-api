@@ -7,7 +7,4 @@ public record MySubscriptionResource(
     string? BillingCycle,
     string? PeriodEnd,
     bool CancelAtPeriodEnd,
-    int? MonthlyRequestsUsed,
-    int? MonthlyRequestsLimit,
     string? GracePeriodEndsAt);
-

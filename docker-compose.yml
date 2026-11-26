@@ -1,11 +1,11 @@
 # ============================================================================
 # ElectroLink Backend API — stack de desarrollo local
 # ============================================================================
-# Construye la imagen desde ./Dockerfile y levanta API + PostgreSQL/PostGIS + MQTT.
+# Construye la imagen desde ./Dockerfile y levanta API + PostgreSQL.
 #
 #   docker compose up --build          # reconstruye si cambió el código y arranca
 #   docker compose up -d --build       # igual, en segundo plano
-#   docker compose up -d --build api   # solo la API (reusa db y mqtt)
+#   docker compose up -d --build api   # solo la API (reusa db)
 #   docker compose logs -f api         # seguir logs
 #   docker compose down                # detener (conserva el volumen de datos)
 #   docker compose down -v             # detener y borrar la base de datos
@@ -57,21 +57,6 @@ services:
       ExternalProviders__Payment: disabled
       ExternalProviders__FileStorage: disabled
 
-      # --- MQTT -------------------------------------------------------------
-      Mqtt__Host: mqtt
-      Mqtt__Port: "1883"
-      Mqtt__UseTls: "false"
-      Mqtt__ClientId: electrolink-backend
-      Mqtt__TopicPrefix: electrolink/device
-      Mqtt__TelemetryTopic: "electrolink/device/+/telemetry"
-      Mqtt__AnomalyTopic: "electrolink/device/+/anomaly"
-      Mqtt__StatusTopic: "electrolink/device/+/status"
-      Mqtt__CommandResponseTopic: "electrolink/device/+/command/response"
-      Mqtt__QoS: "1"
-      Mqtt__ReconnectDelaySeconds: "5"
-      # MaxReconnectAttempts=0 → reintenta indefinidamente sin tumbar la API.
-      Mqtt__MaxReconnectAttempts: "0"
-
       # --- Para activar proveedores reales, exporta y descomenta ------------
       # ExternalProviders__Payment: stripe
       # Stripe__SecretKey: ${STRIPE_SECRET_KEY}
@@ -86,9 +71,6 @@ services:
       db:
         # Espera a que Postgres acepte conexiones antes de arrancar (migraciones EF).
         condition: service_healthy
-      mqtt:
-        # Solo espera el arranque: la API reintenta la conexión MQTT sola.
-        condition: service_started
 
     # /health existe (Program.cs:234) y responde "Healthy". La imagen aspnet:11.0
     # no trae curl/wget, así que el probe usa bash + /dev/tcp (verificado en
@@ -103,10 +85,10 @@ services:
       start_period: 40s
 
   # --------------------------------------------------------------------------
-  # PostgreSQL 16 + PostGIS (obligatorio: el modelo usa NetTopologySuite)
+  # PostgreSQL 16 (sin PostGIS: el modelo ya no usa tipos geográficos)
   # --------------------------------------------------------------------------
   db:
-    image: postgis/postgis:16-3.4
+    image: postgres:16
     container_name: electrolink-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -124,25 +106,5 @@ services:
       retries: 10
       start_period: 10s
 
-  # --------------------------------------------------------------------------
-  # Broker MQTT (telemetría y comandos de dispositivos IoT)
-  # --------------------------------------------------------------------------
-  mqtt:
-    image: eclipse-mosquitto:2
-    container_name: electrolink-mqtt
-    ports:
-      - "${MQTT_PORT:-1883}:1883"
-    volumes:
-      # Sin este archivo, Mosquitto 2.x rechaza conexiones remotas.
-      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - mosquitto_data:/mosquitto/data
-    healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -t '$$SYS/broker/version' -C 1 -W 3"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
 volumes:
   pgdata:
-  mosquitto_data:

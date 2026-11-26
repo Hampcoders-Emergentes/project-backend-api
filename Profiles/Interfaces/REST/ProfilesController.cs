@@ -4,7 +4,6 @@ using Hampcoders.Electrolink.API.Profiles.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Queries;
 using Hampcoders.Electrolink.API.Profiles.Domain.Services;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions.Filters;
-using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Transform;
 using Hampcoders.Electrolink.API.Shared.Infrastructure;
@@ -19,8 +18,7 @@ namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST;
 [ApiDocTag("Profile endpoints")]
 public class ProfilesController(
     IProfileCommandService commandService,
-    IProfileQueryService queryService,
-    IProfilesContextFacade profilesContextFacade) : BaseProfileController(commandService, queryService)
+    IProfileQueryService queryService) : BaseProfileController(commandService, queryService)
 {
     // GET api/v1/profiles/me
     [HttpGet("me")]
@@ -34,49 +32,16 @@ public class ProfilesController(
         return Ok(MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
     }
 
-    // POST api/v1/profiles/me/complete/technician
-    [HttpPost("me/complete/technician")]
+    // POST api/v1/profiles/me/complete
+    [HttpPost("me/complete")]
     [RefreshesAccessToken]
-    [ApiDocOperation(Summary = "Complete profile as technician", OperationId = "CompleteAsTechnician")]
+    [ApiDocOperation(Summary = "Complete my profile with personal data", OperationId = "CompleteProfile")]
     [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status201Created)]
-    public async Task<IActionResult> CompleteAsTechnician(
-        [FromBody] CompleteProfileAsTechnicianResource resource)
+    public async Task<IActionResult> CompleteProfile([FromBody] CompleteProfileResource resource)
     {
-        var command = CompleteProfileAsTechnicianCommandFromResourceAssembler
-            .ToCommandFromResource(resource, UserId);
+        var command = CompleteProfileCommandFromResourceAssembler.ToCommandFromResource(resource, UserId);
         var profile = await CommandService.Handle(command);
-        return StatusCode(StatusCodes.Status201Created,
-            MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
-    }
-
-    // POST api/v1/profiles/me/complete/homeowner
-    [HttpPost("me/complete/homeowner")]
-    [RefreshesAccessToken]
-    [ApiDocOperation(Summary = "Complete profile as homeowner", OperationId = "CompleteAsHomeowner")]
-    [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status201Created)]
-    public async Task<IActionResult> CompleteAsHomeowner(
-        [FromBody] CompleteProfileAsHomeownerResource resource)
-    {
-        var command = CompleteProfileAsHomeownerCommandFromResourceAssembler
-            .ToCommandFromResource(resource, UserId);
-        var profile = await CommandService.Handle(command);
-        return StatusCode(StatusCodes.Status201Created,
-            MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
-    }
-
-    // POST api/v1/profiles/me/complete/company
-    [HttpPost("me/complete/company")]
-    [RefreshesAccessToken]
-    [ApiDocOperation(Summary = "Complete profile as company", OperationId = "CompleteAsCompany")]
-    [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status201Created)]
-    public async Task<IActionResult> CompleteAsCompany(
-        [FromBody] CompleteProfileAsCompanyResource resource)
-    {
-        var command = CompleteProfileAsCompanyCommandFromResourceAssembler
-            .ToCommandFromResource(resource, UserId);
-        var profile = await CommandService.Handle(command);
-        return StatusCode(StatusCodes.Status201Created,
-            MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
+        return StatusCode(StatusCodes.Status201Created, MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
     }
 
     // GET api/v1/profiles/me/status
@@ -121,38 +86,6 @@ public class ProfilesController(
         var command = new UploadProfilePictureCommand(profileId, UserId, stream, fileName);
         var profile = await CommandService.Handle(command);
 
-        return Ok(MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
-    }
-
-    // PATCH api/v1/profiles/me/technician
-    [HttpPatch("me/technician")]
-    [ApiDocOperation(Summary = "Update technician data", OperationId = "UpdateTechnicianData")]
-    [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateTechnicianData(
-        [FromBody] UpdateTechnicianDataRequest resource)
-    {
-        var profileId = await GetProfileIdAsync();
-        if (profileId is null) return NotFound(new { message = "Profile not found." });
-
-        var command = UpdateTechnicianDataCommandFromResourceAssembler
-            .ToCommandFromResource(resource, profileId, UserId);
-        var profile = await CommandService.Handle(command);
-        return Ok(MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
-    }
-
-    // PATCH api/v1/profiles/me/homeowner
-    [HttpPatch("me/homeowner")]
-    [ApiDocOperation(Summary = "Update homeowner preferences", OperationId = "UpdateHomeownerPreferences")]
-    [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UpdateHomeownerPreferences(
-        [FromBody] UpdateHomeownerPreferencesResource resource)
-    {
-        var profileId = await GetProfileIdAsync();
-        if (profileId is null) return NotFound(new { message = "Profile not found." });
-
-        var command = UpdateHomeownerPreferencesCommandFromResourceAssembler
-            .ToCommandFromResource(resource, profileId, UserId);
-        var profile = await CommandService.Handle(command);
         return Ok(MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
     }
 
@@ -223,22 +156,6 @@ public class ProfilesController(
             .ToCommandFromResource(profileId, UserId, resource);
         var profile = await CommandService.Handle(command);
         return Ok(MyProfileResourceFromEntityAssembler.ToResourceFromEntity(profile));
-    }
-
-    // PUT api/v1/profiles/{profileId}/thresholds
-    [HttpPut("{profileId}/thresholds")]
-    [ApiDocOperation(Summary = "Set consumption thresholds", OperationId = "SetConsumptionThresholds")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> SetThresholds(
-        [FromRoute] string profileId,
-        [FromBody] SetThresholdsResource resource)
-    {
-        var claims = await profilesContextFacade.GetProfileClaimsAsync(UserId);
-        if (claims?.ProfileId != profileId) return NotFound(new { message = "Resource not found." });
-
-        await profilesContextFacade.SetConsumptionThresholdsAsync(profileId, resource.Thresholds);
-        return NoContent();
     }
 
     // DELETE api/v1/profiles/me/photo

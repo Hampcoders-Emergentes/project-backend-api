@@ -1,6 +1,4 @@
-﻿using Hampcoders.Electrolink.API.Shared.Domain.Services;
-using Hampcoders.Electrolink.API.Shared.Infrastructure;
-using Hampcoders.Electrolink.API.Subscriptions.Application.ACL;
+﻿using Hampcoders.Electrolink.API.Shared.Infrastructure;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.QueryServices;
@@ -46,15 +44,7 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<ExternalIamService>();
 
         builder.Services.AddScoped<ISubscriptionProfileResolver, SubscriptionProfileResolver>();
-        builder.Services.AddScoped<ISubscriptionContextFacade, SubscriptionContextFacade>();
 
         builder.Services.AddHostedService<GracePeriodExpirationJob>();
-        builder.Services.AddHostedService<MonthlyCounterResetJob>();
-        builder.Services.AddHostedService<EnterpriseActivationPolicyJob>();
-
-        builder.Services.AddScoped<HomeownerBillingPolicy>();
-        builder.Services.AddScoped<EnterpriseBillingPolicy>();
-
-        builder.Services.AddScoped<ISubscriptionTierQuery, SubscriptionTierQueryService>();
     }
 }

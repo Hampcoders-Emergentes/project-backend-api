@@ -10,7 +10,7 @@ public sealed class Store
     public string Name { get; private set; } = null!;
     public string Address { get; private set; } = null!;
     public UserId OwnerUserId { get; private set; } = null!;
-    /// <summary>Last time the store's edge panel replayed readings buffered during a connection loss.</summary>
+    /// <summary>Last time one of the store's devices replayed readings buffered during a connection loss.</summary>
     public DateTime? LastEdgeSyncAtUtc { get; private set; }
     /// <summary>Size of the kitchen floor plan in layout units; equipment footprints are placed inside it.</summary>
     public double LayoutWidth { get; private set; } = DefaultLayoutWidth;

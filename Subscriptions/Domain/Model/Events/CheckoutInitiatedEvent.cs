@@ -11,7 +11,6 @@ namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 public record CheckoutInitiatedEvent(
     string SubscriptionId,
     string UserId,
-    string BusinessRole,
     string BillingCycle,
     string StripeCheckoutSessionId,
     DateTime InitiatedAt) : IEvent

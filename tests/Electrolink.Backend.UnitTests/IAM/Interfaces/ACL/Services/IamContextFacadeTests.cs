@@ -92,14 +92,14 @@ public class IamContextFacadeTests
     public async Task GetUserAccessRoleAsync_WhenUserExists_ReturnsRoleName()
     {
         // Arrange
-        _users.Returns(nameof(IUserQueryService.Handle), NewUser(AccessRole.Maker));
+        _users.Returns(nameof(IUserQueryService.Handle), NewUser(AccessRole.Worker));
         var sut = new IamContextFacade(_users.Object);
 
         // Act
         var result = await sut.GetUserAccessRoleAsync(Ids.User);
 
         // Assert
-        Assert.Equal("Maker", result);
+        Assert.Equal("Worker", result);
     }
 
     [Fact]

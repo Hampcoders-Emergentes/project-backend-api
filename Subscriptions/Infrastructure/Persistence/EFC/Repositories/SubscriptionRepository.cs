@@ -70,27 +70,6 @@ public class SubscriptionRepository(AppDbContext context)
             .Take(limit)
             .ToListAsync();
 
-    public async Task<IEnumerable<Subscription>> FindAllBasicHomeownersAsync(int limit = 100, int offset = 0)
-        => await Context.Set<Subscription>()
-            .Where(s => s.PlanType == PlanType.Basic && s.BusinessRole == BusinessRole.Homeowner)
-            .OrderBy(s => s.SubscriptionId)
-            .Skip(offset)
-            .Take(limit)
-            .ToListAsync();
-
-    public async Task<IEnumerable<Subscription>> FindPendingInstallationExpiredAsync(DateTime threshold)
-        => await Context.Set<Subscription>()
-            .Where(s => s.Status == SubscriptionStatus.PendingInstallation
-                     && s.InstallationDeadlineAt != null
-                     && s.InstallationDeadlineAt <= threshold)
-            .OrderBy(s => s.InstallationDeadlineAt)
-            .ToListAsync();
-
-    public async Task<Subscription?> FindByPendingInstallationServiceRequestIdAsync(string serviceRequestId)
-        => await Context.Set<Subscription>()
-            .FirstOrDefaultAsync(s => s.InstallationServiceRequestId == serviceRequestId
-                                   && s.Status == SubscriptionStatus.PendingInstallation);
-
     public async Task<IEnumerable<PaymentRecord>> FindPaymentHistoryAsync(string subscriptionId, int page = 1, int pageSize = 20)
     {
         var id = SubscriptionId.From(subscriptionId);

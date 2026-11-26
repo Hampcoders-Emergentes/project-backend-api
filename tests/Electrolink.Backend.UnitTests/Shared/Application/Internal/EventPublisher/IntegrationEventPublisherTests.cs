@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Hampcoders.Electrolink.API.Analytics.Application.Internal.EventHandlers;
 using Hampcoders.Electrolink.API.Shared.Application.Internal.EventPublisher;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,8 +13,13 @@ public sealed class IntegrationEventPublisherTests : IDisposable
 
     public void Dispose() => _context.Dispose();
 
-    private static TechnicianEvaluationSubmittedIntegrationEvent Event() =>
-        new("tech-1", 5, "great", new DateTime(2025, 3, 1, 12, 0, 0, DateTimeKind.Utc));
+    private sealed record SampleIntegrationEvent(string StoreId, int Score, DateTime OccurredOn) : IIntegrationEvent
+    {
+        public Guid EventId { get; init; } = Guid.NewGuid();
+    }
+
+    private static SampleIntegrationEvent Event() =>
+        new("store-1", 5, new DateTime(2025, 3, 1, 12, 0, 0, DateTimeKind.Utc));
 
     private OutboxMessage StagedMessage() => _context.ChangeTracker.Entries<OutboxMessage>().Single().Entity;
 
@@ -45,7 +50,7 @@ public sealed class IntegrationEventPublisherTests : IDisposable
 
         // Assert
         var message = StagedMessage();
-        Assert.Equal(typeof(TechnicianEvaluationSubmittedIntegrationEvent).AssemblyQualifiedName, message.Type);
+        Assert.Equal(typeof(SampleIntegrationEvent).AssemblyQualifiedName, message.Type);
         Assert.Equal(5, JsonDocument.Parse(message.Content).RootElement.GetProperty("Score").GetInt32());
     }
 
@@ -64,7 +69,7 @@ public sealed class IntegrationEventPublisherTests : IDisposable
 
     /// <summary>Real model with an unreachable Npgsql connection; persistence is intercepted so no database is needed.</summary>
     private sealed class RecordingContext() : AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
-        .UseNpgsql("Host=127.0.0.1;Port=1;Database=unit;Username=unit;Password=unit", o => o.UseNetTopologySuite()).Options)
+        .UseNpgsql("Host=127.0.0.1;Port=1;Database=unit;Username=unit;Password=unit").Options)
     {
         public int SaveCount { get; private set; }
 

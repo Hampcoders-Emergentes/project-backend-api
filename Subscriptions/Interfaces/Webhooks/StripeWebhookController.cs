@@ -120,30 +120,7 @@ public class StripeWebhookController(
 
         var mode = dataObj.TryGetProperty("mode", out var modeProp) ? modeProp.GetString() : null;
 
-        if (mode == "payment")
-        {
-            var metadata = dataObj.TryGetProperty("metadata", out var meta) ? meta : default;
-            var customerId = dataObj.TryGetProperty("customer", out var cust) ? cust.GetString()! : null;
-            var amountTotal = dataObj.TryGetProperty("amount_total", out var amt) ? (int)(amt.GetInt64() / 100) : 0;
-            var currency = dataObj.TryGetProperty("currency", out var cur) ? cur.GetString()! : "usd";
-
-            var enterprisePlan = "ENTERPRISE_BASIC";
-            if (metadata.ValueKind != System.Text.Json.JsonValueKind.Undefined && metadata.TryGetProperty("planType", out var pt))
-                enterprisePlan = pt.GetString() ?? "ENTERPRISE_BASIC";
-
-            await commandService.Handle(new ActivateEnterpriseSubscriptionPendingInstallationCommand(
-                StripeCustomerId: customerId!,
-                StripeSubscriptionId: string.Empty,
-                StripeInvoiceId: $"cs_{Guid.NewGuid():N}",
-                AmountPaid: amountTotal,
-                Currency: currency,
-                PeriodStart: DateTime.UtcNow,
-                PeriodEnd: DateTime.UtcNow.AddYears(1),
-                InitialDeviceCount: 0,
-                PricePerDevice: 0,
-                PlanType: enterprisePlan));
-        }
-        else if (mode == "subscription")
+        if (mode == "subscription")
         {
             logger.LogInformation("Ignoring checkout.session.completed for mode=subscription — handled by invoice.payment_succeeded");
         }

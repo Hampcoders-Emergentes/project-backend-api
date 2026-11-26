@@ -1,15 +1,11 @@
 using Electrolink.Backend.UnitTests.TestDoubles;
-using Hampcoders.Electrolink.API.Assets.Domain.Model.Events;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
-using Hampcoders.Electrolink.API.Planning.Domain.Model.Events;
-using Hampcoders.Electrolink.API.Planning.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Application.Notifications;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.CommandServices;
-using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.EventHandlers;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Aggregates;
@@ -24,7 +20,6 @@ using MediatR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using static Electrolink.Backend.UnitTests.Subscriptions.SubscriptionsTestData;
-using EBusinessRole = Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects.EBusinessRole;
 using Money = Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects.Money;
 using IContactRequestRepository = Hampcoders.Electrolink.API.Subscriptions.Domain.Repository.IContactRequestRepository;
 
@@ -54,7 +49,7 @@ public class SubscriptionsAssemblersTests
     }
 
     [Fact]
-    public void MySubscription_ToResourceForBasic_MapsCountersWithoutBillingData()
+    public void MySubscription_ToResourceForBasic_LeavesBillingDataEmpty()
     {
         // Arrange
         var subscription = Basic();
@@ -63,8 +58,7 @@ public class SubscriptionsAssemblersTests
         var resource = MySubscriptionResourceFromEntityAssembler.ToResource(subscription);
 
         // Assert
-        Assert.Equal(("BASIC", (string?)null, (string?)null, 0, 2), (resource.PlanType, resource.BillingCycle, resource.PeriodEnd,
-            resource.MonthlyRequestsUsed!.Value, resource.MonthlyRequestsLimit!.Value));
+        Assert.Equal(("BASIC", (string?)null, (string?)null), (resource.PlanType, resource.BillingCycle, resource.PeriodEnd));
     }
 
     [Fact]
@@ -78,7 +72,6 @@ public class SubscriptionsAssemblersTests
 
         // Assert
         Assert.Equal(subscription.BillingPeriod!.PeriodEnd.ToString("O"), resource.PeriodEnd);
-        Assert.Null(resource.MonthlyRequestsUsed);
     }
 
     [Fact]
@@ -94,26 +87,6 @@ public class SubscriptionsAssemblersTests
         // Assert
         Assert.Equal((2, 10, 19.90m, "in_1"), (resource.Page, resource.PageSize, resource.Payments.Single().AmountDecimal,
             resource.Payments.Single().StripeInvoiceId));
-    }
-
-    [Fact]
-    public void RequestEligibility_ToResourceWhenUpgradeRequired_IncludesUpgradePrompt()
-    {
-        // Act
-        var resource = RequestEligibilityResourceFromEntityAssembler.ToResource(new RequestEligibilityResult(false, false, 0, "BASIC", true));
-
-        // Assert
-        Assert.NotNull(resource.UpgradePromptMessage);
-    }
-
-    [Fact]
-    public void RequestEligibility_ToResourceWithoutUpgrade_OmitsUpgradePrompt()
-    {
-        // Act
-        var resource = RequestEligibilityResourceFromEntityAssembler.ToResource(new RequestEligibilityResult(true, true, null, "PREMIUM", false));
-
-        // Assert
-        Assert.Null(resource.UpgradePromptMessage);
     }
 
     [Fact]

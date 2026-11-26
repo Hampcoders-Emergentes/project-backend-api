@@ -1,15 +1,11 @@
 using Electrolink.Backend.UnitTests.TestDoubles;
-using Hampcoders.Electrolink.API.Assets.Domain.Model.Events;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
-using Hampcoders.Electrolink.API.Planning.Domain.Model.Events;
-using Hampcoders.Electrolink.API.Planning.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Application.Notifications;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.CommandServices;
-using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.EventHandlers;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Aggregates;
@@ -24,7 +20,6 @@ using MediatR;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using static Electrolink.Backend.UnitTests.Subscriptions.SubscriptionsTestData;
-using EBusinessRole = Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects.EBusinessRole;
 using Money = Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects.Money;
 using IContactRequestRepository = Hampcoders.Electrolink.API.Subscriptions.Domain.Repository.IContactRequestRepository;
 

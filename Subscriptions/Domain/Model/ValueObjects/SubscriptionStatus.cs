@@ -8,9 +8,7 @@ public enum ESubscriptionStatus
     Active,
     GracePeriod,
     CancelledPending,
-    Degraded,
-    PendingInstallation,
-    CancelledRefunded
+    Degraded
 }
 
 /// <summary>
@@ -42,15 +40,6 @@ public record SubscriptionStatus
     /// </summary>
     public static SubscriptionStatus Degraded => new(ESubscriptionStatus.Degraded);
 
-    /// <summary>
-    /// Enterprise subscription paid, awaiting IoT device installation.
-    /// </summary>
-    public static SubscriptionStatus PendingInstallation => new(ESubscriptionStatus.PendingInstallation);
-
-    /// <summary>
-    /// Enterprise subscription cancelled with refund.
-    /// </summary>
-    public static SubscriptionStatus CancelledRefunded => new(ESubscriptionStatus.CancelledRefunded);
 
     /// <summary>
     /// Parse from string representation.
@@ -61,8 +50,6 @@ public record SubscriptionStatus
         "GRACE_PERIOD" => GracePeriod,
         "CANCELLED_PENDING" => CancelledPending,
         "DEGRADED" => Degraded,
-        "PENDING_INSTALLATION" => PendingInstallation,
-        "CANCELLED_REFUNDED" => CancelledRefunded,
         _ => throw new ArgumentException($"Invalid SubscriptionStatus: {value}")
     };
 
@@ -86,15 +73,6 @@ public record SubscriptionStatus
     /// </summary>
     public bool IsDegraded => Value == ESubscriptionStatus.Degraded;
 
-    /// <summary>
-    /// Check if awaiting installation.
-    /// </summary>
-    public bool IsPendingInstallation => Value == ESubscriptionStatus.PendingInstallation;
-
-    /// <summary>
-    /// Check if cancelled with refund.
-    /// </summary>
-    public bool IsCancelledRefunded => Value == ESubscriptionStatus.CancelledRefunded;
 
     /// <summary>
     /// String representation in uppercase with underscores.
@@ -105,8 +83,6 @@ public record SubscriptionStatus
         ESubscriptionStatus.GracePeriod => "GRACE_PERIOD",
         ESubscriptionStatus.CancelledPending => "CANCELLED_PENDING",
         ESubscriptionStatus.Degraded => "DEGRADED",
-        ESubscriptionStatus.PendingInstallation => "PENDING_INSTALLATION",
-        ESubscriptionStatus.CancelledRefunded => "CANCELLED_REFUNDED",
         _ => Value.ToString()
     };
 }

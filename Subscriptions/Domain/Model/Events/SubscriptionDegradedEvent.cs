@@ -14,7 +14,6 @@ namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 public record SubscriptionDegradedEvent(
     string SubscriptionId,
     string UserId,
-    string BusinessRole,
     string PreviousPlan,
     string NewPlan,
     string Reason,

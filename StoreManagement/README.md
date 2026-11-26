@@ -1,6 +1,6 @@
 # M3.1 — Contrato REST de locales, áreas y equipos
 
-Política aprobada por el usuario: cada Store pertenece exclusivamente al usuario IAM creador (UserId us-…), sin organizaciones, miembros o roles nuevos. El actor proviene de Items["User"] cargado por RequestAuthorizationMiddleware; no se toma de ownerId, profileId o claims de pertenencia enviados por el cliente. Un rol Admin no permite operar locales ajenos. La clave Edge no habilita estas rutas.
+Política aprobada por el usuario: cada Store pertenece exclusivamente al usuario IAM creador (UserId us-…), sin organizaciones, miembros o roles nuevos. El actor proviene de Items["User"] cargado por RequestAuthorizationMiddleware; no se toma de ownerId, profileId o claims de pertenencia enviados por el cliente. Un rol Admin no permite operar locales ajenos. Una clave de dispositivo no habilita estas rutas.
 
 ## Rutas implementadas
 
@@ -27,7 +27,7 @@ Names obligatorios de máximo 120 caracteres; address obligatorio de máximo 300
 
 POST exitoso devuelve 201 con Location hacia el GET correspondiente; GET exitoso devuelve 200. POST no es idempotente: reintentar una petición cuyo resultado se desconoce puede crear otro recurso. No se aceptan claves de idempotencia sin implementación.
 
-Errores: 401 sin identidad humana válida (incluida clave Edge sola); 400 para cuerpo/IDs/paginación inválidos; 404 tanto para recurso inexistente como ajeno o con ascendencia incompatible. Validación automática usa ValidationProblemDetails de ApiController; errores controlados de dominio/servicio usan {"message":"..."}, conforme a convenciones existentes. Errores de persistencia no se convierten en éxito ni se absorben. No hay endpoints de traslado, cambio de titular, actualización o eliminación en este corte.
+Errores: 401 sin identidad humana válida (una clave de dispositivo no basta); 400 para cuerpo/IDs/paginación inválidos; 404 tanto para recurso inexistente como ajeno o con ascendencia incompatible. Validación automática usa ValidationProblemDetails de ApiController; errores controlados de dominio/servicio usan {"message":"..."}, conforme a convenciones existentes. Errores de persistencia no se convierten en éxito ni se absorben. No hay endpoints de traslado, cambio de titular, actualización o eliminación en este corte.
 
 El servicio comprueba acceso al local antes de operar áreas y acceso al área dentro del local antes de operar equipos. El repositorio EF vuelve a restringir lecturas por titular y joins de ascendencia. Los nuevos endpoints conservan el formato de petición de los clientes anteriores: no sustituyen ninguna ruta heredada. M3.2 añade las rutas de vínculo y telemetría descritas más abajo; las rutas de jerarquía no modifican dispositivos heredados.
 
@@ -39,13 +39,13 @@ StoreHttpTests usa TestServer con JwtBearer, TokenService, middleware IAM, atrib
 
 Para la base `/api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}`:
 
-- `POST /device-binding`: cuerpo `{ "deviceId": "<ID interno Assets>", "edgeDeviceId": "<ID interno o serie exacta verificada>" }`; 201 y Location. No admite propietario, perfil, PropertyId o umbrales arbitrarios en el cuerpo.
-- `GET /device-binding`: vínculo con ID interno, serie, ID Edge, LinkedAtUtc y ThresholdProvenance.
+- `POST /device-binding`: cuerpo `{ "deviceId": "dev-…" }` (dispositivo activo registrado en el mismo local por el mismo titular); 201 y Location.
+- `GET /device-binding`: vínculo con ID del dispositivo, serie y LinkedAtUtc.
 - `GET /telemetry`: equipmentId, state, binding y lastMeasurement. Sin lectura devuelve UNKNOWN con lastMeasurement nulo. El último registro se elige por captura descendente y ReadingId como desempate, no por llegada.
 
-Requieren la identidad humana IAM y acceso a toda la ascendencia del equipo. Actor ajeno o padres incompatibles → 404. Dispositivo desconocido/no autorizado o relación ambigua → 403. Equipo/dispositivo/ID Edge ya vinculados → 409. No hay desvinculación, traslado o sustitución en este corte; los vínculos son explícitos e inmutables.
+Requieren la identidad humana IAM y acceso a toda la ascendencia del equipo. Actor ajeno o padres incompatibles → 404. Dispositivo desconocido/no autorizado o relación ambigua → 403. Equipo o dispositivo ya vinculados → 409. No hay desvinculación, traslado o sustitución en este corte; los vínculos son explícitos e inmutables.
 
-La autoridad verifica, en lectura: UserId → perfil Active y sujeto HomeOwner/Company activo mediante contratos Profiles; dispositivo Assets Installed; AssignedPropertyId de propiedad activa/no archivada del mismo ClientIdentity. ID interno y serie proceden del mismo agregado; el ID Edge debe ser exactamente uno de esos dos y no colisionar con otra identidad Assets. No se equipara StoreId con PropertyId ni se modifica la instalación heredada. Es legitimidad lógica para el vínculo, no prueba de traslado/instalación física en el nuevo local.
+La autoridad (`DeviceRegistryLinkAuthority`) verifica en cada uso que el dispositivo siga activo en el registro IoT, pertenezca al mismo titular y conserve la serie del vínculo; si no, la ingesta se rechaza y la telemetría aparece como DEVICE_UNVERIFIED.
 
 ### Entrada de dispositivos (ESP32 / Wokwi)
 
@@ -86,7 +86,7 @@ Las detecciones nuevas frescas del recorrido vinculado crean una alerta OPEN por
 
 `GET /api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}/measurements`
 
-Consulta humana aditiva: reutiliza autenticación IAM, titular exclusivo del Store y ascendencia Store→Area→Equipment. Ajeno o jerarquía incompatible → 404 genérico; anónimo o solo Edge → 401. No añade roles ni verifica la elegibilidad actual de ingesta: el historial permanece disponible tras la retirada. Equipo autorizado sin vínculo/muestras → 200 con página vacía.
+Consulta humana aditiva: reutiliza autenticación IAM, titular exclusivo del Store y ascendencia Store→Area→Equipment. Ajeno o jerarquía incompatible → 404 genérico; anónimo o solo clave de dispositivo → 401. No añade roles ni verifica la elegibilidad actual de ingesta: el historial permanece disponible tras la retirada. Equipo autorizado sin vínculo/muestras → 200 con página vacía.
 
 Parámetros requeridos `from` y `to`: ISO `yyyy-MM-ddTHH:mm:ss[.ffffff]Z` o con offset `±HH:mm` (máximo seis decimales, sin zona implícita). Normalizados a UTC, sobre CapturedAtUtc; inicio incluido y fin excluido. `from < to`, intervalo máximo 31 días, sin redondear límites. Codificar `+` como `%2B` en la URL. `page=1`, `pageSize=20` por defecto, page positivo y pageSize 1–100, offset dentro de Int32. Parámetros inválidos → 400 según las convenciones existentes.
 

@@ -15,7 +15,7 @@ public sealed class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
         var connection = Environment.GetEnvironmentVariable("ELECTROLINK_DESIGN_CONNECTION")
                          ?? "Host=localhost;Database=electrolink_design;Username=postgres;Password=postgres";
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(connection, o => o.UseNetTopologySuite())
+            .UseNpgsql(connection)
             .Options;
         return new AppDbContext(options);
     }

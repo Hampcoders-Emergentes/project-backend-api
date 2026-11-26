@@ -13,7 +13,6 @@ namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 public record GracePeriodStartedEvent(
     string SubscriptionId,
     string UserId,
-    string BusinessRole,
     string PlanType,
     string StripeInvoiceId,
     DateTime GracePeriodEndsAt,

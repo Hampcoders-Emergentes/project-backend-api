@@ -98,46 +98,4 @@ public class StoreConsumptionQueryServiceTests
 }
 
 public class TechnicianMetricsQueryServiceTests
-{
-    [Fact]
-    public async Task GetPerformanceDashboardAsync_WhenMetricsExist_ReturnsCurrentPeriodMetrics()
-    {
-        // Arrange
-        var metrics = TechnicianMetrics.InitializeForPeriod(TechnicianId.From(Ids.Technician), DateRange.CurrentMonth());
-        var repository = new Fake<ITechnicianMetricsRepository>()
-            .Returns(nameof(ITechnicianMetricsRepository.FindCurrentPeriodByTechnicianAsync), metrics);
-        var sut = new TechnicianMetricsQueryService(repository.Object);
-
-        // Act
-        var result = await sut.GetPerformanceDashboardAsync(Ids.Technician);
-
-        // Assert
-        Assert.Same(metrics, result);
-    }
-
-    [Fact]
-    public async Task GetPerformanceDashboardAsync_WhenNoMetrics_ReturnsNull()
-    {
-        // Arrange
-        var sut = new TechnicianMetricsQueryService(new Fake<ITechnicianMetricsRepository>().Object);
-
-        // Act
-        var result = await sut.GetPerformanceDashboardAsync(Ids.Technician);
-
-        // Assert
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task GetPerformanceDashboardAsync_WithMalformedTechnicianId_ThrowsInvalidIdException()
-    {
-        // Arrange
-        var sut = new TechnicianMetricsQueryService(new Fake<ITechnicianMetricsRepository>().Object);
-
-        // Act
-        var act = () => sut.GetPerformanceDashboardAsync("x");
-
-        // Assert
-        await Assert.ThrowsAsync<InvalidIdException>(act);
-    }
-}
+{}

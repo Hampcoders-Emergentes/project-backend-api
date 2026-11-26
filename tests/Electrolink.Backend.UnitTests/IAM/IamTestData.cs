@@ -9,7 +9,7 @@ internal static class IamTestData
 {
     public const string UserEmail = "user@electrolink.pe";
 
-    public static User NewUser(AccessRole role = AccessRole.User)
+    public static User NewUser(AccessRole role = AccessRole.Manager)
     {
         var user = User.Create(Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects.Email.From(UserEmail), HashedPassword.FromHash("hash:secret"), role);
         user.ClearDomainEvents();

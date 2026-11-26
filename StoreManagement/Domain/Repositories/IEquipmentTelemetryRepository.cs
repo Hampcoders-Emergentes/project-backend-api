@@ -20,7 +20,7 @@ public interface IEquipmentTelemetryRepository
         DateTime fromUtc, DateTime toUtc, CancellationToken ct, string? equipmentId = null);
     /// <summary>Stored readings of the binding among the given reading IDs (one query, for batch idempotency).</summary>
     Task<List<EquipmentMeasurement>> FindReadings(string bindingId, IReadOnlyCollection<string> readingIds, CancellationToken ct);
-    /// <summary>Records that the stores containing these equipment just completed an edge synchronization.</summary>
+    /// <summary>Records that the stores containing these equipment just completed an offline batch synchronization.</summary>
     Task MarkStoresSynchronized(IReadOnlyCollection<string> equipmentIds, DateTime atUtc, CancellationToken ct);
     void Add(EquipmentDeviceBinding binding);
     void Add(EquipmentMeasurement reading);

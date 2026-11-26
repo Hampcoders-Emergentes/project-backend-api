@@ -49,8 +49,5 @@ Task<Subscription> FindByProfileIdOrFailAsync(string profileId);
     Task<bool> ExistsByUserIdAsync(UserId userId);
     Task<bool> ExistsByProfileIdAsync(ProfileId profileId);
     Task<IEnumerable<Subscription>> FindAllInGracePeriodExpiredAsync(DateTime asOf, int limit = 100, int offset = 0);
-    Task<IEnumerable<Subscription>> FindAllBasicHomeownersAsync(int limit = 100, int offset = 0);
     Task<IEnumerable<PaymentRecord>> FindPaymentHistoryAsync(string subscriptionId, int page = 1, int pageSize = 20);
-    Task<IEnumerable<Subscription>> FindPendingInstallationExpiredAsync(DateTime threshold);
-    Task<Subscription?> FindByPendingInstallationServiceRequestIdAsync(string serviceRequestId);
 }

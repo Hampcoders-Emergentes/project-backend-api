@@ -14,7 +14,6 @@ namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 public record SubscriptionActivatedEvent(
     string SubscriptionId,
     string UserId,
-    string BusinessRole,
     string PlanType,
     string BillingCycle,
     string StripeSubscriptionId,

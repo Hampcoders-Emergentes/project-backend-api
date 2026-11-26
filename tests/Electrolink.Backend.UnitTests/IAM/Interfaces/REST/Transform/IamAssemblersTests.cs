@@ -28,19 +28,6 @@ public class IamAssemblersTests
     }
 
     [Fact]
-    public void CreateStaffUserCommand_ToCommandFromResource_MapsAllFields()
-    {
-        // Arrange
-        var resource = new CreateStaffUserResource(UserEmail, "p1", "p1", "Maker", "Ana", "Diaz", "999");
-
-        // Act
-        var command = CreateStaffUserCommandFromResourceAssembler.ToCommandFromResource(resource);
-
-        // Assert
-        Assert.Equal(new CreateStaffUserCommand(UserEmail, "p1", "p1", "Maker", "Ana", "Diaz", "999"), command);
-    }
-
-    [Fact]
     public void RefreshClaimsCommand_ToCommandFromResource_WrapsUserId()
     {
         // Act
@@ -111,19 +98,6 @@ public class IamAssemblersTests
     }
 
     [Fact]
-    public void StaffUserResource_ToResourceFromEntity_MapsRoleName()
-    {
-        // Arrange
-        var user = NewUser(AccessRole.FieldManager);
-
-        // Act
-        var resource = StaffUserResourceFromEntityAssembler.ToResourceFromEntity(user);
-
-        // Assert
-        Assert.Equal(new StaffUserResource(user.Id.Value, UserEmail, "FieldManager"), resource);
-    }
-
-    [Fact]
     public void UpdatePasswordCommand_ToCommandFromResource_MapsUserAndPasswords()
     {
         // Act
@@ -143,6 +117,6 @@ public class IamAssemblersTests
         var resource = UserResourceFromEntityAssembler.ToResourceFromEntity(user);
 
         // Assert
-        Assert.Equal(new UserResource(user.Id.Value, UserEmail, "User"), resource);
+        Assert.Equal(new UserResource(user.Id.Value, UserEmail, "Manager"), resource);
     }
 }

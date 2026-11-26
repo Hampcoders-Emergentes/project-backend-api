@@ -8,9 +8,10 @@ using Microsoft.Extensions.Caching.Memory;
 namespace Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
 
 /// <summary>
-///     Replaces the snapshot claims of a validated access token (access role, profileId, profileStatus, businessRole,
-///     roleSubjectId, subscriptionTier) with the current values from IAM and Profiles. A token issued before a profile
-///     completion, a role change or a tier change therefore authorizes against up-to-date state instead of failing with
+///     Replaces the snapshot claims of a validated access token (access role, profileId, profileStatus) with the current
+///     values from IAM and Profiles. Legacy marketplace claims (businessRole, roleSubjectId, subscriptionTier) carried by
+///     older tokens are stripped. A token issued before a profile
+///     completion or a role change therefore authorizes against up-to-date state instead of failing with
 ///     401/403 until the client calls refresh-claims. Values are cached per user for <see cref="CacheLifetime"/> and evicted
 ///     immediately by the endpoints that change them (<see cref="RefreshesAccessTokenAttribute"/>).
 /// </summary>
@@ -66,9 +67,6 @@ public sealed class CurrentClaimsTransformation(
         {
             claims.Add(new("profileId", profile.ProfileId));
             claims.Add(new("profileStatus", profile.ProfileStatus));
-            claims.Add(new("businessRole", profile.BusinessRole ?? string.Empty));
-            claims.Add(new("roleSubjectId", profile.RoleSubjectId ?? string.Empty));
-            claims.Add(new("subscriptionTier", profile.SubscriptionTier ?? "FREE"));
         }
         return claims;
     }

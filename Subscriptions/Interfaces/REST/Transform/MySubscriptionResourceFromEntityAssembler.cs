@@ -13,8 +13,6 @@ public static class MySubscriptionResourceFromEntityAssembler
             BillingCycle: subscription.BillingCycle?.ToString(),
             PeriodEnd: subscription.BillingPeriod?.PeriodEnd.ToString("O"),
             CancelAtPeriodEnd: subscription.CancelAtPeriodEnd,
-            MonthlyRequestsUsed: subscription.UsageCounters?.MonthlyRequestsUsed,
-            MonthlyRequestsLimit: subscription.UsageCounters?.MonthlyRequestsLimit,
             GracePeriodEndsAt: subscription.GracePeriodEndsAt?.ToString("O"));
 }
 

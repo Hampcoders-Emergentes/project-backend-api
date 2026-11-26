@@ -1,24 +1,11 @@
-using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 
 namespace Hampcoders.Electrolink.API.Profiles.Domain.Model.Events;
 
-public sealed class ProfileReactivatedEvent : IEvent
+/// <summary>Raised when a profile is reactivated.</summary>
+public sealed record ProfileReactivatedEvent(ProfileId ProfileId, UserId UserId) : IEvent
 {
-    public Guid EventId { get; }
-
-    public ProfileId ProfileId { get; }
-    public UserId UserId { get; }
-    public EBusinessRole BusinessRole { get; }
-    public DateTime OccurredOn { get; }
-
-    public ProfileReactivatedEvent(ProfileId profileId, UserId userId, EBusinessRole businessRole)
-    {
-        EventId = Guid.NewGuid();
-        ProfileId = profileId;
-        UserId = userId;
-        BusinessRole = businessRole;
-        OccurredOn = DateTime.UtcNow;
-    }
+    public Guid EventId { get; init; } = Guid.NewGuid();
+    public DateTime OccurredOn { get; init; } = DateTime.UtcNow;
 }

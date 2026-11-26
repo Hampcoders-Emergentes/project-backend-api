@@ -1,4 +1,3 @@
-using Hampcoders.Electrolink.API.Assets.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Repositories;
@@ -9,12 +8,8 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using MediatR; 
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Extensions;
-using Hampcoders.Electrolink.API.Monitoring.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Planning.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.JSON;
 using Hampcoders.Electrolink.API.Analytics.Infrastructure.Interfaces.ASP.Configuration.Extensions;
-using Hampcoders.Electrolink.API.Processing.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Interfaces.ASP.Configuration.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Npgsql;
@@ -37,7 +32,6 @@ builder.Services.AddRouting(options => options.LowercaseUrls = true);
 builder.Services.AddControllers(options => options.Conventions.Add(new KebabCaseRouteNamingConvention()))
     .AddJsonOptions(options =>
     {
-        options.JsonSerializerOptions.Converters.Add(new ESpecialtyJsonConverter());
         // Every enum crosses the wire by its member name (requests still accept the numeric value).
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
@@ -61,7 +55,7 @@ if (connectionString == null) throw new InvalidOperationException("Connection st
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    options.UseNpgsql(connectionString, o => o.UseNetTopologySuite());
+    options.UseNpgsql(connectionString);
 
     if (builder.Environment.IsDevelopment())
         options.LogTo(Console.WriteLine, LogLevel.Information)
@@ -106,6 +100,8 @@ builder.Services.AddCors(options =>
 
 // Shared
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+// Liveness probe for GET /health (Railway health check).
+builder.Services.AddHealthChecks();
 
 // Domain services for Monitoring
 
@@ -116,12 +112,8 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 builder.AddIamContextServices();
 builder.AddProfilesContextServices();
-builder.AddAssetsContextService();
-builder.AddPlanningContextService();
-builder.AddMonitoringServices();
 builder.AddSubscriptionServices();
 builder.AddAnalyticsContextServices();
-builder.AddProcessingContextServices();
 builder.Services.AddExternalProviders(builder.Configuration);
 builder.Services.AddEmailDelivery(builder.Configuration);
 

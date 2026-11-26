@@ -43,33 +43,10 @@ public class ProfileCommandService(
       return profile;
   }
 
-  public async Task<bool> Handle(UpdateTechnicianSpecialtiesCommand command)
+  public async Task<Profile> Handle(CompleteProfileCommand command)
   {
-      var profile = await profileRepository.FindByTechnicianIdAsync(
-          TechnicianId.From(command.TechnicianId));
-
-      if (profile?.Technician is null)
-          throw new ArgumentException($"Technician with ID {command.TechnicianId} not found.");
-
-      var specialties = command.Specialties
-          .Select(s => Enum.TryParse<ESpecialty>(s, true, out var parsed) ? parsed : (ESpecialty?)null)
-          .Where(s => s.HasValue)
-          .Select(s => s!.Value)
-          .ToList();
-
-      profile.Technician.UpdateSpecialties(specialties);
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      return true;
-  }
-
-  public async Task<Profile> Handle(CompleteProfileAsTechnicianCommand command)
-  {
-      var profile = await profileRepository.FindByUserIdAsync(
-          UserId.From(command.UserId));
-
-      if (profile is null)
-          throw new ArgumentException("Profile not found.");
+      var profile = await profileRepository.FindByUserIdAsync(UserId.From(command.UserId))
+          ?? throw new ArgumentException("Profile not found.");
 
       var personalData = PersonalData.Create(
           command.FirstName,
@@ -77,100 +54,9 @@ public class ProfileCommandService(
           PhoneNumber.From(command.PhoneNumber),
           Dni.From(command.Dni),
           DateOfBirth.From(command.DateOfBirth),
-          Address.Create(command.Street, command.Number, command.District, command.City, command.Country,
-              command.PostalCode));
+          Address.Create(command.Street, command.Number, command.District, command.City, command.Country, command.PostalCode));
 
-      var technicianData = TechnicianData.Create(
-          command.Specialties,
-          command.ExperienceYears,
-          command.AboutMe,
-          ServiceArea.FromPointAndRadius(
-              command.CenterLatitude,
-              command.CenterLongitude,
-              command.RadiusKm)); 
-
-  await profile.CompleteAsTechnician(personalData, technicianData, uniquenessChecker);
-
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-      return profile;
-  }
-
-  public async Task<Profile> Handle(CompleteProfileAsHomeownerCommand command)
-  {
-      var profile = await profileRepository.FindByUserIdAsync(
-          UserId.From(command.UserId));
-
-      if (profile is null)
-          throw new ArgumentException("Profile not found.");
-
-      var personalData = PersonalData.Create(
-          command.FirstName,
-          command.LastName,
-          PhoneNumber.From(command.PhoneNumber),
-          Dni.From(command.Dni),
-          DateOfBirth.From(command.DateOfBirth),
-          Address.Create(command.Street, command.Number, command.District, command.City, command.Country, command.PostalCode)
-      );
-
-      var homeownerData = HomeownerData.Create(
-          command.PreferredContactTime,
-          command.CommunicationPreferences,
-          command.EmergencyContact
-      );
-
-      await profile.CompleteAsHomeowner(personalData, homeownerData, uniquenessChecker);
-
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-      return profile;
-  }
-
-  public async Task<Profile> Handle(CompleteProfileAsCompanyCommand command)
-  {
-      var profile = await profileRepository.FindByUserIdAsync(
-          UserId.From(command.UserId));
-
-      if (profile is null)
-          throw new ArgumentException("Profile not found.");
-
-      var billingAddress = Address.Create(
-          command.BillingStreet,
-          command.BillingNumber,
-          command.BillingDistrict,
-          command.BillingCity,
-          command.BillingCountry,
-          command.BillingPostalCode);
-
-      var companyData = CompanyData.Create(
-          command.CompanyName,
-          TaxId.From(command.TaxId),
-          billingAddress,
-          command.Industry,
-          command.CompanySize,
-          command.Website);
-
-      PersonalData? personalData = null;
-      if (command.FirstName is not null && command.LastName is not null)
-      {
-          personalData = PersonalData.Create(
-              command.FirstName,
-              command.LastName,
-              PhoneNumber.From(command.PhoneNumber!),
-              Dni.From(command.Dni!),
-              DateOfBirth.From(command.DateOfBirth!),
-              Address.Create(
-                  command.Street ?? string.Empty,
-                  command.Number ?? string.Empty,
-                  command.District ?? string.Empty,
-                  command.City ?? string.Empty,
-                  command.Country ?? string.Empty,
-                  command.PostalCode ?? string.Empty));
-      }
-
-      await profile.CompleteAsCompany(companyData, uniquenessChecker, personalData);
+      await profile.Complete(personalData, uniquenessChecker);
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
@@ -207,51 +93,6 @@ public class ProfileCommandService(
 
       profile.UpdatePersonalData(command.FirstName, command.LastName, phone, address);
 
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-      return profile;
-  }
-
-  public async Task<Profile> Handle(UpdateTechnicianDataCommand command)
-  {
-      var profile = await profileRepository.FindByIdAsync(
-          ProfileId.From(command.ProfileId)) ?? throw new ArgumentException("Profile not found.");
-      
-      EnsureOwnership(profile, command.UserId);
-
-      profile.UpdateTechnicianData(
-          command.Specialties,
-          command.ExperienceYears, 
-          command.AboutMe);
-      
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-      return profile;
-  }
-
-  public async Task<Profile> Handle(UpdateCommunicationPreferencesCommand command)
-  {
-      var profile = await profileRepository.FindByIdAsync(
-          ProfileId.From(command.ProfileId)) ?? throw new ArgumentException("Profile not found.");
-      
-      EnsureOwnership(profile, command.UserId);
-
-      var current = profile.Homeowner!.CommunicationPreferences;
-      var preferences = CommunicationPreferences.Create(
-          command.SmsNotifications   ?? current.SmsNotifications,
-          command.EmailNotifications ?? current.EmailNotifications,
-          command.PushNotifications  ?? current.PushNotifications,
-          command.PreferredContactTime ?? profile.Homeowner!.PreferredContactTime);
-
-      var emergencyContact = command.EmergencyContact;
-      
-      profile.UpdateHomeOwnerData(
-          command.PreferredContactTime,
-          preferences,
-          emergencyContact);
-      
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
       await PublishAndClearEventsAsync(profile);
@@ -376,48 +217,6 @@ public class ProfileCommandService(
       await PublishAndClearEventsAsync(profile);
   }
   
-  public async Task Handle(GrantIoTCertificationCommand command)
-  {
-      var technicianId = TechnicianId.From(command.TechnicianId);
-      var profile = await profileRepository.FindByTechnicianIdAsync(technicianId)
-          ?? throw new ArgumentException($"Technician {command.TechnicianId} not found.");
-
-      if (profile.Technician is null)
-          throw new ArgumentException($"Technician {command.TechnicianId} has no Technician entity.");
-
-      var certification = CertificationData.Create(
-          command.CertificationName,
-          command.IssuerOrganization,
-          command.DateObtained,
-          command.ExpirationDate,
-          command.CredentialId,
-          command.CredentialUrl);
-
-      profile.GrantIoTCertification(certification);
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-
-      logger.LogInformation("[Profiles] IoT Certification granted to Technician {TechnicianId}", command.TechnicianId);
-  }
-
-  public async Task Handle(RevokeIoTCertificationCommand command)
-  {
-      var technicianId = TechnicianId.From(command.TechnicianId);
-      var profile = await profileRepository.FindByTechnicianIdAsync(technicianId)
-          ?? throw new ArgumentException($"Technician {command.TechnicianId} not found.");
-
-      if (profile.Technician is null)
-          throw new ArgumentException($"Technician {command.TechnicianId} has no Technician entity.");
-
-      profile.RevokeIoTCertification();
-      profileRepository.Update(profile);
-      await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
-
-      logger.LogInformation("[Profiles] IoT Certification revoked from Technician {TechnicianId}", command.TechnicianId);
-  }
-
   private async Task PublishAndClearEventsAsync(Profile profile)
   {
       var events = profile.DomainEvents.ToArray();

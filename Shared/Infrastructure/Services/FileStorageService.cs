@@ -6,10 +6,8 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Services;
 public class FileStorageService(IFileStorageProvider fileStorageProvider) : IFileStorageService
 {
     private const string ProfilePhotoFolder = "electrolink/profiles";
-    private const string PropertyPhotoFolder = "electrolink/assets/properties";
     private const string WorkPhotoFolder = "electrolink/operation";
     private const long ProfilePhotoMaxSizeBytes = 5L * 1024 * 1024;
-    private const long PropertyPhotoMaxSizeBytes = 10L * 1024 * 1024;
     private const long WorkPhotoMaxSizeBytes = 10L * 1024 * 1024;
 
     private static readonly IReadOnlyList<string> AllowedFormats = new List<string> { "jpg", "jpeg", "png", "webp" };
@@ -24,13 +22,6 @@ public class FileStorageService(IFileStorageProvider fileStorageProvider) : IFil
     {
         var folder = $"{ProfilePhotoFolder}/{userId}/avatar";
         return await fileStorageProvider.GetSignedUploadUrlAsync(folder, AllowedFormats, ProfilePhotoMaxSizeBytes);
-    }
-
-    public async Task<SignedUploadData> GetSignedUploadUrlForPropertyPhotoAsync(string propertyId)
-    {
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        var folder = $"{PropertyPhotoFolder}/{propertyId}/{timestamp}";
-        return await fileStorageProvider.GetSignedUploadUrlAsync(folder, AllowedFormats, PropertyPhotoMaxSizeBytes);
     }
 
     public async Task<SignedUploadData> GetSignedUploadUrlForWorkPhotoAsync(string executionId, string photoType)

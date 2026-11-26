@@ -12,7 +12,6 @@ public record SubscriptionInitializedEvent(
     string SubscriptionId,
     string UserId,
     string ProfileId,
-    string BusinessRole,
     string PlanType,
     string StripeCustomerId,
     DateTime InitializedAt) : IEvent

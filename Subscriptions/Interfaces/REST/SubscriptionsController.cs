@@ -39,16 +39,6 @@ public class SubscriptionsController(
         return Ok(MySubscriptionResourceFromEntityAssembler.ToResource(subscription));
     }
 
-    [HttpGet("me/eligibility")]
-    [Authorize]
-    public async Task<IActionResult> GetRequestEligibility()
-    {
-        var (profileId, denied) = await ResolveProfileAsync();
-        if (denied is not null) return denied;
-        var result = await queryService.Handle(new GetRequestEligibilityQuery(profileId!));
-        return Ok(RequestEligibilityResourceFromEntityAssembler.ToResource(result));
-    }
-
     [HttpGet("me/payment-history")]
     [Authorize]
     public async Task<IActionResult> GetPaymentHistory(

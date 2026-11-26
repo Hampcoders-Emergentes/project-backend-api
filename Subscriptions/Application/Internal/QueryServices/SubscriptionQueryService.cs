@@ -11,29 +11,6 @@ public class SubscriptionQueryService(
     public async Task<Subscription> Handle(GetMySubscriptionQuery query)
         => await subscriptionRepository.FindByProfileIdOrFailAsync(query.ProfileId);
 
-    public async Task<RequestEligibilityResult> Handle(GetRequestEligibilityQuery query)
-    {
-        var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(query.ProfileId);
-
-        if (subscription.PlanType.IsPremium)
-        {
-            return new RequestEligibilityResult(
-                CanRequest: true,
-                IsPriorityAllowed: true,
-                RemainingRequests: null,
-                PlanType: subscription.PlanType.ToString(),
-                UpgradeRequired: false);
-        }
-
-        var hasCapacity = subscription.UsageCounters?.HasCapacity ?? false;
-        return new RequestEligibilityResult(
-            CanRequest: hasCapacity,
-            IsPriorityAllowed: false,
-            RemainingRequests: subscription.UsageCounters?.Remaining ?? 0,
-            PlanType: subscription.PlanType.ToString(),
-            UpgradeRequired: !hasCapacity);
-    }
-
     public async Task<IEnumerable<PaymentRecord>> Handle(GetPaymentHistoryQuery query)
     {
         var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(query.ProfileId);

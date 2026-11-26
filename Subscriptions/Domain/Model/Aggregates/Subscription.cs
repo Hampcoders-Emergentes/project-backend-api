@@ -2,16 +2,15 @@ using Hampcoders.Electrolink.API.Shared.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Aggregates;
 
 /// <summary>
 /// Aggregate Root: Subscription
 /// 
-/// Manages the complete lifecycle of a user's subscription in the tactical design:
-/// - BASIC tier (no billing, 2 requests/month for homeowners)
-/// - PREMIUM tier (monthly or annual billing, unlimited requests)
+/// Manages the lifecycle of a store manager's SaaS subscription:
+/// - BASIC tier (no billing)
+/// - PREMIUM tier (monthly or annual billing through Stripe)
 /// 
 /// States: ACTIVE, GRACE_PERIOD, CANCELLED_PENDING, DEGRADED
 /// </summary>
@@ -21,7 +20,6 @@ public class Subscription : BaseAggregateRoot
     public UserId UserId { get; private set; }
     public ProfileId ProfileId { get; private set; }
 
-    public BusinessRole BusinessRole { get; private set; }
     public PlanType PlanType { get; private set; }
     public BillingCycle? BillingCycle { get; private set; }
 
@@ -34,14 +32,6 @@ public class Subscription : BaseAggregateRoot
     public BillingPeriod? BillingPeriod { get; private set; }
 
     public DateTime? GracePeriodEndsAt { get; private set; }
-
-    public UsageCounters? UsageCounters { get; private set; }
-
-    // ── Enterprise IoT (solo COMPANY) ─────────────────────
-    public string? InstallationServiceRequestId { get; private set; }
-    public DateTime? InstallationDeadlineAt { get; private set; }
-    public int? ActiveDeviceCount { get; private set; }
-    public int? PricePerDevice { get; private set; }
 
     public DateTime? UpdatedAt { get; private set; }
 
@@ -69,21 +59,18 @@ public class Subscription : BaseAggregateRoot
     /// Factory method to initialize a new subscription for a user.
     /// Called by InitializeSubscriptionForNewUser policy after ProfileCompleted event.
     /// 
-    /// State: BASIC, no Stripe subscription yet, usage counters for homeowners.
+    /// State: BASIC, no Stripe subscription yet.
     /// </summary>
     public static Subscription Initialize(
         UserId userId,
         ProfileId profileId,
-        BusinessRole businessRole,
-        StripeCustomerId stripeCustomerId,
-        IBillingPolicy billingPolicy)
+        StripeCustomerId stripeCustomerId)
     {
         var subscription = new Subscription
         {
             SubscriptionId = SubscriptionId.NewSubscriptionId(),
             UserId = userId,
             ProfileId = profileId,
-            BusinessRole = businessRole,
             PlanType = PlanType.Basic,
             BillingCycle = null,
             Status = SubscriptionStatus.Active,
@@ -92,15 +79,12 @@ public class Subscription : BaseAggregateRoot
             StripeSubscriptionId = null,
             BillingPeriod = null,
             GracePeriodEndsAt = null,
-            UsageCounters = billingPolicy.InitializeCounters(),
-            ActiveDeviceCount = billingPolicy.InitializeActiveDeviceCount(),
         };
 
         subscription.RaiseDomainEvent(new SubscriptionInitializedEvent(
             subscription.SubscriptionId.Value,
             subscription.UserId.Value,
             subscription.ProfileId.Value,
-            subscription.BusinessRole.ToString(),
             subscription.PlanType.ToString(),
             subscription.StripeCustomerId.Value,
             DateTime.UtcNow));
@@ -127,7 +111,6 @@ public class Subscription : BaseAggregateRoot
         RaiseDomainEvent(new CheckoutInitiatedEvent(
             SubscriptionId.Value,
             UserId.Value,
-            BusinessRole.ToString(),
             billingCycle.ToString(),
             sessionId.Value,
             DateTime.UtcNow));
@@ -158,12 +141,10 @@ public class Subscription : BaseAggregateRoot
         StripeSubscriptionId = stripeSubscriptionId;
         BillingPeriod = billingPeriod;
         Status = SubscriptionStatus.Active;
-        UsageCounters = null;  // No usage limits in PREMIUM
 
         RaiseDomainEvent(new SubscriptionActivatedEvent(
             SubscriptionId.Value,
             UserId.Value,
-            BusinessRole.ToString(),
             PlanType.ToString(),
             billingCycle.ToString(),
             stripeSubscriptionId.Value,
@@ -216,7 +197,6 @@ public class Subscription : BaseAggregateRoot
         RaiseDomainEvent(new GracePeriodStartedEvent(
             SubscriptionId.Value,
             UserId.Value,
-            BusinessRole.ToString(),
             PlanType.ToString(),
             invoiceId.Value,
             gracePeriodEndsAt,
@@ -250,16 +230,11 @@ public class Subscription : BaseAggregateRoot
         GracePeriodEndsAt = null;
         CancelAtPeriodEnd = false;
 
-        // Restore usage counters for HOMEOWNER
-        if (BusinessRole.Value == EBusinessRole.Homeowner)
-            UsageCounters = Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects.UsageCounters.Initial();
-
         UpdatedAt = DateTime.UtcNow;
 
         RaiseDomainEvent(new SubscriptionDegradedEvent(
             SubscriptionId.Value,
             UserId.Value,
-            BusinessRole.ToString(),
             "PREMIUM",
             PlanType.ToString(),
             reason.ToString(),
@@ -286,51 +261,10 @@ public class Subscription : BaseAggregateRoot
         RaiseDomainEvent(new SubscriptionCancellationScheduledEvent(
             SubscriptionId.Value,
             UserId.Value,
-            BusinessRole.ToString(),
             PlanType.ToString(),
             BillingPeriod?.PeriodEnd ?? throw new InvalidOperationException("BillingPeriod is required for a Premium subscription."),
             cancellationReason,
             scheduledAt));
-    }
-
-    // ── Method: IncrementRequestCounter ──────────────────
-    /// <summary>
-    /// Increment monthly request counter for BASIC HOMEOWNER subscriptions.
-    /// Called by ServiceRequestCreatedEventHandler when Planning BC publishes ServiceRequestCreated.
-    /// Emits MonthlyRequestLimitReachedEvent when limit is hit.
-    /// </summary>
-    public void IncrementRequestCounter()
-    {
-        if (!PlanType.IsBasic)
-            throw new InvalidOperationException("Cannot increment request counter for a non-Basic subscription.");
-        if (BusinessRole.Value != EBusinessRole.Homeowner)
-            throw new InvalidOperationException("Cannot increment request counter for a non-Homeowner subscription.");
-
-        if (UsageCounters is null)
-            throw new InvalidOperationException("UsageCounters not initialized for this subscription.");
-
-        UsageCounters = UsageCounters.Increment();
-
-        if (!UsageCounters.HasCapacity)
-        {
-            RaiseDomainEvent(new MonthlyRequestLimitReachedEvent(
-                SubscriptionId.Value,
-                UserId.Value,
-                UsageCounters.MonthlyRequestsUsed,
-                UsageCounters.MonthlyRequestsLimit,
-                DateTime.UtcNow));
-        }
-    }
-
-    // ── Method: ResetMonthlyCounters ─────────────────────
-    /// <summary>
-    /// Reset monthly request counters on day 1 of each month (00:00 UTC).
-    /// Called by MonthlyCounterResetJob scheduled background service.
-    /// </summary>
-    public void ResetMonthlyCounters()
-    {
-        if (PlanType.IsBasic && BusinessRole.Value == EBusinessRole.Homeowner && UsageCounters is not null)
-            UsageCounters = UsageCounters.Reset();
     }
 
     // ── Method: UpdateBillingCycle ──────────────────────
@@ -350,117 +284,6 @@ public class Subscription : BaseAggregateRoot
             previousCycle.ToString(),
             newCycle.ToString(),
             newPeriod.PeriodEnd,
-            DateTime.UtcNow));
-    }
-
-    // ── Method: ActivateEnterprisePendingInstallation ──
-    /// <summary>
-    /// Webhook: checkout.session.completed (Enterprise)
-    /// Transitions to PENDING_INSTALLATION state after enterprise payment.
-    /// </summary>
-    public void ActivateEnterprisePendingInstallation(
-        StripeSubscriptionId stripeSubscriptionId,
-        BillingPeriod billingPeriod,
-        int initialDeviceCount,
-        int pricePerDevice,
-        PlanType planType)
-    {
-        if (!PlanType.IsBasic)
-            throw new InvalidOperationException("Enterprise subscription can only be activated from BASIC plan.");
-
-        PlanType = planType;
-        StripeSubscriptionId = stripeSubscriptionId;
-        BillingPeriod = billingPeriod;
-        Status = SubscriptionStatus.PendingInstallation;
-        ActiveDeviceCount = initialDeviceCount;
-        PricePerDevice = pricePerDevice;
-        InstallationDeadlineAt = billingPeriod.PeriodStart.AddDays(30);
-
-        RaiseDomainEvent(new EnterpriseSubscriptionPendingInstallationEvent(
-            SubscriptionId.Value,
-            UserId.Value,
-            stripeSubscriptionId.Value,
-            initialDeviceCount,
-            pricePerDevice,
-            InstallationDeadlineAt.Value,
-            DateTime.UtcNow));
-
-        RaiseDomainEvent(new IoTInstallationRequiredEvent(
-            SubscriptionId.Value,
-            UserId.Value,
-            initialDeviceCount,
-            InstallationDeadlineAt.Value,
-            DateTime.UtcNow));
-    }
-
-    // ── Method: CancelWithRefund ────────────────────────
-    /// <summary>
-    /// Enterprise activation policy: if installation doesn't occur in 30 days.
-    /// Cancels subscription and marks as CANCELLED_REFUNDED.
-    /// </summary>
-    public void CancelWithRefund(string refundId, string reason)
-    {
-        if (!PlanType.IsAnyEnterprise)
-            throw new InvalidOperationException("Only Enterprise subscriptions can be cancelled with refund.");
-
-        Status = SubscriptionStatus.CancelledRefunded;
-        StripeSubscriptionId = null;
-        ActiveDeviceCount = null;
-        PricePerDevice = null;
-        InstallationDeadlineAt = null;
-
-        RaiseDomainEvent(new EnterpriseSubscriptionCancelledRefundedEvent(
-            SubscriptionId.Value,
-            UserId.Value,
-            refundId,
-            reason,
-            DateTime.UtcNow));
-    }
-
-    // ── Method: UpdateActiveDeviceCount ──────────────────
-    public void UpdateActiveDeviceCount(int newCount, string source)
-    {
-        if (BusinessRole.Value != EBusinessRole.Company)
-            throw new InvalidOperationException("Device count is only applicable to COMPANY subscriptions.");
-
-        var previous = ActiveDeviceCount ?? 0;
-        ActiveDeviceCount = newCount;
-        UpdatedAt = DateTime.UtcNow;
-
-        RaiseDomainEvent(new ActiveDeviceCountUpdatedEvent(
-            SubscriptionId.Value,
-            UserId.Value,
-            previous,
-            newCount,
-            PricePerDevice ?? 0,
-            (newCount * (PricePerDevice ?? 0)),
-            DateTime.UtcNow));
-    }
-
-    // ── Method: SetInstallationServiceRequestId ──────────
-    public void SetInstallationServiceRequestId(string serviceRequestId)
-    {
-        InstallationServiceRequestId = serviceRequestId;
-    }
-
-    // ── Method: ActivateEnterpriseFullyActive ────────────
-    public void ActivateEnterpriseFullyActive(int confirmedDeviceCount, string installationServiceRequestId)
-    {
-        if (Status != SubscriptionStatus.PendingInstallation)
-            throw new InvalidOperationException("Enterprise subscription must be in PENDING_INSTALLATION to activate.");
-
-        Status = SubscriptionStatus.Active;
-        ActiveDeviceCount = confirmedDeviceCount;
-        InstallationServiceRequestId = installationServiceRequestId;
-        InstallationDeadlineAt = null;
-        UpdatedAt = DateTime.UtcNow;
-
-        RaiseDomainEvent(new EnterpriseSubscriptionFullyActiveEvent(
-            SubscriptionId.Value,
-            UserId.Value,
-            PlanType.ToString(),
-            confirmedDeviceCount,
-            PricePerDevice ?? 0,
             DateTime.UtcNow));
     }
 }
