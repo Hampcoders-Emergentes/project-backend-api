@@ -61,7 +61,6 @@ services:
       # Implementaciones Null* → la API arranca sin credenciales de terceros.
       ExternalProviders__Payment: disabled
       ExternalProviders__FileStorage: disabled
-      ExternalProviders__AIMatching: disabled
 
       # --- MQTT -------------------------------------------------------------
       Mqtt__Host: mqtt
@@ -87,9 +86,6 @@ services:
       # Cloudinary__CloudName: ${CLOUDINARY_CLOUD_NAME}
       # Cloudinary__ApiKey: ${CLOUDINARY_API_KEY}
       # Cloudinary__ApiSecret: ${CLOUDINARY_API_SECRET}
-      # ExternalProviders__AIMatching: gemini
-      # Gemini__ApiKey: ${GEMINI_API_KEY}
-      # ProfilesAI__ApiKey: ${GROQ_API_KEY}   # Groq no tiene selector (F-14)
 
     depends_on:
       db:

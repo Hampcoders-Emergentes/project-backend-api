@@ -1,6 +1,5 @@
 using Hampcoders.Electrolink.API.Planning.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Planning.Domain.Services;
-using Hampcoders.Electrolink.API.Planning.Infrastructure.ExternalProviders;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.ExternalProviders;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Configuration;
@@ -15,7 +14,7 @@ public static class ExternalProvidersExtensions
     {
         AddPaymentProvider(services, configuration);
         AddFileStorageProvider(services, configuration);
-        AddAIMatchingProvider(services, configuration);
+        AddTechnicianMatching(services);
         AddFileStorageService(services);
         return services;
     }
@@ -56,29 +55,9 @@ public static class ExternalProvidersExtensions
         }
     }
 
-    private static void AddAIMatchingProvider(IServiceCollection services, IConfiguration configuration)
+    private static void AddTechnicianMatching(IServiceCollection services)
     {
-        var provider = configuration["ExternalProviders:AIMatching"] ?? "disabled";
-        switch (provider.ToLowerInvariant())
-        {
-            case "openai":
-                services.Configure<OpenAISettings>(configuration.GetSection("OpenAI"));
-                services.AddScoped<IAIMatchingProvider, OpenAIMatchingProvider>();
-                break;
-            case "gemini":
-                services.Configure<GeminiSettings>(configuration.GetSection("Gemini"));
-                services.AddHttpClient();
-                services.AddScoped<IAIMatchingProvider, GeminiMatchingProvider>();
-                break;
-            case "disabled":
-                services.AddScoped<IAIMatchingProvider, NullAIMatchingProvider>();
-                break;
-            default:
-                throw new InvalidOperationException(
-                    "Unknown AI matching provider: '{provider}'. Supported: openai, gemini, disabled");
-        }
-
-        services.AddScoped<IMatchingService, HybridMatchingService>();
+        services.AddScoped<IMatchingService, DeterministicMatchingService>();
     }
 
     private static void AddFileStorageService(IServiceCollection services)

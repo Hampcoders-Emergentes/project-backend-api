@@ -2,7 +2,7 @@ namespace Hampcoders.Electrolink.API.Planning.Domain.Services;
 
 /// <summary>
 /// Utilidad para cálculos geográficos.
-/// Extraída para eliminar duplicación entre ServiceAssignmentCommandService y HybridMatchingService.
+/// Extraída para eliminar duplicación entre ServiceAssignmentCommandService y DeterministicMatchingService.
 /// </summary>
 public static class GeoDistanceService
 {

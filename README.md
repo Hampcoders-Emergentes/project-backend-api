@@ -39,7 +39,6 @@ export Stripe__SecretKey='sk_test_...'
 export Stripe__WebhookSecret='whsec_...'
 export Cloudinary__ApiKey='...'
 export Cloudinary__ApiSecret='...'
-export Gemini__ApiKey='...'
 export EdgeApi__ApiKey='...'
 dotnet run --project Hampcoders.Electrolink.API.csproj
 ```
