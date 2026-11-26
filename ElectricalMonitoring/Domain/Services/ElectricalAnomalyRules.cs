@@ -1,7 +1,7 @@
-using Hampcoders.Electrolink.API.Processing.Domain.Model.Entities;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.Entities;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
-namespace Hampcoders.Electrolink.API.Processing.Domain.Services;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Services;
 
 // Pure detection only. No persistence, alert lifecycle, relay or publisher dependencies.
 public static class ElectricalAnomalyRules

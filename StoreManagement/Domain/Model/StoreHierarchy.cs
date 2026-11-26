@@ -1,5 +1,5 @@
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
 namespace Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 

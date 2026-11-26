@@ -1,4 +1,4 @@
-namespace Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
 public record ThresholdConfig
 {

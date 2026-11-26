@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Hampcoders.Electrolink.API.Processing.Interfaces.REST.Resources;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;
 
 public record DeviceThresholdResource(
     [property: JsonPropertyName("deviceId")] string DeviceId,

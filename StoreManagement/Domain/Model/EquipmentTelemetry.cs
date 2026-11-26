@@ -1,6 +1,6 @@
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.Entities;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.Entities;
 
 namespace Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 
@@ -62,7 +62,7 @@ public sealed class EquipmentMeasurement
         if (utc == DateTime.MinValue || utc > receivedAt) throw new ArgumentException("Invalid capture time.");
         // PostgreSQL timestamps retain microseconds; normalize before persistence and replay comparison.
         utc = new DateTime(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
-        _ = Reading.Create(Processing.Domain.Model.ValueObjects.ReadingId.From(readingId), StreamId.From(binding.Id), utc,
+        _ = Reading.Create(ElectricalMonitoring.Domain.Model.ValueObjects.ReadingId.From(readingId), StreamId.From(binding.Id), utc,
             voltage, current, powerFactor, frequency, Enum.Parse<EReadingSource>(source));
         return new EquipmentMeasurement { BindingId = binding.Id, ReadingId = readingId, CapturedAtUtc = utc,
             ReceivedAtUtc = receivedAt, TimestampBasis = capturedAt.Kind == DateTimeKind.Unspecified ? "EDGE_UTC_ASSUMED" : "EXPLICIT_OFFSET",
@@ -70,7 +70,7 @@ public sealed class EquipmentMeasurement
             LeakageCurrentAmps = leakageCurrentAmps, RelativeHumidityPercent = relativeHumidityPercent,
             PanelSurfaceMoistureDetected = panelSurfaceMoistureDetected };
     }
-    public Reading AsReading() => Reading.Create(Processing.Domain.Model.ValueObjects.ReadingId.From(ReadingId),
+    public Reading AsReading() => Reading.Create(ElectricalMonitoring.Domain.Model.ValueObjects.ReadingId.From(ReadingId),
         StreamId.From(BindingId), CapturedAtUtc, Voltage, Current, PowerFactor, Frequency, Enum.Parse<EReadingSource>(Source));
     public bool SamePayload(EquipmentMeasurement other) => CapturedAtUtc == other.CapturedAtUtc && Voltage == other.Voltage
         && Current == other.Current && PowerFactor == other.PowerFactor && Frequency == other.Frequency && Source == other.Source

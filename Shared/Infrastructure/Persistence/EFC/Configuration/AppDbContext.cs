@@ -10,7 +10,7 @@ using Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Persistence.EFC.Co
 using Hampcoders.Electrolink.API.Assets.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Assets.Domain.Model.Entities;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Aggregates;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.Entities;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.Entities;
 using Hampcoders.Electrolink.API.Assets.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;

@@ -1,6 +1,6 @@
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.EventHandlers;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Commands;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Processing.Domain.Repositories;
 using Hampcoders.Electrolink.API.Processing.Domain.Services;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;

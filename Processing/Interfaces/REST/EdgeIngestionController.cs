@@ -1,11 +1,12 @@
 using Hampcoders.Electrolink.API.Processing.Application.Internal.CommandServices;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Commands;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Processing.Domain.Repositories;
 using Hampcoders.Electrolink.API.Processing.Domain.Services;
 using Hampcoders.Electrolink.API.Processing.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.Processing.Interfaces.REST.Resources;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
 using Microsoft.AspNetCore.Mvc;

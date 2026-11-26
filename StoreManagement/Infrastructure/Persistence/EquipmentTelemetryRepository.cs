@@ -1,5 +1,5 @@
 using Hampcoders.Electrolink.API.StoreManagement.Application;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;

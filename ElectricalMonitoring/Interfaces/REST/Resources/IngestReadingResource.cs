@@ -1,4 +1,4 @@
-namespace Hampcoders.Electrolink.API.Processing.Interfaces.REST.Resources;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;
 
 /// <param name="LeakageCurrentAmps">Residual (earth leakage) current, when the panel has a differential sensor.</param>
 /// <param name="RelativeHumidityPercent">Relative humidity next to the distribution board, when the panel has a hygrometer.</param>

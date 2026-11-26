@@ -1,4 +1,4 @@
-namespace Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
 // Append only: stored by name in telemetry rows and by ordinal in legacy anomaly records.
 public enum EAnomalyType

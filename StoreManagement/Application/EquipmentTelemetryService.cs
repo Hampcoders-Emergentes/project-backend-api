@@ -1,10 +1,10 @@
 using Hampcoders.Electrolink.API.AlertManagement.Application;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Model;
 using Hampcoders.Electrolink.API.StoreManagement.Domain.Repositories;
-using Hampcoders.Electrolink.API.Processing.Domain.Services;
-using Hampcoders.Electrolink.API.Processing.Interfaces.REST.Resources;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Services;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;
 using Microsoft.Extensions.Configuration;
 namespace Hampcoders.Electrolink.API.StoreManagement.Application;
 

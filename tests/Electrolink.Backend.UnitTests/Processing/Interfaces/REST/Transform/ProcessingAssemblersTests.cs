@@ -8,9 +8,8 @@ using Hampcoders.Electrolink.API.Processing.Application.Internal.QueryServices;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Commands;
 using Hampcoders.Electrolink.API.Processing.Domain.Model.Queries;
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Processing.Domain.Repositories;
-using Hampcoders.Electrolink.API.Processing.Domain.Services;
 using Hampcoders.Electrolink.API.Processing.Interfaces.ACL.Services;
 using Hampcoders.Electrolink.API.Processing.Interfaces.REST.Transform;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
@@ -72,7 +71,7 @@ public class ProcessingAssemblersTests
         // Arrange
         var stream = Stream();
         stream.IngestReading(NormalReading(stream, "rd-old", DateTime.UtcNow.AddMinutes(-10)));
-        stream.IngestReading(Hampcoders.Electrolink.API.Processing.Domain.Model.Entities.Reading.Create(ReadingId.From("rd-new"), stream.StreamId,
+        stream.IngestReading(Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.Entities.Reading.Create(ReadingId.From("rd-new"), stream.StreamId,
             DateTime.UtcNow, 230, 6, 0.9f, 60, EReadingSource.EdgeDevice));
 
         // Act

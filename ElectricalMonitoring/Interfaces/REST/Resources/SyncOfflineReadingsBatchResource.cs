@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Hampcoders.Electrolink.API.Processing.Interfaces.REST.Resources;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resources;
 
 /// <param name="PanelId">Optional identifier of the edge panel that buffered the readings (for traceability).</param>
 /// <param name="Readings">Readings cached during the outage, in any order; each keeps its original capture timestamp.</param>

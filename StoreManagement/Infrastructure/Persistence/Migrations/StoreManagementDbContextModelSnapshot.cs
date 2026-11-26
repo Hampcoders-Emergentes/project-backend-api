@@ -1171,7 +1171,7 @@ namespace Hampcoders.Electrolink.API.StoreManagement.Infrastructure.Persistence.
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsOne("Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects.ThresholdConfig", "Thresholds", b1 =>
+                    b.OwnsOne("Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects.ThresholdConfig", "Thresholds", b1 =>
                         {
                             b1.Property<string>("ElectricalEquipmentId")
                                 .HasColumnType("character varying(42)");

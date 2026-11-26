@@ -1,6 +1,6 @@
-using Hampcoders.Electrolink.API.Processing.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
-namespace Hampcoders.Electrolink.API.Processing.Domain.Model.Entities;
+namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.Entities;
 
 public class Reading
 {
