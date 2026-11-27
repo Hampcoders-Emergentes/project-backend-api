@@ -13,7 +13,7 @@ namespace Electrolink.Backend.UnitTests.Notifications.Infrastructure.Webhooks;
 public class N8nSettingsTests
 {
     [Fact]
-    public void EndpointFor_WithBaseUrlOnly_UsesWebhookPathNamedAfterEvent()
+    public void EndpointFor_WithBaseUrlOnly_UsesSharedDefaultPath()
     {
         // Arrange
         var settings = new N8nSettings { BaseUrl = "http://n8n.railway.internal:5678/" };
@@ -22,7 +22,33 @@ public class N8nSettingsTests
         var endpoint = settings.EndpointFor(WebhookEvents.AlertResolved);
 
         // Assert
-        Assert.Equal("http://n8n.railway.internal:5678/webhook/alert.resolved", endpoint!.ToString());
+        Assert.Equal("http://n8n.railway.internal:5678/webhook/electrolink/events", endpoint!.ToString());
+    }
+
+    [Fact]
+    public void EndpointFor_DefaultPathWithEventPlaceholder_UsesPerEventPath()
+    {
+        // Arrange
+        var settings = new N8nSettings { BaseUrl = "https://n8n.example.com", DefaultPath = "/webhook/{event}" };
+
+        // Act
+        var endpoint = settings.EndpointFor(WebhookEvents.AlertResolved);
+
+        // Assert
+        Assert.Equal("https://n8n.example.com/webhook/alert.resolved", endpoint!.ToString());
+    }
+
+    [Fact]
+    public void EndpointFor_EmptyRouteEntry_FallsBackToDefaultPath()
+    {
+        // Arrange
+        var settings = new N8nSettings { BaseUrl = "https://n8n.example.com", Routes = { ["alert_resolved"] = "" } };
+
+        // Act
+        var endpoint = settings.EndpointFor(WebhookEvents.AlertResolved);
+
+        // Assert
+        Assert.Equal("https://n8n.example.com/webhook/electrolink/events", endpoint!.ToString());
     }
 
     [Fact]
@@ -178,7 +204,7 @@ public class N8nWebhookDispatcherTests
         await sut.SendAsync(Delivery(), CancellationToken.None);
 
         // Assert
-        Assert.Equal(("http://n8n.railway.internal:5678/webhook/alert.resolved", N8nWebhookDispatcher.Sign(Secret, handler.Body)),
+        Assert.Equal(("http://n8n.railway.internal:5678/webhook/electrolink/events", N8nWebhookDispatcher.Sign(Secret, handler.Body)),
             (handler.Request!.RequestUri!.ToString(), handler.Request.Headers.GetValues(N8nWebhookDispatcher.SignatureHeader).Single()));
     }
 

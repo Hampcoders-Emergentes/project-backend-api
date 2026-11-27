@@ -1,5 +1,6 @@
 ﻿# ============================================================================
-# Contexto de build para la imagen de la API
+# Build context of the API image. The Dockerfile restores from the csproj, then
+# copies the sources: keep every *.cs and appsettings.json, drop local artefacts.
 # ============================================================================
 # El Dockerfile hace `COPY *.csproj .` + `dotnet restore` y luego `COPY . .`.
 # Todo lo que se ignore aquí acelera ese segundo COPY y evita que el contexto

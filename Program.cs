@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Infrastructure.Hosting;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.ErrorHandling;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.RateLimiting;
 using Hampcoders.Electrolink.API.StoreAssets.Infrastructure.Configuration;
@@ -58,8 +59,9 @@ builder.Services.AddSingleton<Hampcoders.Electrolink.API.Shared.Infrastructure.C
 
 NpgsqlConnection.GlobalTypeMapper.EnableDynamicJson();
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (connectionString == null) throw new InvalidOperationException("Connection string not found");
+// Railway: listen on $PORT; database from ConnectionStrings__DefaultConnection or DATABASE_URL.
+builder.BindPlatformPort();
+var connectionString = PlatformHosting.ResolveConnectionString(builder.Configuration);
 
 // One EF Core context for the whole monolith; schema comes only from its migrations.
 builder.Services.AddDbContext<ElectroLinkDbContext>(options =>

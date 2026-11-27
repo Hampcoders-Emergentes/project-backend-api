@@ -3,8 +3,8 @@ using System.Net;
 namespace Hampcoders.Electrolink.API.Notifications.Infrastructure.Webhooks;
 
 /// <summary>
-///     Bound from "N8n". Each event is posted to Routes[event] (absolute URL, or a path relative to BaseUrl), or to
-///     {BaseUrl}/webhook/{event} when no route is configured. Route keys may use '_' instead of '.' (environment variables).
+///     Bound from "N8n". Each event is posted to Routes[event] (absolute URL, or a path relative to BaseUrl), or, when that
+///     route is empty, to {BaseUrl}{DefaultPath}. DefaultPath may contain {event}. Route keys may use '_' instead of '.'.
 /// </summary>
 public sealed class N8nSettings
 {
@@ -16,6 +16,8 @@ public sealed class N8nSettings
     /// <summary>Key of the HMAC-SHA256 signature sent in X-Electrolink-Signature.</summary>
     public string? SigningSecret { get; set; }
     public int TimeoutSeconds { get; set; } = 10;
+    /// <summary>Path used for events without their own route: one n8n Webhook node that switches on X-Electrolink-Event.</summary>
+    public string DefaultPath { get; set; } = "/webhook/electrolink/events";
     public Dictionary<string, string> Routes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public bool Enabled => !string.IsNullOrWhiteSpace(BaseUrl) || Routes.Values.Any(IsAbsolute);
@@ -26,7 +28,7 @@ public sealed class N8nSettings
         var route = Route(eventName);
         if (route != null && IsAbsolute(route)) return new Uri(route);
         if (string.IsNullOrWhiteSpace(BaseUrl)) return null;
-        var path = route ?? "webhook/" + eventName;
+        var path = route ?? (string.IsNullOrWhiteSpace(DefaultPath) ? "/webhook/{event}" : DefaultPath).Replace("{event}", eventName, StringComparison.Ordinal);
         return new Uri(BaseUrl.TrimEnd('/') + "/" + path.TrimStart('/'));
     }
 
