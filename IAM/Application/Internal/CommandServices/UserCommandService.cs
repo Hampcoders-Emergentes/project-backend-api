@@ -28,7 +28,7 @@ public class UserCommandService(
     ITokenService tokenService,
     IHashingService hashingService,
     IUnitOfWork unitOfWork,
-    IMediator mediator, 
+
     ILogger<UserCommandService> logger,
     ExternalProfilesService externalProfilesService)
     : IUserCommandService
@@ -59,13 +59,6 @@ public class UserCommandService(
 
         user.RecordSignIn();
 
-        logger.LogInformation("[IAM BC] Publicando {EventCount} evento(s) de dominio después del inicio de sesión.", user.DomainEvents.Count);
-        foreach (var domainEvent in user.DomainEvents)
-        {
-            await mediator.Publish(domainEvent, CancellationToken.None);
-        }
-
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM BC] Usuario {Email} inició sesión exitosamente.", command.Email);
         return (user, token, refreshToken);
@@ -103,9 +96,6 @@ public class UserCommandService(
         await userRepository.AddAsync(user);
         await unitOfWork.CompleteAsync();
         
-        foreach (var domainEvent in user.DomainEvents)
-            await mediator.Publish(domainEvent, CancellationToken.None);
-        user.ClearDomainEvents();
         
         var profileClaims = await externalProfilesService.GetProfileClaimsAsync(user.Id.Value);
         var token = tokenService.GenerateToken(user, profileClaims);
@@ -175,12 +165,6 @@ public class UserCommandService(
         user.UpdatePasswordHash(newHash);
         await unitOfWork.CompleteAsync();
 
-        logger.LogInformation("[IAM BC] Publicando {EventCount} evento(s) de dominio después de actualizar contraseña.", user.DomainEvents.Count);
-        foreach (var domainEvent in user.DomainEvents)
-        {
-            await mediator.Publish(domainEvent, CancellationToken.None);
-        }
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM BC] Contraseña del usuario {UserId} actualizada.", command.UserId);
         return true;
@@ -204,9 +188,6 @@ public class UserCommandService(
         userRepository.Update(user);
         await unitOfWork.CompleteAsync();
 
-        foreach (var domainEvent in user.DomainEvents)
-            await mediator.Publish(domainEvent);
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM] User {UserId} suspended: {Reason}", command.UserId, command.Reason);
     }
@@ -220,9 +201,6 @@ public class UserCommandService(
         userRepository.Update(user);
         await unitOfWork.CompleteAsync();
 
-        foreach (var domainEvent in user.DomainEvents)
-            await mediator.Publish(domainEvent);
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM] User {UserId} activated", command.UserId);
     }
@@ -241,9 +219,6 @@ public class UserCommandService(
         userRepository.Update(user);
         await unitOfWork.CompleteAsync();
 
-        foreach (var domainEvent in user.DomainEvents)
-            await mediator.Publish(domainEvent);
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM] Password reset requested for {Email}", command.Email);
     }
@@ -271,9 +246,6 @@ public class UserCommandService(
             active.Revoke(resetNow);
         await unitOfWork.CompleteAsync();
 
-        foreach (var domainEvent in user.DomainEvents)
-            await mediator.Publish(domainEvent);
-        user.ClearDomainEvents();
 
         logger.LogInformation("[IAM] Password reset completed for user {UserId}", user.Id.Value);
     }

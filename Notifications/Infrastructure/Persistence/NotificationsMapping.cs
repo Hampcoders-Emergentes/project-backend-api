@@ -33,5 +33,17 @@ public static class NotificationsMapping
         d.HasIndex(x => new { x.AlertId, x.Channel, x.Destination }).IsUnique();
         d.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
         d.HasOne<Alert>().WithMany().HasForeignKey(x => x.AlertId).OnDelete(DeleteBehavior.Restrict);
+
+        // n8n webhook outbox (transactional: written with the change that produced the event).
+        var w = model.Entity<WebhookDelivery>();
+        w.ToTable("webhook_deliveries", "notifications");
+        w.HasKey(x => x.Id);
+        w.Property(x => x.Id).HasMaxLength(40);
+        w.Property(x => x.EventName).HasMaxLength(64).IsRequired();
+        w.Property(x => x.StoreId).HasMaxLength(64);
+        w.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        w.Property(x => x.Status).HasMaxLength(16).IsRequired();
+        w.Property(x => x.LastError).HasMaxLength(500);
+        w.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
     }
 }

@@ -898,6 +898,56 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.ToTable("notification_preferences", "store_management");
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.Notifications.Domain.Model.WebhookDelivery", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("LastStatusCode")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("StoreId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "NextAttemptAtUtc");
+
+                    b.ToTable("webhook_deliveries", "notifications");
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates.ComplianceSignature", b =>
                 {
                     b.Property<string>("Id")
@@ -1025,53 +1075,6 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasName("p_k_pending_cloudinary_deletions");
 
                     b.ToTable("pending_cloudinary_deletions", "platform");
-                });
-
-            modelBuilder.Entity("Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Entities.OutboxMessage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("AttemptCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempt_count");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("content");
-
-                    b.Property<DateTime?>("DeadLetteredOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("dead_lettered_on_utc");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("text")
-                        .HasColumnName("error");
-
-                    b.Property<DateTime?>("NextAttemptAtUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("next_attempt_at_utc");
-
-                    b.Property<DateTime>("OccurredOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_on_utc");
-
-                    b.Property<DateTime?>("ProcessedOnUtc")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("processed_on_utc");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("type");
-
-                    b.HasKey("Id")
-                        .HasName("p_k_outbox_messages");
-
-                    b.ToTable("outbox_messages", "platform");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.ElectricalEquipment", b =>

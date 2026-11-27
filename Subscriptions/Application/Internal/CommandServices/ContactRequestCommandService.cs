@@ -23,7 +23,7 @@ public sealed class ContactRequestLimitException() : Exception("Too many request
 
 /// <summary>Stores a demo request and notifies the sales inbox; the prospect gets a confirmation email.</summary>
 public sealed class ContactRequestCommandService(IContactRequestRepository repository, IEmailSender email, IOptions<DemoRequestSettings> settings,
-    ILogger<ContactRequestCommandService> logger)
+    IWebhookEventPublisher webhooks, ILogger<ContactRequestCommandService> logger)
 {
     public async Task<ContactRequestReceiptResource> Handle(SubmitContactRequestCommand command, CancellationToken ct)
     {
@@ -32,6 +32,11 @@ public sealed class ContactRequestCommandService(IContactRequestRepository repos
         if (await repository.CountFromEmailSince(request.Email, now.AddDays(-1), ct) >= Math.Max(1, settings.Value.MaxRequestsPerEmailPerDay))
             throw new ContactRequestLimitException();
         repository.Add(request);
+        webhooks.Enqueue(WebhookEvents.SalesDemoRequested, null, new
+        {
+            requestId = request.Id, name = request.Name, company = request.Company, email = request.Email, phone = request.Phone,
+            message = request.Message, receivedAtUtc = request.ReceivedAtUtc
+        });
         await repository.Save(ct);
 
         var inbox = settings.Value.SalesInbox;

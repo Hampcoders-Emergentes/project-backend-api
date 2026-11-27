@@ -15,7 +15,7 @@ namespace Hampcoders.Electrolink.API.Profiles.Application.Internal.EventHandlers
 public class PaymentFailedEventHandler(
     IProfileRepository profileRepository,
     IUnitOfWork unitOfWork,
-    IMediator mediator,
+
     ILogger<PaymentFailedEventHandler> logger)
     : IEventHandler<PaymentFailedEvent>
 {
@@ -45,9 +45,6 @@ public class PaymentFailedEventHandler(
         profileRepository.Update(profile);
         await unitOfWork.CompleteAsync();
 
-        foreach (var domainEvent in profile.DomainEvents)
-            await mediator.Publish(domainEvent, cancellationToken);
-        profile.ClearDomainEvents();
 
         logger.LogInformation("[Profiles] Profile {ProfileId} suspended due to payment failure",
             profile.ProfileId.Value);

@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model;
 namespace Hampcoders.Electrolink.API.Notifications.Domain.Model;
 
 /// <summary>
@@ -7,6 +8,7 @@ namespace Hampcoders.Electrolink.API.Notifications.Domain.Model;
 public sealed class AlertDispatch
 {
     public const int MaxAttempts = 5;
+    public static readonly DeliveryRetryPolicy Retry = new(MaxAttempts, TimeSpan.FromSeconds(30), TimeSpan.FromHours(1));
     public const string Pending = "PENDING";
     public const string Sent = "SENT";
     public const string Failed = "FAILED";
@@ -39,8 +41,8 @@ public sealed class AlertDispatch
     {
         Attempts++;
         LastError = error.Length > 500 ? error[..500] : error;
-        if (Attempts >= MaxAttempts) { Status = Failed; return; }
-        NextAttemptAtUtc = nowUtc.AddSeconds(30 * Math.Pow(2, Attempts - 1));
+        if (Retry.IsExhausted(Attempts)) { Status = Failed; return; }
+        NextAttemptAtUtc = Retry.NextAttemptAt(Attempts, nowUtc);
     }
 }
 

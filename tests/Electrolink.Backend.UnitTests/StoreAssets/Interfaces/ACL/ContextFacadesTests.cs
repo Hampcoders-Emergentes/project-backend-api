@@ -182,7 +182,7 @@ public class StaffRosterFacadeTests
     private readonly Fake<IKitchenOperationsRepository> _operations = new();
 
     private StaffRosterFacade CreateSut() =>
-        new(new ShiftOperationsService(new StoreHierarchyService(new Fake<IStoreHierarchyRepository>().Object), _operations.Object, null!, null!));
+        new(new ShiftOperationsService(new StoreHierarchyService(new Fake<IStoreHierarchyRepository>().Object), _operations.Object, null!, null!, null!));
 
     [Fact]
     public async Task OnDutyAt_WithoutShifts_ReturnsNull()

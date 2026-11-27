@@ -26,11 +26,10 @@ public class ProfileCommandServiceTests
     private readonly Fake<IProfileRepository> _profiles = new();
     private readonly Fake<IFileStorageService> _storage = new();
     private readonly Fake<IOrphanedFileRepository> _orphans = new();
-    private readonly Fake<IMediator> _mediator = new();
     private readonly Fake<IProfileUniquenessChecker> _uniqueness = new();
 
     private ProfileCommandService CreateSut() => new(_profiles.Object, _storage.Object, _orphans.Object,
-        new ExternalIamService(new Fake<IIamContextFacade>().Object), new Fake<IUnitOfWork>().Object, _mediator.Object, _uniqueness.Object,
+        new ExternalIamService(new Fake<IIamContextFacade>().Object), new Fake<IUnitOfWork>().Object, _uniqueness.Object,
         NullLogger<ProfileCommandService>.Instance);
 
     private Profile GivenByUser(Profile profile)
@@ -101,7 +100,7 @@ public class ProfileCommandServiceTests
 
         // Assert
         Assert.Equal((EProfileStatus.Active, "Ana Diaz"), (profile.Status, profile.PersonalData!.FullName));
-        Assert.IsType<ProfileCompletedEvent>(_mediator.Calls.Single().Args[0]);
+        Assert.IsType<ProfileCompletedEvent>(profile.DomainEvents.Single());
     }
 
     [Fact]

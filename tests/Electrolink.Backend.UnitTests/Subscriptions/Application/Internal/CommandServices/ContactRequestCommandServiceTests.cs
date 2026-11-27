@@ -16,9 +16,10 @@ public class ContactRequestCommandServiceTests
 {
     private readonly Fake<IContactRequestRepository> _repository = new();
     private readonly Fake<IEmailSender> _email = new();
+    private readonly Fake<IWebhookEventPublisher> _webhooks = new();
 
     private ContactRequestCommandService CreateSut(string? inbox = "sales@electrolink.pe") => new(_repository.Object, _email.Object,
-        Options.Create(new DemoRequestSettings { SalesInbox = inbox, MaxRequestsPerEmailPerDay = 3 }), NullLogger<ContactRequestCommandService>.Instance);
+        Options.Create(new DemoRequestSettings { SalesInbox = inbox, MaxRequestsPerEmailPerDay = 3 }), _webhooks.Object, NullLogger<ContactRequestCommandService>.Instance);
 
     private static SubmitContactRequestCommand Command(string email = "lead@acme.pe") =>
         new("Luis", "Acme", email, "+51 999 111 222", "We need a demo", "10.0.0.1");
@@ -91,5 +92,18 @@ public class ContactRequestCommandServiceTests
         // Assert
         Assert.Equal(ContactRequest.Received, receipt.Status);
         Assert.Equal(1, _repository.CallCount(nameof(IContactRequestRepository.Add)));
+    }
+
+    [Fact]
+    public async Task Handle_ValidRequest_PublishesSalesDemoRequestedWebhook()
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        await sut.Handle(Command(), CancellationToken.None);
+
+        // Assert
+        Assert.Equal(WebhookEvents.SalesDemoRequested, _webhooks.CallsTo(nameof(IWebhookEventPublisher.Enqueue)).Single().Arg<string>());
     }
 }

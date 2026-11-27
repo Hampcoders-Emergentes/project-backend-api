@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance;
@@ -21,7 +22,8 @@ public sealed record OhsReportMetadata(string ReportId, string StoreId, string F
 
 /// <summary>Compliance score (US33) and the official, signed OHS dossier (US30, TS04) of a store.</summary>
 public sealed class ComplianceAssessmentService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository, IComplianceAlertPort alerts,
-    ICertificateStatusPort certificates, IComplianceSignaturePort signatures, IOhsReportGenerator generator)
+    ICertificateStatusPort certificates, IComplianceSignaturePort signatures, IOhsReportGenerator generator,
+    IWebhookEventPublisher webhooks)
 {
     public const int ChecklistWeeksEvaluated = 4;
     public static readonly TimeSpan AlarmWindow = TimeSpan.FromDays(90);
@@ -59,6 +61,11 @@ public sealed class ComplianceAssessmentService(ComplianceStoreProfiles stores, 
         var report = OhsReport.Create(command.StoreId, command.Actor.Value, file.FileName, file.ContentType, file.Content, command.FromUtc,
             command.ToUtc, score.Score, signature?.SignatureId, now);
         repository.Add(report);
+        webhooks.Enqueue(WebhookEvents.OhsReportGenerated, command.StoreId, new
+        {
+            reportId = report.Id, storeId = command.StoreId, fromUtc = command.FromUtc, toUtc = command.ToUtc, complianceScore = score.Score,
+            grade = score.Grade, isSigned = signature != null, generatedByUserId = command.Actor.Value, generatedAtUtc = now
+        });
         await repository.Save(ct);
         return Metadata(report);
     }

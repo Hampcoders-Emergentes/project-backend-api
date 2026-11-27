@@ -114,6 +114,8 @@ builder.Services.AddCors(options =>
 
 // Shared
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+// In-process domain events, published after the unit of work commits.
+builder.Services.AddScoped<Hampcoders.Electrolink.API.Shared.Application.Events.IDomainEventBus, Hampcoders.Electrolink.API.Shared.Infrastructure.Events.DomainEventBus>();
 // Liveness probe for GET /health (Railway health check).
 builder.Services.AddHealthChecks();
 
@@ -131,7 +133,6 @@ builder.AddAnalyticsContextServices();
 builder.Services.AddExternalProviders(builder.Configuration);
 
 builder.Services.AddScoped<IOrphanedFileRepository, OrphanedFileRepository>();
-builder.Services.AddHostedService<OutboxProcessorBackgroundService>();
 builder.Services.AddHostedService<CleanupOrphanedFilesJob>();
 
 

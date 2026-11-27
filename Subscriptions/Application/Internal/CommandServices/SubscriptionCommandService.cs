@@ -19,8 +19,7 @@ public class SubscriptionCommandService(
     ISubscriptionProfileResolver profileResolver,
     SubscriptionPlanPriceResolver priceResolver,
     IOptions<SubscriptionSettings> settings,
-    IUnitOfWork unitOfWork,
-    IMediator mediator) : ISubscriptionCommandService
+    IUnitOfWork unitOfWork) : ISubscriptionCommandService
 {
     public async Task<Subscription> Handle(CreateSubscriptionCommand command)
     {
@@ -45,7 +44,6 @@ public class SubscriptionCommandService(
 
         await subscriptionRepository.AddAsync(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -76,7 +74,6 @@ public class SubscriptionCommandService(
 
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return new InitiateCheckoutResult(result.CheckoutUrl, result.SessionId);
     }
@@ -103,7 +100,6 @@ public class SubscriptionCommandService(
         subscription.AddPaymentRecord(paymentRecord);
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -129,7 +125,6 @@ public class SubscriptionCommandService(
         subscription.AddPaymentRecord(paymentRecord);
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -152,7 +147,6 @@ public class SubscriptionCommandService(
         subscription.AddPaymentRecord(paymentRecord);
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -167,7 +161,6 @@ public class SubscriptionCommandService(
 
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -185,7 +178,6 @@ public class SubscriptionCommandService(
 
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -200,7 +192,6 @@ public class SubscriptionCommandService(
 
         subscriptionRepository.Update(subscription);
         await unitOfWork.CompleteAsync();
-        await PublishAndClearAsync(subscription);
 
         return subscription;
     }
@@ -219,13 +210,4 @@ public class SubscriptionCommandService(
         return new CustomerPortalResult(result.Url);
     }
 
-    private async Task PublishAndClearAsync(Subscription subscription)
-    {
-        var events = subscription.DomainEvents.ToArray();
-        subscription.ClearDomainEvents();
-        foreach (var domainEvent in events)
-            await mediator.Publish(domainEvent);
-
-        subscription.ClearDomainEvents();
-    }
 }

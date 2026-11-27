@@ -20,7 +20,7 @@ public class ProfileCommandService(
   IOrphanedFileRepository orphanedFileRepository,
   ExternalIamService externalIamService,
   IUnitOfWork unitOfWork,
-  IMediator mediator,
+
   IProfileUniquenessChecker uniquenessChecker,
   ILogger<ProfileCommandService> logger)
   : IProfileCommandService
@@ -60,7 +60,6 @@ public class ProfileCommandService(
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
       return profile;
   }
 
@@ -95,7 +94,6 @@ public class ProfileCommandService(
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
       return profile;
   }
 
@@ -116,7 +114,6 @@ public class ProfileCommandService(
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
 
       return profile;
   }
@@ -150,7 +147,6 @@ public class ProfileCommandService(
 
           profileRepository.Update(profile);
           await unitOfWork.CompleteAsync();
-          await PublishAndClearEventsAsync(profile);
 
           return profile;
       }
@@ -187,7 +183,6 @@ public class ProfileCommandService(
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
   }
 
   public async Task Handle(DeactivateProfileCommand command)
@@ -200,7 +195,6 @@ public class ProfileCommandService(
       profile.Deactivate();
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
   }
 
   public async Task Handle(ReactivateProfileCommand command)
@@ -214,16 +208,8 @@ public class ProfileCommandService(
 
       profileRepository.Update(profile);
       await unitOfWork.CompleteAsync();
-      await PublishAndClearEventsAsync(profile);
   }
   
-  private async Task PublishAndClearEventsAsync(Profile profile)
-  {
-      var events = profile.DomainEvents.ToArray();
-      profile.ClearDomainEvents();
-      foreach (var domainEvent in events)
-          await mediator.Publish(domainEvent, CancellationToken.None);
-  }
   
   private static void EnsureOwnership(Profile profile, string userId)
   {

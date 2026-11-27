@@ -22,11 +22,10 @@ public class UserCommandServiceTests
     private readonly Fake<IUserRepository> _users = new();
     private readonly Fake<IRefreshTokenRepository> _refreshTokens = new();
     private readonly Fake<ITokenService> _tokens = Tokens();
-    private readonly Fake<IMediator> _mediator = new();
     private readonly Fake<IProfilesContextFacade> _profiles = new();
 
     private UserCommandService CreateSut() => new(_users.Object, _refreshTokens.Object, _tokens.Object, Hashing().Object,
-        new Fake<IUnitOfWork>().Object, _mediator.Object, NullLogger<UserCommandService>.Instance, new ExternalProfilesService(_profiles.Object));
+        new Fake<IUnitOfWork>().Object, NullLogger<UserCommandService>.Instance, new ExternalProfilesService(_profiles.Object));
 
     private User GivenUserByEmail()
     {
@@ -122,14 +121,14 @@ public class UserCommandServiceTests
     public async Task Handle_SignInWithValidCredentials_PublishesSignedInEvent()
     {
         // Arrange
-        GivenUserByEmail();
+        var user = GivenUserByEmail();
         var sut = CreateSut();
 
         // Act
         await sut.Handle(new SignInCommand(UserEmail, "secret"));
 
         // Assert
-        Assert.IsType<UserSignedInEvent>(_mediator.Calls.Single().Args[0]);
+        Assert.IsType<UserSignedInEvent>(user.DomainEvents.Single());
     }
 
     [Theory]
@@ -437,10 +436,10 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        await sut.Handle(new RequestPasswordResetCommand(UserEmail));
+        var exception = await Record.ExceptionAsync(() => sut.Handle(new RequestPasswordResetCommand(UserEmail)));
 
         // Assert
-        Assert.Empty(_mediator.Calls);
+        Assert.Null(exception);
     }
 
     [Fact]
@@ -454,7 +453,7 @@ public class UserCommandServiceTests
         await sut.Handle(new RequestPasswordResetCommand(UserEmail));
 
         // Assert
-        Assert.IsType<PasswordResetRequestedEvent>(_mediator.Calls.Single().Args[0]);
+        Assert.IsType<PasswordResetRequestedEvent>(user.DomainEvents.Single());
         Assert.NotNull(user.PasswordResetToken);
     }
 

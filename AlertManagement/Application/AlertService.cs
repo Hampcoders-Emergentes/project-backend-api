@@ -15,7 +15,7 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 ///     raises <see cref="AlertRaisedEvent"/> so in-app clients are told.
 /// </summary>
 public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotificationsFacade notifications, MediatR.IMediator mediator,
-    IOnDutyWorkerPort roster, ILogger<AlertMaterializer> logger)
+    IOnDutyWorkerPort roster, IWebhookEventPublisher webhooks, ILogger<AlertMaterializer> logger)
 {
     private readonly List<(string StoreId, Alert Alert)> _staged = [];
 
@@ -32,6 +32,7 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
         repository.Add(alert);
         if (!live || storeId == null) return;
         await notifications.QueueExternal(AlertService.NotificationRequest(alert, storeId), ct);
+        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, storeId, AlertService.Raised(alert, storeId));
         _staged.Add((storeId, alert));
     }
 
@@ -97,7 +98,7 @@ public sealed record ResolveAlertCommand(UserId Actor, string AlertId, string? N
 public sealed record AlertTransitionResult(string StoreId, AlertResource Alert);
 
 public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository repository, IAlertNotificationsFacade notifications,
-    IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger)
+    IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger, IWebhookEventPublisher webhooks)
 {
     public const int ActiveAlertsLimit = 100;
     public const int MaxChangesPageSize = 200;
@@ -196,6 +197,11 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         alert.AttributeOnDutyWorker(onDuty);
         repository.Add(alert);
         await notifications.QueueExternal(NotificationRequest(alert, command.StoreId), ct);
+        webhooks.Enqueue(WebhookEvents.AlertManualReported, command.StoreId, new
+        {
+            alert = Raised(alert, command.StoreId), category = command.Category, description = command.Description,
+            reportedByWorkerCode = alert.ReportedByWorkerCode, reportedByWorkerName = alert.ReportedByWorkerName
+        });
         await repository.Save(ct);
         var resource = Resource(alert);
         try
@@ -214,7 +220,14 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     public async Task<AlertTransitionResult> Handle(AssignAlertCommand command, CancellationToken ct)
     {
         var (alert, storeId) = await RequireForUpdate(command.Actor, command.AlertId, ct);
-        alert.Assign(command.Actor, command.TechnicianId, command.TechnicianName, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        alert.Assign(command.Actor, command.TechnicianId, command.TechnicianName, now);
+        webhooks.Enqueue(WebhookEvents.MaintenanceRequested, storeId, new
+        {
+            alertId = alert.Id, storeId, equipmentId = alert.EquipmentId, anomalyType = alert.AnomalyType, severity = alert.Severity,
+            isCriticalLeakage = alert.IsCriticalLeakage, technicianId = command.TechnicianId, technicianName = command.TechnicianName,
+            requestedByUserId = command.Actor.Value, requestedAtUtc = now
+        });
         await repository.Save(ct);
         return new(storeId, Resource(alert));
     }
@@ -223,7 +236,13 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     public async Task<AlertTransitionResult> Handle(ResolveAlertCommand command, CancellationToken ct)
     {
         var (alert, storeId) = await RequireForUpdate(command.Actor, command.AlertId, ct);
-        alert.Resolve(command.Actor, command.Notes, DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        alert.Resolve(command.Actor, command.Notes, now);
+        webhooks.Enqueue(WebhookEvents.AlertResolved, storeId, new
+        {
+            alertId = alert.Id, storeId, equipmentId = alert.EquipmentId, severity = alert.Severity, notes = command.Notes,
+            resolvedByUserId = command.Actor.Value, resolvedAtUtc = now
+        });
         await repository.Save(ct);
         return new(storeId, Resource(alert));
     }

@@ -5,6 +5,7 @@ using Hampcoders.Electrolink.API.Notifications.Domain.Repositories;
 using Hampcoders.Electrolink.API.Notifications.Infrastructure.Dispatch;
 using Hampcoders.Electrolink.API.Notifications.Infrastructure.Persistence;
 using Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime;
+using Hampcoders.Electrolink.API.Notifications.Infrastructure.Webhooks;
 using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
 
 namespace Hampcoders.Electrolink.API.Notifications.Infrastructure.Configuration;
@@ -43,6 +44,18 @@ public static class NotificationsServiceCollectionExtensions
         services.AddScoped<INotificationChannelReadinessPort, NotificationChannelReadinessAdapter>();
         services.AddScoped<NotificationChannelReadinessQueryService>();
         services.AddHostedService<AlertDispatchWorker>();
+
+        // n8n automation: transactional webhook outbox, signed delivery, retries with backoff.
+        services.AddOptions<N8nSettings>().Bind(configuration.GetSection(N8nSettings.Section))
+            .Validate(s => N8nEndpointPolicy.Validate(s, WebhookEvents.All).Count == 0,
+                "Invalid N8n configuration: check N8n:BaseUrl, N8n:Routes and N8n:SigningSecret.")
+            .ValidateOnStart();
+        services.AddHttpClient(N8nWebhookDispatcher.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddScoped<IWebhookDeliveryRepository, WebhookDeliveryRepository>();
+        services.AddScoped<IWebhookEventPublisher, WebhookOutbox>();
+        services.AddScoped<N8nWebhookDispatcher>();
+        services.AddHostedService<WebhookDeliveryWorker>();
         return services;
     }
 }

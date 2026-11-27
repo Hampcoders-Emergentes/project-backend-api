@@ -78,7 +78,7 @@ public sealed class MaintenanceCertificateService(IStoreAccessFacade stores, IMa
 ///     Only the latest certificate of an equipment is considered, so a renewal silences the old one.
 /// </summary>
 public sealed class CertificateExpiryNotifier(IMaintenanceCertificateRepository repository, IStoreAccessFacade stores, IStoreManagerNotifier notifier,
-    ILogger<CertificateExpiryNotifier> logger)
+    IWebhookEventPublisher webhooks, ILogger<CertificateExpiryNotifier> logger)
 {
     public async Task<int> NotifyDue(DateTime nowUtc, CancellationToken ct)
     {
@@ -109,6 +109,16 @@ public sealed class CertificateExpiryNotifier(IMaintenanceCertificateRepository 
                 continue;
             }
             foreach (var (certificate, threshold) in due) certificate.RecordNotice(threshold!.Value);
+            webhooks.Enqueue(WebhookEvents.CertificateExpiring, storeGroup.Key, new
+            {
+                storeId = storeGroup.Key, storeName,
+                certificates = due.Select(x => new
+                {
+                    certificateId = x.Certificate.Id, equipmentId = x.Certificate.EquipmentId, certificationNumber = x.Certificate.CertificationNumber,
+                    technicianName = x.Certificate.TechnicianName, expiresAtUtc = x.Certificate.ExpiresAtUtc, urgency = x.Certificate.UrgencyAt(nowUtc),
+                    daysThreshold = x.Threshold
+                }).ToList()
+            });
             await repository.Save(ct);
             sent += due.Count;
         }

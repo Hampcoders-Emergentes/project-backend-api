@@ -1,7 +1,7 @@
-﻿using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
+﻿using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
+using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Repository;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Infrastructure.BackgroundServices;
@@ -33,7 +33,7 @@ public class GracePeriodExpirationJob(
         using var scope = scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var webhooks = scope.ServiceProvider.GetRequiredService<IWebhookEventPublisher>();
 
         var expired = await repository.FindAllInGracePeriodExpiredAsync(
             DateTime.UtcNow, BatchSize, 0);
@@ -52,15 +52,15 @@ public class GracePeriodExpirationJob(
 
             try
             {
-                subscription.Degrade(
-                    DegradationReason.From("PAYMENT_FAILURE"),
-                    DateTime.UtcNow);
+                var now = DateTime.UtcNow;
+                subscription.Degrade(DegradationReason.From("PAYMENT_FAILURE"), now);
                 repository.Update(subscription);
+                webhooks.Enqueue(WebhookEvents.SubscriptionSuspended, null, new
+                {
+                    subscriptionId = subscription.SubscriptionId.Value, userId = subscription.UserId.Value,
+                    reason = "PAYMENT_FAILURE", planAfter = "BASIC", suspendedAtUtc = now
+                });
                 await unitOfWork.CompleteAsync();
-
-                foreach (var domainEvent in subscription.DomainEvents)
-                    await mediator.Publish(domainEvent, stoppingToken);
-                subscription.ClearDomainEvents();
             }
             catch (DbUpdateConcurrencyException)
             {

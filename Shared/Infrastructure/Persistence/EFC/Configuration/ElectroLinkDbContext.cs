@@ -18,7 +18,6 @@ using Hampcoders.Electrolink.API.IoTDevices.Domain.Model;
 using Hampcoders.Electrolink.API.Notifications.Domain.Model;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Entities;
-using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Entities;
 using Hampcoders.Electrolink.API.StoreAssets.Domain.Model;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,7 +33,6 @@ public class ElectroLinkDbContext(DbContextOptions<ElectroLinkDbContext> options
 {
     private const string Api = "Hampcoders.Electrolink.API.";
 
-    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<OrphanedFileDeletion> OrphanedFileDeletions => Set<OrphanedFileDeletion>();
     public DbSet<Profile> Profiles => Set<Profile>();
     public DbSet<Store> Stores => Set<Store>();
@@ -87,7 +85,6 @@ public class ElectroLinkDbContext(DbContextOptions<ElectroLinkDbContext> options
         modelBuilder.ApplyProfilesConfiguration();
         modelBuilder.ApplySubscriptionsConfiguration();
         modelBuilder.ApplyConfiguration(new OrphanedFileDeletionConfiguration());
-        modelBuilder.Entity<OutboxMessage>().ToTable("outbox_messages");
         modelBuilder.UseSnakeCaseNamingConvention(Api + "IAM.", Api + "Profiles.", Api + "Subscriptions.", Api + "Shared.");
         modelBuilder.UseSchemaFor(Api + "IAM.", "iam");
         modelBuilder.UseSchemaFor(Api + "Profiles.", "profiles");

@@ -36,7 +36,7 @@ public sealed record ShiftHandoverResource(string Id, string StoreId, string Wor
 
 /// <summary>Shift roster of a store (who is on duty) and the shift handover log.</summary>
 public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKitchenOperationsRepository repository,
-    IEquipmentLiveStatusFacade liveStatus, IStoreManagerNotifier notifier)
+    IEquipmentLiveStatusFacade liveStatus, IStoreManagerNotifier notifier, IWebhookEventPublisher webhooks)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -108,6 +108,14 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
         var handover = ShiftHandoverLog.Record(command.StoreId, workerId, workerName, command.ShiftDate ?? DateOnly.FromDateTime(now),
             JsonSerializer.Serialize(snapshots, Json), grid.GridStatus, alerts.Critical, alerts.NonCritical, command.Notes, command.Actor.Value, now);
         repository.Add(handover);
+        webhooks.Enqueue(WebhookEvents.ShiftHandoverLogged, command.StoreId, new
+        {
+            handoverId = handover.Id, storeId = command.StoreId, workerId, workerName, shiftDate = handover.ShiftDate,
+            gridStatus = grid.GridStatus, activeCriticalAlerts = alerts.Critical, activeNonCriticalAlerts = alerts.NonCritical,
+            notes = command.Notes, recordedAtUtc = now,
+            equipmentAtRisk = snapshots.Where(s => s.RiskLevel != EquipmentRiskLevel.Safe)
+                .Select(s => new { s.EquipmentId, s.Name, s.AreaName, s.RiskLevel }).ToList()
+        });
         await repository.Save(ct);
 
         var resource = Resource(handover, snapshots);

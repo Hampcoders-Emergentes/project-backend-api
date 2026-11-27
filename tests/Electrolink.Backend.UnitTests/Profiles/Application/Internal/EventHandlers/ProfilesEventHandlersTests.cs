@@ -36,7 +36,7 @@ public class ProfilesEventHandlersTests
     {
         // Arrange
         var profile = GivenByUser(Active());
-        var sut = new PaymentFailedEventHandler(_profiles.Object, new Fake<IUnitOfWork>().Object, new Fake<IMediator>().Object,
+        var sut = new PaymentFailedEventHandler(_profiles.Object, new Fake<IUnitOfWork>().Object,
             NullLogger<PaymentFailedEventHandler>.Instance);
 
         // Act
@@ -51,7 +51,7 @@ public class ProfilesEventHandlersTests
     {
         // Arrange
         var profile = GivenByUser(Incomplete());
-        var sut = new PaymentFailedEventHandler(_profiles.Object, new Fake<IUnitOfWork>().Object, new Fake<IMediator>().Object,
+        var sut = new PaymentFailedEventHandler(_profiles.Object, new Fake<IUnitOfWork>().Object,
             NullLogger<PaymentFailedEventHandler>.Instance);
 
         // Act

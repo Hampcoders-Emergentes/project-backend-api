@@ -26,7 +26,6 @@ public class SubscriptionCommandServiceTests
     private readonly Fake<IPaymentProvider> _payments = new();
     private readonly Fake<IIamContextFacade> _iam = new Fake<IIamContextFacade>().Returns(nameof(IIamContextFacade.FetchEmailByUserId), "ana@electrolink.pe");
     private readonly Fake<ISubscriptionProfileResolver> _resolver = new();
-    private readonly Fake<IMediator> _mediator = new();
 
     public SubscriptionCommandServiceTests()
     {
@@ -37,7 +36,7 @@ public class SubscriptionCommandServiceTests
         _resolver.Object, new SubscriptionPlanPriceResolver(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Stripe:Prices:PremiumMonthly"] = "price_premium_m"
-        }).Build()), Options.Create(new SubscriptionSettings()), new Fake<IUnitOfWork>().Object, _mediator.Object);
+        }).Build()), Options.Create(new SubscriptionSettings()), new Fake<IUnitOfWork>().Object);
 
     private Subscription GivenByProfile(Subscription subscription)
     {
@@ -91,7 +90,7 @@ public class SubscriptionCommandServiceTests
 
         // Assert
         Assert.Equal((true, Customer), (subscription.PlanType.IsBasic, subscription.StripeCustomerId.Value));
-        Assert.IsType<SubscriptionInitializedEvent>(_mediator.Calls.Single().Args[0]);
+        Assert.IsType<SubscriptionInitializedEvent>(subscription.DomainEvents.Single());
     }
 
     [Fact]
