@@ -77,7 +77,9 @@ public class UserCommandService(
     {
         if (string.IsNullOrWhiteSpace(command.Email) || string.IsNullOrWhiteSpace(command.Password) || string.IsNullOrWhiteSpace(command.PasswordConfirmation))
             throw new ArgumentException("Username and passwords cannot be empty");
-        
+
+        EnsurePasswordLength(command.Password, "password");
+
         if (command.Password != command.PasswordConfirmation)
             throw new PasswordRejectedException("passwordConfirmation", ErrorCodes.PasswordsDoNotMatch, "Password and confirmation do not match.");
         
@@ -154,6 +156,9 @@ public class UserCommandService(
 
     public async Task<bool> Handle(UpdatePasswordCommand command)
     {
+        // Same policy as sign-up and reset-password; checked before any lookup or hashing.
+        EnsurePasswordLength(command.NewPassword, "newPassword");
+
         var user = await userRepository.FindByIdAsync(UserId.From(command.UserId));
         if (user == null) throw new ArgumentException("User not found.");
 
@@ -225,14 +230,22 @@ public class UserCommandService(
         logger.LogInformation("[IAM] Password reset requested for {Email}", command.Email);
     }
 
-    private const int MinPasswordLength = 8;
+    public const int MinPasswordLength = 8;
+    public const int MaxPasswordLength = 128;
+
+    /// <summary>One password policy for sign-up, change-password and reset-password: 8–128 characters.</summary>
+    private static void EnsurePasswordLength(string? password, string field)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength || password.Length > MaxPasswordLength)
+            throw new PasswordRejectedException(field, ErrorCodes.PasswordLength,
+                $"Password must contain between {MinPasswordLength} and {MaxPasswordLength} characters.");
+    }
 
     public async Task Handle(ResetPasswordCommand command)
     {
         if (string.IsNullOrWhiteSpace(command.ResetToken) || command.ResetToken.Length > 200)
             throw new ArgumentException("Invalid or expired reset token.");
-        if (string.IsNullOrEmpty(command.NewPassword) || command.NewPassword.Length < MinPasswordLength || command.NewPassword.Length > 128)
-            throw new PasswordRejectedException("newPassword", ErrorCodes.PasswordLength, $"Password must contain between {MinPasswordLength} and 128 characters.");
+        EnsurePasswordLength(command.NewPassword, "newPassword");
         if (command.NewPassword != command.NewPasswordConfirmation)
             throw new PasswordRejectedException("newPasswordConfirmation", ErrorCodes.PasswordsDoNotMatch, "Passwords do not match.");
 

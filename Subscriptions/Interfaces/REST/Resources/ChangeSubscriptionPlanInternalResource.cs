@@ -9,5 +9,5 @@ using System.ComponentModel.DataAnnotations;
 public record ChangeSubscriptionPlanInternalResource(
     Guid NewPlanId,
     DateTime NewEndDate,
-    [property: Required] string StripeSubscriptionId
+    [Required] string StripeSubscriptionId
 );

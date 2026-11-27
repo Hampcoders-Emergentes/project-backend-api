@@ -15,6 +15,24 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
         return staged != null ? Task.FromResult<Alert?>(staged) : context.Alerts.AsNoTracking().SingleOrDefaultAsync(a => a.BindingId == bindingId && a.ReadingId == readingId, ct);
     }
     public void Add(Alert alert) => context.Alerts.Add(alert);
+    public async Task<Alert?> ActiveTelemetryDuplicate(string equipmentId, string anomalyType, string severity, DateTime capturedAtUtc,
+        TimeSpan cooldown, CancellationToken ct)
+    {
+        var active = AlertStatus.Active.ToArray();
+        var since = capturedAtUtc - cooldown;
+        var until = capturedAtUtc + cooldown;
+        // Staged in this unit of work (a batch replay can repeat the condition many times before the commit).
+        var staged = context.Alerts.Local
+            .Where(a => a.EquipmentId == equipmentId && a.Source == AlertSource.Telemetry && a.AnomalyType == anomalyType
+                && a.Severity == severity && active.Contains(a.Status) && a.LastSeenAtUtc >= since && a.CapturedAtUtc <= until)
+            .OrderByDescending(a => a.CapturedAtUtc).FirstOrDefault();
+        if (staged != null) return staged;
+        return await context.Alerts
+            .Where(a => a.EquipmentId == equipmentId && a.Source == AlertSource.Telemetry && a.AnomalyType == anomalyType
+                && a.Severity == severity && active.Contains(a.Status)
+                && (a.LastDetectedAtUtc ?? a.CapturedAtUtc) >= since && a.CapturedAtUtc <= until)
+            .OrderByDescending(a => a.CapturedAtUtc).FirstOrDefaultAsync(ct);
+    }
     private IQueryable<Alert> Scoped(AlertScope scope) => Scoped(scope.Actor, scope.StoreId, scope.AreaId, scope.EquipmentId);
     // Scoped by the equipment's store ownership, so alerts reported by hand (no sensor binding) are included.
     private IQueryable<Alert> Scoped(UserId actor, string storeId, string? areaId, string? equipmentId) =>

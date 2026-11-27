@@ -29,7 +29,9 @@ public static class AlertMapping
         a.HasIndex(x => new { x.EquipmentId, x.CreatedAtUtc });
         a.HasOne<EquipmentMeasurement>().WithMany().HasForeignKey(x => new { x.BindingId, x.ReadingId }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         a.HasOne<ElectricalEquipment>().WithMany().HasForeignKey(x => x.EquipmentId).OnDelete(DeleteBehavior.Restrict);
-        a.Ignore(x => x.IsCritical); a.Ignore(x => x.IsCriticalLeakage); a.Ignore(x => x.IsActive);
+        a.Ignore(x => x.IsCritical); a.Ignore(x => x.IsCriticalLeakage); a.Ignore(x => x.IsActive); a.Ignore(x => x.LastSeenAtUtc);
+        // Detections folded into an active alert during the duplicate-alert cooldown.
+        a.Property(x => x.RepeatCount).HasDefaultValue(0);
         a.HasIndex(x => new { x.Status, x.Severity, x.CreatedAtUtc });
         // Change stream position (GET .../alerts/changes?afterSequence=); 0 for rows last changed before sequencing.
         a.Property(x => x.Sequence).HasDefaultValue(0L);

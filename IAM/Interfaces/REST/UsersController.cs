@@ -9,6 +9,8 @@ using Hampcoders.Electrolink.API.IAM.Domain.Services;
 using Hampcoders.Electrolink.API.IAM.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.IAM.Interfaces.REST.Transform;
 using Microsoft.AspNetCore.Mvc;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 
 namespace Hampcoders.Electrolink.API.IAM.Interfaces.REST;
@@ -88,6 +90,11 @@ public class UsersController(IUserQueryService userQueryService, IUserCommandSer
             var command = UpdatePasswordCommandFromResourceAssembler.ToCommandFromResource(id, resource);
             await userCommandService.Handle(command);
             return Ok(new { message = "Password updated successfully" });
+        }
+        catch (FieldValidationException ex)
+        {
+            // Password policy: same coded 400 as sign-up and reset-password.
+            return BadRequest(ErrorBodies.Field(ex));
         }
         catch (ArgumentException ex)
         {

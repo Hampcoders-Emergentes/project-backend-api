@@ -132,9 +132,9 @@ public class UserCommandServiceTests
     }
 
     [Theory]
-    [InlineData("", "secret1", "secret1")]
-    [InlineData(UserEmail, " ", "secret1")]
-    [InlineData(UserEmail, "secret1", "")]
+    [InlineData("", "long-secret-1", "long-secret-1")]
+    [InlineData(UserEmail, " ", "long-secret-1")]
+    [InlineData(UserEmail, "long-secret-1", "")]
     public async Task Handle_SignUpWithEmptyFields_ThrowsArgumentException(string email, string password, string confirmation)
     {
         // Arrange
@@ -154,10 +154,39 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret2", "User"));
+        var act = () => sut.Handle(new SignUpCommand(UserEmail, "long-secret-1", "long-secret-2", "User"));
 
         // Assert
         await Assert.ThrowsAsync<PasswordRejectedException>(act);
+    }
+
+    [Theory]
+    [InlineData("a")]
+    [InlineData("1234567")]
+    public async Task Handle_SignUpWithShortPassword_ThrowsPasswordLengthAndCreatesNothing(string password)
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        var ex = await Assert.ThrowsAsync<PasswordRejectedException>(() => sut.Handle(new SignUpCommand(UserEmail, password, password, "User")));
+
+        // Assert
+        Assert.Equal(("password", "PASSWORD_LENGTH"), (ex.Field, ex.FieldCode));
+        Assert.Empty(_users.CallsTo(nameof(IUserRepository.AddAsync)));
+    }
+
+    [Fact]
+    public async Task Handle_UpdatePasswordWithShortNewPassword_ThrowsPasswordLength()
+    {
+        // Arrange
+        var sut = CreateSut();
+
+        // Act
+        var ex = await Assert.ThrowsAsync<PasswordRejectedException>(() => sut.Handle(new UpdatePasswordCommand(Ids.User, "long-secret-1", "short")));
+
+        // Assert
+        Assert.Equal(("newPassword", "PASSWORD_LENGTH"), (ex.Field, ex.FieldCode));
     }
 
     [Fact]
@@ -168,7 +197,7 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret1", "User"));
+        var act = () => sut.Handle(new SignUpCommand(UserEmail, "long-secret-1", "long-secret-1", "User"));
 
         // Assert
         await Assert.ThrowsAsync<EmailAlreadyInUseException>(act);
@@ -181,7 +210,7 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret1", "Admin"));
+        var act = () => sut.Handle(new SignUpCommand(UserEmail, "long-secret-1", "long-secret-1", "Admin"));
 
         // Assert
         await Assert.ThrowsAsync<FieldValidationException>(act);
@@ -194,7 +223,7 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var (user, _, _) = await sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret1", "wizard"));
+        var (user, _, _) = await sut.Handle(new SignUpCommand(UserEmail, "long-secret-1", "long-secret-1", "wizard"));
 
         // Assert
         Assert.Equal(AccessRole.Manager, user.Role);
@@ -207,10 +236,10 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var (user, _, _) = await sut.Handle(new SignUpCommand(UserEmail, "secret1", "secret1", "User"));
+        var (user, _, _) = await sut.Handle(new SignUpCommand(UserEmail, "long-secret-1", "long-secret-1", "User"));
 
         // Assert
-        Assert.Equal("hash:secret1", user.PasswordHash.Value);
+        Assert.Equal("hash:long-secret-1", user.PasswordHash.Value);
         Assert.Same(user, _users.CallsTo(nameof(IUserRepository.AddAsync)).Single().Arg<User>());
     }
 
@@ -458,7 +487,7 @@ public class UserCommandServiceTests
     }
 
     [Theory]
-    [InlineData("", "new-secret1", "new-secret1")]
+    [InlineData("", "new-long-secret-1", "new-long-secret-1")]
     [InlineData("token", "short", "short")]
     public async Task Handle_ResetPasswordWithInvalidInput_ThrowsArgumentException(string token, string password, string confirmation)
     {
@@ -479,7 +508,7 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new ResetPasswordCommand("token", "new-secret1", "new-secret2"));
+        var act = () => sut.Handle(new ResetPasswordCommand("token", "new-long-secret-1", "new-long-secret-2"));
 
         // Assert
         await Assert.ThrowsAsync<PasswordRejectedException>(act);
@@ -492,7 +521,7 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new ResetPasswordCommand("token", "new-secret1", "new-secret1"));
+        var act = () => sut.Handle(new ResetPasswordCommand("token", "new-long-secret-1", "new-long-secret-1"));
 
         // Assert
         await Assert.ThrowsAsync<ArgumentException>(act);
@@ -512,9 +541,9 @@ public class UserCommandServiceTests
         var sut = CreateSut();
 
         // Act
-        await sut.Handle(new ResetPasswordCommand(secret, "new-secret1", "new-secret1"));
+        await sut.Handle(new ResetPasswordCommand(secret, "new-long-secret-1", "new-long-secret-1"));
 
         // Assert
-        Assert.Equal(("hash:new-secret1", true), (user.PasswordHash.Value, session.IsRevoked));
+        Assert.Equal(("hash:new-long-secret-1", true), (user.PasswordHash.Value, session.IsRevoked));
     }
 }

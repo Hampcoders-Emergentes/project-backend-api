@@ -16,12 +16,12 @@ using System.ComponentModel.DataAnnotations;
 /// <param name="InitialStatus">The initial status of the subscription (e.g., "Active", "Trial").</param>
 /// <param name="TrialEndsAt">Optional trial end date.</param>
 public record CreateSubscriptionResource(
-    [property: Required] string UserId,
+    [Required] string UserId,
     Guid PlanId,
     DateTime StartDate,
     DateTime EndDate,
-    [property: Required] string StripeCustomerId,
-    [property: Required] string StripeSubscriptionId,
-    [property: Required] string InitialStatus,
+    [Required] string StripeCustomerId,
+    [Required] string StripeSubscriptionId,
+    [Required] string InitialStatus,
     DateTime? TrialEndsAt = null
 );

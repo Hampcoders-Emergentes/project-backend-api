@@ -159,7 +159,8 @@ public class StripeWebhookController(
                 "Stripe subscription property type: {ValueKind}",
                 subscriptionElement.ValueKind);
         }
-        var amountPaid = dataObj.TryGetProperty("amount_paid", out var amt) ? (int)(amt.GetInt64() / 100) : 0;
+        // Stripe amounts are in the currency's minor unit (cents); Money stores them as they are.
+        var amountPaid = dataObj.TryGetProperty("amount_paid", out var amt) ? checked((int)amt.GetInt64()) : 0;
         var currency = dataObj.TryGetProperty("currency", out var cur) ? cur.GetString()! : "usd";
         var periodStart = DateTime.UtcNow;
         var periodEnd = DateTime.UtcNow.AddMonths(1);
@@ -246,7 +247,7 @@ public class StripeWebhookController(
 
         var subscriptionId = dataObj.TryGetProperty("subscription", out var sub) ? sub.GetString()! : null;
         var invoiceId = dataObj.TryGetProperty("id", out var id) ? id.GetString()! : string.Empty;
-        var amountDue = dataObj.TryGetProperty("amount_due", out var amt) ? (int)(amt.GetInt64() / 100) : 0;
+        var amountDue = dataObj.TryGetProperty("amount_due", out var amt) ? checked((int)amt.GetInt64()) : 0;
         var currency = dataObj.TryGetProperty("currency", out var cur) ? cur.GetString()! : "usd";
 
         if (subscriptionId is null) return;

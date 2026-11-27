@@ -15,18 +15,37 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 ///     raises <see cref="AlertRaisedEvent"/> so in-app clients are told.
 /// </summary>
 public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotificationsFacade notifications, MediatR.IMediator mediator,
-    IOnDutyWorkerPort roster, IWebhookEventPublisher webhooks, ILogger<AlertMaterializer> logger)
+    IOnDutyWorkerPort roster, IWebhookEventPublisher webhooks, ILogger<AlertMaterializer> logger, IConfiguration configuration)
 {
+    /// <summary>Configuration key of the duplicate-alert cooldown in minutes (default 5; 0 disables de-duplication).</summary>
+    public const string CooldownMinutesKey = "Alerts:DuplicateCooldownMinutes";
+    public const int DefaultCooldownMinutes = 5;
+
     private readonly List<(string StoreId, Alert Alert)> _staged = [];
+    private readonly TimeSpan _cooldown = TimeSpan.FromMinutes(Math.Clamp(
+        configuration.GetValue(CooldownMinutesKey, DefaultCooldownMinutes), 0, 24 * 60));
 
     /// <param name="live">
     ///     False for readings replayed after a connection loss: the alert is stored for the record, but nobody is
     ///     paged about a past event (that would sound alarms for conditions that may no longer exist).
     /// </param>
+    /// <remarks>
+    ///     While an active (unresolved) telemetry alert for the same equipment, anomaly type and severity was last seen
+    ///     within the cooldown, a new detection is folded into it (repeatCount, lastDetectedAtUtc): no new alert, no external
+    ///     dispatch, no n8n event and no realtime push. A higher severity is a different condition and still opens an alert.
+    /// </remarks>
     public async Task Stage(DetectedMeasurement detection, CancellationToken ct, bool live = true)
     {
         if (await repository.BySource(detection.BindingId, detection.ReadingId, ct) != null) return;
         var alert = Alert.Open(detection);
+        if (_cooldown > TimeSpan.Zero && await repository.ActiveTelemetryDuplicate(alert.EquipmentId, alert.AnomalyType,
+                alert.Severity, alert.CapturedAtUtc, _cooldown, ct) is { } ongoing)
+        {
+            ongoing.RegisterRepeatDetection(alert.CapturedAtUtc);
+            logger.LogDebug("[Alerts] Detection {ReadingId} folded into active alert {AlertId} ({RepeatCount} repeats)",
+                detection.ReadingId, ongoing.Id, ongoing.RepeatCount);
+            return;
+        }
         var storeId = await repository.StoreIdOfEquipment(alert.EquipmentId, ct);
         if (storeId != null) alert.AttributeOnDutyWorker(await roster.OnDutyAt(storeId, alert.CapturedAtUtc, ct));
         repository.Add(alert);
@@ -67,12 +86,14 @@ public sealed record WorkerResource(string WorkerCode, string WorkerName);
 /// <param name="IsCriticalLeakage">True for a critical CURRENT_LEAKAGE alert: clients should sound the local alarm.</param>
 /// <param name="Source">TELEMETRY (sensor reading) or MANUAL_REPORT (reported by staff).</param>
 /// <param name="OnDutyWorker">Worker on shift when the incident happened, from the store's shift roster.</param>
+/// <param name="RepeatCount">Later detections of the same condition folded into this alert during the cooldown.</param>
+/// <param name="LastDetectedAtUtc">Capture time of the latest folded detection; null when there has been none.</param>
 public sealed record AlertResource(string Id, string? BindingId, string? ReadingId, string EquipmentId, string AnomalyType,
     string DetectionSeverity, string Severity, DateTime CapturedAtUtc, DateTime CreatedAtUtc, string Status,
     string? AcknowledgedByUserId, DateTime? AcknowledgedAtUtc, bool IsCriticalLeakage, string Source, string? ReportCategory,
     string? Description, WorkerResource? ReportedBy, WorkerResource? OnDutyWorker, string? AssignedTechnicianId,
     string? AssignedTechnicianName, string? AssignedByUserId, DateTime? AssignedAtUtc, string? ResolvedByUserId,
-    DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence);
+    DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence, int RepeatCount = 0, DateTime? LastDetectedAtUtc = null);
 
 /// <param name="LatestSequence">Store change sequence the list is consistent with: pass it as afterSequence to
 ///     GET .../alerts/changes to receive only what changed afterwards.</param>
@@ -307,5 +328,5 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         a.ReportedByWorkerCode == null ? null : new WorkerResource(a.ReportedByWorkerCode, a.ReportedByWorkerName ?? a.ReportedByWorkerCode),
         a.OnDutyWorkerCode == null ? null : new WorkerResource(a.OnDutyWorkerCode, a.OnDutyWorkerName ?? a.OnDutyWorkerCode),
         a.AssignedTechnicianId, a.AssignedTechnicianName, a.AssignedByUserId, a.AssignedAtUtc, a.ResolvedByUserId, a.ResolvedAtUtc,
-        a.ResolutionNotes, a.Sequence);
+        a.ResolutionNotes, a.Sequence, a.RepeatCount, a.LastDetectedAtUtc);
 }

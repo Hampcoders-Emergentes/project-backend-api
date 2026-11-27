@@ -28,7 +28,9 @@ public class UserRepository(ElectroLinkDbContext context) : BaseRepository<User,
      */
     public async Task<User?> FindByEmailAsync(string email)
     {
-        return await Context.Set<User>().FirstOrDefaultAsync(u => u.Email.Value == email);
+        // Stored emails are normalized (Email.From); normalize the input too, so casing and spaces never matter.
+        var normalized = Email.Normalize(email);
+        return await Context.Set<User>().FirstOrDefaultAsync(u => u.Email.Value == normalized);
     }
 
     /**
@@ -40,7 +42,8 @@ public class UserRepository(ElectroLinkDbContext context) : BaseRepository<User,
      */
     public async Task<bool> ExistsByEmail(string email)
     {
-        return await Context.Set<User>().AsNoTracking().AnyAsync(u => u.Email.Value == email);
+        var normalized = Email.Normalize(email);
+        return await Context.Set<User>().AsNoTracking().AnyAsync(u => u.Email.Value == normalized);
     }
 
     public async Task<IEnumerable<User>> ListAsync(int page, int pageSize)

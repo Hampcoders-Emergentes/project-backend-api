@@ -26,12 +26,22 @@ public record PersonalData
             Address     = address
         };
 
+    /// <summary>
+    ///     Partial update: a null argument keeps the current value. Dni and DateOfBirth are never changed here.
+    /// </summary>
+    /// <remarks>
+    ///     Every nested value object is copied (<c>with { }</c>), never shared with the current instance. EF Core maps them as
+    ///     owned entities and tracks them by reference: a new <see cref="PersonalData"/> that re-used the old nested instances
+    ///     would have them deleted together with the old owner, persisting NULL phone, DNI, birth date and address.
+    /// </remarks>
     public PersonalData Update(string? firstName = null, string? lastName = null, PhoneNumber? phoneNumber = null, Address? address = null) =>
         this with
         {
             FirstName   = firstName?.Trim() ?? FirstName,
             LastName    = lastName?.Trim()  ?? LastName,
-            PhoneNumber = phoneNumber         ?? PhoneNumber,
-            Address     = address             ?? Address,
+            PhoneNumber = (phoneNumber ?? PhoneNumber) with { },
+            Dni         = Dni with { },
+            DateOfBirth = DateOfBirth with { },
+            Address     = (address ?? Address) with { },
         };
 }

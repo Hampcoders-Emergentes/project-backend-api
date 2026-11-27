@@ -17,11 +17,18 @@ public record Email
         if (string.IsNullOrWhiteSpace(raw))
             throw new ArgumentException("Email cannot be empty.");
 
-        if (!IsValidEmail(raw))
+        var normalized = Normalize(raw);
+        if (!IsValidEmail(normalized))
             throw new InvalidEmailException(raw);
 
-        return new Email(raw.ToLowerInvariant().Trim());
+        return new Email(normalized);
     }
+
+    /// <summary>
+    ///     Canonical form used for storage and every lookup (sign-in, sign-up, forgot-password): trimmed and lower-cased,
+    ///     so an address matches whatever casing or surrounding spaces the user typed.
+    /// </summary>
+    public static string Normalize(string? raw) => (raw ?? "").Trim().ToLowerInvariant();
     
     private static bool IsValidEmail(string email)
         => EmailRegex.IsMatch(email);

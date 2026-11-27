@@ -6,6 +6,6 @@ using System.ComponentModel.DataAnnotations;
 /// Resource to change a subscription's plan.
 /// </summary>
 public record ChangeSubscriptionPlanResource(
-    [property: Required] string NewPriceId,
+    [Required] string NewPriceId,
     string ProrationBehavior = "create_prorations" // create_prorations, none, always_invoice
 );

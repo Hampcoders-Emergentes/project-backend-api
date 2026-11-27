@@ -70,25 +70,30 @@ public class ProfileCommandService(
       
       EnsureOwnership(profile, command.UserId);
 
-      Address? address = null;
-      
-      if (command.Street is not null || command.District is not null ||
-          command.City   is not null || command.Country  is not null ||
-          command.PostalCode is not null)
-      {
-          var current = profile.PersonalData!.Address;
-          address = Address.Create(
-              command.Street ?? current.Street, 
-              command.Number ?? current.Number,
-              command.District ?? current.District,
-              command.City ?? current.City,
-              command.Country ?? current.Country,
-              command.PostalCode ?? current.PostalCode);
-      }
-      
+      // Validate everything before touching the aggregate, so a rejected request changes nothing (400, no commit).
+      // Omitted (null) fields keep their value; a field that is sent must not be blank.
+      EnsureNotBlank(command.FirstName, "firstName");
+      EnsureNotBlank(command.LastName, "lastName");
+      EnsureNotBlank(command.PhoneNumber, "phoneNumber");
+      EnsureNotBlank(command.Street, "street");
+      EnsureNotBlank(command.Number, "number");
+      EnsureNotBlank(command.District, "district");
+      EnsureNotBlank(command.City, "city");
+      EnsureNotBlank(command.Country, "country");
+      EnsureNotBlank(command.PostalCode, "postalCode");
+
       var phone = command.PhoneNumber is not null
-          ? PhoneNumber.From(command.PhoneNumber)
+          ? PhoneNumber.From(command.PhoneNumber.Trim())
           : null;
+
+      Address? address = null;
+      if (command.Street is not null || command.Number is not null || command.District is not null ||
+          command.City is not null || command.Country is not null || command.PostalCode is not null)
+      {
+          // An Incomplete profile has no personal data; UpdatePersonalData rejects it with 409 below.
+          address = profile.PersonalData?.Address.Update(
+              command.Street, command.Number, command.District, command.City, command.Country, command.PostalCode);
+      }
 
       profile.UpdatePersonalData(command.FirstName, command.LastName, phone, address);
 
@@ -211,6 +216,12 @@ public class ProfileCommandService(
   }
   
   
+  private static void EnsureNotBlank(string? value, string field)
+  {
+      if (value is not null && string.IsNullOrWhiteSpace(value))
+          throw new ArgumentException($"{field} cannot be blank.");
+  }
+
   private static void EnsureOwnership(Profile profile, string userId)
   {
       if (profile.UserId != UserId.From(userId))

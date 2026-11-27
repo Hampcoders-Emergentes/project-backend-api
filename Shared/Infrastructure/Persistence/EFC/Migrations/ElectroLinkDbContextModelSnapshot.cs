@@ -83,6 +83,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(42)
                         .HasColumnType("character varying(42)");
 
+                    b.Property<DateTime?>("LastDetectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("LastReportedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -102,6 +105,11 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<string>("ReadingId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int>("RepeatCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("ReportCategory")
                         .HasMaxLength(30)

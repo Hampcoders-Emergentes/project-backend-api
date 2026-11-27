@@ -29,7 +29,7 @@ public record Address
         this with
         {
             Street = street?.Trim() ?? Street,
-            Number = street?.Trim() ?? Number,
+            Number = number?.Trim() ?? Number,
             District = district?.Trim() ?? District,
             City = city?.Trim() ?? City,
             Country = country?.Trim() ?? Country,

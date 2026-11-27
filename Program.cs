@@ -216,7 +216,9 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 // Real-time alerts/store events (CORS policy FrontendPolicy is applied globally by UseCors above).
-app.MapHub<Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime.AlertsHub>("/hubs/alerts");
+// Open to managers and workers; the hub scopes a worker to the store of its account.
+app.MapHub<Hampcoders.Electrolink.API.Notifications.Infrastructure.Realtime.AlertsHub>("/hubs/alerts")
+    .WithMetadata(new WorkerAccessAttribute(workersOnly: false));
 // RequestAuthorizationMiddleware only honours the IAM attribute, so the docs endpoints are marked with it.
 var anonymousDocs = new Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes.AllowAnonymousAttribute();
 app.MapOpenApi().WithMetadata(anonymousDocs);

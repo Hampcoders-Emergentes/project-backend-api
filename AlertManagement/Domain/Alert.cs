@@ -7,7 +7,11 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Domain;
 public sealed record DetectedMeasurement(string BindingId, string ReadingId, string EquipmentId, UserId OwnerUserId,
     string AnomalyType, string DetectionSeverity, DateTime CapturedAtUtc, DateTime DetectedAtUtc);
 
-/// <summary>Lifecycle of an alert. OPEN and ASSIGNED alerts are still active (nobody has closed the incident).</summary>
+/// <summary>
+///     Lifecycle of an alert. Every status except RESOLVED is <see cref="Active"/>: acknowledging an alert only says that
+///     someone has seen it, while the hazard is still there until somebody resolves the incident. Active alerts
+///     count in the active lists, counters, risk and safety evaluation and the panel-pause guard.
+/// </summary>
 public static class AlertStatus
 {
     public const string Open = "OPEN";
@@ -15,7 +19,7 @@ public static class AlertStatus
     public const string Assigned = "ASSIGNED";
     public const string Resolved = "RESOLVED";
     public static readonly IReadOnlyList<string> All = [Open, Acknowledged, Assigned, Resolved];
-    public static readonly IReadOnlyList<string> Active = [Open, Assigned];
+    public static readonly IReadOnlyList<string> Active = [Open, Acknowledged, Assigned];
 }
 
 /// <summary>Where the alert came from.</summary>
@@ -80,6 +84,15 @@ public sealed class Alert
     ///     0 for alerts last changed before sequencing existed.
     /// </summary>
     public long Sequence { get; private set; }
+    /// <summary>
+    ///     Later detections of the same condition (equipment, anomaly type and severity) that were folded into this
+    ///     still-active telemetry alert during the cooldown instead of opening new alerts.
+    /// </summary>
+    public int RepeatCount { get; private set; }
+    /// <summary>Capture time of the latest folded detection; null while there has been none.</summary>
+    public DateTime? LastDetectedAtUtc { get; private set; }
+    /// <summary>When the condition was last observed: the latest folded detection, or the original capture.</summary>
+    public DateTime LastSeenAtUtc => LastDetectedAtUtc ?? CapturedAtUtc;
     private Alert() { }
     public bool IsCritical => Severity == "CRITICAL";
     public bool IsActive => AlertStatus.Active.Contains(Status);
@@ -131,6 +144,20 @@ public sealed class Alert
             throw new AlertStateException("Only open manual reports accept attached reports.");
         AttachedReportCount++;
         LastReportedAtUtc = Truncate(RequireUtc(nowUtc));
+    }
+
+    /// <summary>
+    ///     A new detection of the condition this active telemetry alert already reports. It is folded in (counted, last
+    ///     seen time moved forward) instead of opening another alert, so a persistent fault pages people once.
+    /// </summary>
+    public void RegisterRepeatDetection(DateTime capturedAtUtc)
+    {
+        if (Source != AlertSource.Telemetry || !IsActive)
+            throw new AlertStateException("Only active telemetry alerts absorb repeated detections.");
+        var at = Truncate(RequireUtc(capturedAtUtc));
+        RepeatCount++;
+        // A replayed (older) detection is counted but never moves the last-seen time backwards.
+        LastDetectedAtUtc = at > LastSeenAtUtc ? at : LastSeenAtUtc;
     }
 
     /// <summary>Stamps the store-wide change sequence allocated when this change is persisted.</summary>

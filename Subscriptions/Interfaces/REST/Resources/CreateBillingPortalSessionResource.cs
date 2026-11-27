@@ -5,4 +5,4 @@ using System.ComponentModel.DataAnnotations;
 /// <summary>
 /// Resource for creating a billing portal session.
 /// </summary>
-public record CreateBillingPortalSessionResource([property: Required, Url] string ReturnUrl);
+public record CreateBillingPortalSessionResource([Required, Url] string ReturnUrl);

@@ -15,7 +15,13 @@ public interface IAlertRepository
     Task<Alert?> Find(AlertScope scope, string id, CancellationToken ct);
     Task<List<Alert>> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
     Task<List<Alert>> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
-    /// <summary>Active (OPEN or ASSIGNED) alerts per equipment of the store.</summary>
+    /// <summary>
+    ///     Tracked active telemetry alert of the equipment for the same anomaly type and severity, last seen within
+    ///     <paramref name="cooldown"/> of <paramref name="capturedAtUtc"/> (including alerts staged in this unit of work), or null.
+    /// </summary>
+    Task<Alert?> ActiveTelemetryDuplicate(string equipmentId, string anomalyType, string severity, DateTime capturedAtUtc,
+        TimeSpan cooldown, CancellationToken ct);
+    /// <summary>Active (OPEN, ACKNOWLEDGED or ASSIGNED) alerts per equipment of the store.</summary>
     Task<Dictionary<string, (int Critical, int NonCritical)>> OpenCountsByEquipment(UserId actor, string storeId, CancellationToken ct);
     /// <summary>Store that contains the equipment (alert routing key), or null.</summary>
     Task<string?> StoreIdOfEquipment(string equipmentId, CancellationToken ct);
