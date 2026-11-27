@@ -59,4 +59,10 @@ public class UserRepository(ElectroLinkDbContext context) : BaseRepository<User,
             .FirstOrDefaultAsync(u =>
                 u.PasswordResetToken != null && u.PasswordResetToken.Value == resetTokenHash);
     }
+
+    public Task<User?> FindWorkerByDniAsync(string dni) =>
+        Context.Set<User>().FirstOrDefaultAsync(u => u.Worker != null && u.Worker.Dni == dni);
+
+    public Task<List<User>> ListWorkersAsync(string storeId) =>
+        Context.Set<User>().Where(u => u.Worker != null && u.Worker.StoreId == storeId).OrderBy(u => u.Worker!.FullName).ToListAsync();
 }

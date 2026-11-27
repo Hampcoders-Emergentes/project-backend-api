@@ -12,6 +12,8 @@ public sealed class AlertDispatch
     public const string Pending = "PENDING";
     public const string Sent = "SENT";
     public const string Failed = "FAILED";
+    /// <summary>Fallback route waiting for the previous tier to fail (US17 S2).</summary>
+    public const string Standby = "STANDBY";
 
     public string Id { get; private set; } = null!;
     public string AlertId { get; private set; } = null!;
@@ -24,15 +26,39 @@ public sealed class AlertDispatch
     public DateTime NextAttemptAtUtc { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
     public string? LastError { get; private set; }
+    /// <summary>0 = primary channel; higher tiers are fallbacks activated in order when the previous tier fails.</summary>
+    public int Tier { get; private set; }
+    public bool IsCritical { get; private set; }
+    /// <summary>Why this fallback was activated (reroute log).</summary>
+    public string? RerouteReason { get; private set; }
+    public DateTime? ActivatedAtUtc { get; private set; }
     private AlertDispatch() { }
 
-    public static AlertDispatch Queue(string alertId, string storeId, string channel, string destination, DateTime nowUtc)
+    public static AlertDispatch Queue(string alertId, string storeId, string channel, string destination, DateTime nowUtc,
+        int tier = 0, bool isCritical = false)
     {
         if (string.IsNullOrWhiteSpace(alertId) || string.IsNullOrWhiteSpace(storeId) || string.IsNullOrWhiteSpace(channel)
             || string.IsNullOrWhiteSpace(destination)) throw new ArgumentException("A complete dispatch route is required.");
         return new() { Id = "dispatch-" + Guid.NewGuid().ToString("N"), AlertId = alertId, StoreId = storeId, Channel = channel,
-            Destination = destination, CreatedAtUtc = nowUtc, NextAttemptAtUtc = nowUtc };
+            Destination = destination, CreatedAtUtc = nowUtc, NextAttemptAtUtc = nowUtc,
+            Tier = tier, IsCritical = isCritical, Status = tier == 0 ? Pending : Standby, ActivatedAtUtc = tier == 0 ? nowUtc : null };
     }
+
+    /// <summary>Promotes a standby fallback to the delivery queue, recording why.</summary>
+    public void Activate(string reason, DateTime nowUtc)
+    {
+        if (Status != Standby) return;
+        Status = Pending;
+        NextAttemptAtUtc = nowUtc;
+        ActivatedAtUtc = nowUtc;
+        RerouteReason = reason.Length > 300 ? reason[..300] : reason;
+    }
+
+    /// <summary>
+    ///     Whether this failure should activate the next tier: a critical alert falls back right after its first failed
+    ///     attempt (the channel is treated as down); other alerts only once retries are exhausted.
+    /// </summary>
+    public bool ShouldFallBack => Status == Failed || (IsCritical && Attempts == 1 && Status == Pending);
 
     public void MarkSent(DateTime nowUtc) { Status = Sent; Attempts++; SentAtUtc = nowUtc; LastError = null; }
 
@@ -52,5 +78,7 @@ public interface IAlertDispatchRepository
     /// <summary>Routes already queued for the alert, as (channel, destination) pairs.</summary>
     Task<List<(string Channel, string Destination)>> RoutesOf(string alertId, CancellationToken ct);
     Task<List<AlertDispatch>> Due(DateTime nowUtc, int take, CancellationToken ct);
+    /// <summary>All dispatches of an alert (tracked).</summary>
+    Task<List<AlertDispatch>> OfAlert(string alertId, CancellationToken ct);
     Task Save(CancellationToken ct);
 }

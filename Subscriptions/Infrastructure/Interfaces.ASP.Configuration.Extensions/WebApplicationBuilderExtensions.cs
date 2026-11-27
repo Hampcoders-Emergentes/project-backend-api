@@ -52,6 +52,8 @@ public static class WebApplicationBuilderExtensions
         builder.Services.Configure<SubscriptionSettings>(builder.Configuration.GetSection("Stripe"));
 
         builder.Services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        builder.Services.AddScoped<Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL.ISubscriptionPlanFacade, Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL.SubscriptionPlanFacade>();
+        builder.Services.Configure<Hampcoders.Electrolink.API.Subscriptions.Interfaces.REST.PlanPricingSettings>(builder.Configuration.GetSection("Subscriptions:Plans"));
         builder.Services.AddScoped<IWebhookEventInbox, WebhookEventInbox>();
 
         builder.Services.AddScoped<ISubscriptionCommandService, SubscriptionCommandService>();

@@ -11,12 +11,19 @@ public sealed record DeviceResource(string Id, string StoreId, string SerialNumb
 public sealed record DeviceCredentialResource(DeviceResource Device, string DeviceKey);
 
 /// <summary>Store manager operations on the store's device registry.</summary>
-public sealed class DeviceRegistryService(IDeviceRepository devices, IStoreAccessFacade stores)
+public sealed class DeviceRegistryService(IDeviceRepository devices, IStoreAccessFacade stores,
+    Subscriptions.Interfaces.ACL.ISubscriptionPlanFacade? plans = null)
 {
     public async Task<DeviceCredentialResource> Register(UserId actor, string storeId, string serialNumber, string? firmwareVersion,
         CancellationToken ct)
     {
         await RequireStore(actor, storeId, ct);
+        if (plans != null)
+        {
+            var limits = await plans.LimitsFor(actor, ct);
+            Subscriptions.Interfaces.ACL.PlanLimitGuard.EnsureRoom(limits, limits.MaxSensorsPerStore,
+                (await devices.ListByStoreAsync(actor, storeId, ct)).Count(d => d.IsActive), "sensors per store");
+        }
         var (device, key) = Device.Register(actor, storeId, serialNumber, firmwareVersion, DateTime.UtcNow);
         devices.Add(device);
         await devices.Save(ct);

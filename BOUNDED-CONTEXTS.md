@@ -69,10 +69,39 @@ Configuration (`N8n` section; env vars `N8n__BaseUrl`, `N8n__SigningSecret`, `N8
 | `alert.resolved` | AlertManagement, alert resolved |
 | `device.offline` / `device.online` | Notifications handler of IoTDevices connectivity events |
 | `maintenance.certificate.expiring` | EnergyMaintenance, certificate expiry notifier |
-| `maintenance.recommended` | EnergyMaintenance, predictive maintenance evaluator (US26) |
-| `energy.budget.threshold_reached` | EnergyMaintenance, budget evaluator (US29) |
-| `energy.offhours.detected` | EnergyMaintenance, off-hours evaluator (US22) |
+| `maintenance.recommended` | EnergyMaintenance, predictive maintenance evaluator (US22), once per equipment/severity/ISO week |
+| `energy.budget.threshold_reached` | EnergyMaintenance, budget evaluator (US29), once per month and status |
+| `energy.offhours.detected` | EnergyMaintenance, off-hours evaluator (US26), once per store and day |
 | `report.ohs.generated` | Analytics, OHS dossier generated |
 | `shift.handover.logged` | StoreAssets, shift handover recorded |
 | `sales.demo.requested` | Subscriptions, demo request submitted |
 | `subscription.suspended` | Subscriptions, grace period expired (premium suspended) |
+
+## Users and channels
+
+Only two authenticated user types (ADMIN/SUPER_ADMIN exist only for seeding):
+
+| Role | Client | Sign-in | Token |
+|---|---|---|---|
+| MANAGER | Web | `POST /api/v1/auth/sign-in` (email + password), refresh, password reset | `role=Manager`, `auth_type=PASSWORD` |
+| WORKER | Mobile | `POST /api/v1/auth/worker/sign-in` (DNI + 4-digit PIN) | `role=Worker`, `auth_type=PIN`, `storeId` |
+
+- Workers are provisioned by the store owner: `/api/v1/stores/{storeId}/workers` (create, list, PUT `{id}/pin`, activation,
+  deactivation). PINs are BCrypt-hashed; weak PINs (1111, 1234) are rejected; 5 wrong PINs lock the account for 15 minutes (423).
+- Worker tokens are accepted only on `[WorkerAccess]` endpoints (`/api/v1/workers/me/**`: profile, active alerts, anomaly
+  reports, shift handovers); those reject manager tokens. The store always comes from the token.
+- Technicians have no account: they are contact records in `/api/v1/stores/{storeId}/technicians` (EnergyMaintenance) and are
+  reached through the `maintenance.requested` n8n workflow when an alert is assigned to them.
+
+## Plans (US06)
+
+`GET /api/v1/subscriptions/plans` (public). BASIC: 1 store, 10 equipment and 10 sensors per store; PREMIUM: 5 stores, 60/60;
+ENTERPRISE: unlimited, contracted through sales. Limits are enforced on store, equipment and device creation
+(409 `PLAN_LIMIT_REACHED`).
+
+## Alert channel fallback (US17 S2, US36, TS02 S3)
+
+The store owner ranks EMAIL/SMS/WEBHOOK at `/api/v1/profiles/me/notification-channels` (default EMAIL, SMS, WEBHOOK).
+External dispatches are tiered by that order: only the primary tier is sent at once; the next tier waits on STANDBY and is
+activated when the previous one fails (after the first failed attempt for critical alerts, after retries for others). Each
+reroute is logged and stored on the activated dispatch (`RerouteReason`). Critical-escalation destinations are always tier 0.

@@ -10,6 +10,8 @@ public class SubscriptionPlanPriceResolver(IConfiguration configuration)
     {
         if (planType.IsBasic)
             throw new InvalidOperationException("Basic plan does not have a Stripe price ID.");
+        if (planType.IsEnterprise)
+            throw new InvalidOperationException("Enterprise plans are contracted through sales (POST /api/v1/contact-requests).");
 
         var cycle = billingCycle.Value switch
         {

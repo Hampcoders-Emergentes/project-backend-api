@@ -12,6 +12,7 @@ using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Mi
 namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+/// <param name="TechnicianId">Id from GET /api/v1/stores/{storeId}/technicians. TechnicianName is ignored (taken from the directory).</param>
 public sealed record AssignAlertResource([Required, StringLength(100)] string TechnicianId, [StringLength(120)] string? TechnicianName);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -51,6 +52,15 @@ public sealed class AlertWorkflowController(AlertService alerts) : ControllerBas
             return Ok(result.Alert);
         }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
+        catch (TechnicianUnavailableException e)
+        {
+            return Conflict(new { message = e.Message, errorCode = "TECHNICIAN_UNAVAILABLE", technicianId = e.TechnicianId, alternatives = e.Alternatives });
+        }
+        catch (AlertAlreadyResolvedException e)
+        {
+            return Conflict(new { message = e.Message, errorCode = "ALERT_ALREADY_RESOLVED", alertId = e.AlertId, status = AlertStatus.Resolved,
+                resolvedAtUtc = e.ResolvedAtUtc, @case = $"/api/v1/alerts/{e.AlertId}" });
+        }
         catch (AlertStateException e) { return Conflict(new { message = e.Message }); }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
     }
@@ -70,14 +80,15 @@ public sealed class EquipmentAnomalyReportsController(AlertService alerts) : Con
     [HttpPost]
     [IdempotentEndpoint]
     [ProducesResponseType(typeof(AlertResource), StatusCodes.Status201Created)]
-    public async Task<ActionResult<AlertResource>> Report(string storeId, string areaId, string equipmentId, ReportEquipmentAnomalyResource body)
+    public async Task<ActionResult<ManualReportResult>> Report(string storeId, string areaId, string equipmentId, ReportEquipmentAnomalyResource body)
     {
         if (HttpContext.Items["User"] is not User actor) return Unauthorized();
         try
         {
-            var alert = await alerts.Handle(new ReportEquipmentAnomalyCommand(actor.Id, storeId, areaId, equipmentId, body.Category,
+            var result = await alerts.Handle(new ReportEquipmentAnomalyCommand(actor.Id, storeId, areaId, equipmentId, body.Category,
                 body.Description, body.ReportedByWorkerCode, body.ReportedByWorkerName), HttpContext.RequestAborted);
-            return Created($"/api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}/alerts/{alert.Id}", alert);
+            return result.AttachedToExistingIncident ? Ok(result)
+                : Created($"/api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}/alerts/{result.Alert.Id}", result);
         }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }

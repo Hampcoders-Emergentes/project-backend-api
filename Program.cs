@@ -80,7 +80,7 @@ builder.Services.AddIoTDevices(builder.Configuration);
 builder.Services.AddElectricalMonitoring();
 builder.Services.AddAlertManagement();
 builder.Services.AddNotifications(builder.Configuration);
-builder.Services.AddEnergyMaintenance();
+builder.Services.AddEnergyMaintenance(builder.Configuration);
 
 // OpenAPI document (built in) rendered by Scalar at /scalar/v1; spec at /openapi/v1.json
 builder.Services.AddOpenApi("v1", options =>

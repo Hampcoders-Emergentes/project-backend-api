@@ -43,6 +43,8 @@ public class UserCommandService(
     public async Task<(User user, string token, string refreshToken)> Handle(SignInCommand command)
     {
         var user = await userRepository.FindByEmailAsync(command.Email) ?? throw new InvalidCredentialsException("Invalid username or password");
+        // Workers authenticate only with DNI + PIN (POST /api/v1/auth/worker/sign-in).
+        if (user.Worker != null) throw new InvalidCredentialsException("Invalid username or password");
 
         if (!hashingService.VerifyPassword(command.Password, user.PasswordHash.Value))
         {

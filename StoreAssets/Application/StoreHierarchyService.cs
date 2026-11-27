@@ -9,10 +9,16 @@ public sealed record StoreResource(string Id, string Name, string Address, strin
 public sealed record AreaResource(string Id, string StoreId, string Name);
 public sealed record EquipmentResource(string Id, string AreaId, string Name);
 
-public sealed class StoreHierarchyService(IStoreHierarchyRepository repository)
+public sealed class StoreHierarchyService(IStoreHierarchyRepository repository, Subscriptions.Interfaces.ACL.ISubscriptionPlanFacade? plans = null)
 {
     public async Task<StoreResource> CreateStore(UserId actor, string name, string address, CancellationToken ct)
     {
+        if (plans != null)
+        {
+            var limits = await plans.LimitsFor(actor, ct);
+            Subscriptions.Interfaces.ACL.PlanLimitGuard.EnsureRoom(limits, limits.MaxStores,
+                (await repository.ListStoresAsync(actor, 0, 10_000, ct)).Count, "stores");
+        }
         var store = Store.Register(actor, name, address);
         repository.Add(store);
         await repository.SaveAsync(ct);
@@ -46,6 +52,12 @@ public sealed class StoreHierarchyService(IStoreHierarchyRepository repository)
     public async Task<EquipmentResource> CreateEquipment(UserId actor, string storeId, string areaId, string name, CancellationToken ct)
     {
         await RequireArea(actor, storeId, areaId, ct);
+        if (plans != null)
+        {
+            var limits = await plans.LimitsFor(actor, ct);
+            Subscriptions.Interfaces.ACL.PlanLimitGuard.EnsureRoom(limits, limits.MaxEquipmentPerStore,
+                await repository.CountEquipmentInStoreAsync(storeId, ct), "equipment per store");
+        }
         var equipment = ElectricalEquipment.Register(areaId, name);
         repository.Add(equipment);
         await repository.SaveAsync(ct);

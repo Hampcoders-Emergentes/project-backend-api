@@ -48,9 +48,33 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
             {
                 dispatch.MarkAttemptFailed(ex.Message, DateTime.UtcNow);
                 logger.LogWarning(ex, "[Alerts] Dispatch {DispatchId} attempt {Attempt} failed", dispatch.Id, dispatch.Attempts);
+                if (dispatch.ShouldFallBack) await FallBack(dispatches, dispatch, ct);
             }
             await dispatches.Save(ct);
         }
+    }
+
+    /// <summary>
+    ///     US17 S2 / US36 S2: the channel failed, so the next standby tier of the alert is activated and the reroute is
+    ///     logged (and stored on the activated dispatches). Tiers are activated once; a delivered tier stops the chain.
+    /// </summary>
+    private async Task FallBack(IAlertDispatchRepository dispatches, AlertDispatch failed, CancellationToken ct)
+    {
+        var all = await dispatches.OfAlert(failed.AlertId, ct);
+        if (all.Any(d => d.Tier == failed.Tier && d.Status == AlertDispatch.Sent)) return;
+        // A later tier is already active: this failure was handled by an earlier reroute.
+        if (all.Any(d => d.Tier > failed.Tier && d.Status != AlertDispatch.Standby)) return;
+        var next = all.Where(d => d.Status == AlertDispatch.Standby).OrderBy(d => d.Tier).ToList();
+        if (next.Count == 0)
+        {
+            logger.LogError("[Alerts] Alert {AlertId}: {Channel} failed and no fallback channel is configured", failed.AlertId, failed.Channel);
+            return;
+        }
+        var tier = next[0].Tier;
+        var reason = $"{failed.Channel} failed (attempt {failed.Attempts}): {failed.LastError}";
+        foreach (var d in next.Where(d => d.Tier == tier)) d.Activate(reason, DateTime.UtcNow);
+        logger.LogWarning("[Alerts] Alert {AlertId} rerouted from {From} to {To}: {Reason}", failed.AlertId, failed.Channel,
+            string.Join(",", next.Where(d => d.Tier == tier).Select(d => d.Channel).Distinct()), reason);
     }
 
     private static ExternalAlertMessage Compose(AlertSummary a)

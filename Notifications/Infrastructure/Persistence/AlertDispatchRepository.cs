@@ -20,5 +20,8 @@ public sealed class AlertDispatchRepository(ElectroLinkDbContext context) : IAle
         context.AlertDispatches.Where(d => d.Status == AlertDispatch.Pending && d.NextAttemptAtUtc <= nowUtc)
             .OrderBy(d => d.NextAttemptAtUtc).Take(take).ToListAsync(ct);
 
+    public Task<List<AlertDispatch>> OfAlert(string alertId, CancellationToken ct) =>
+        context.AlertDispatches.Where(d => d.AlertId == alertId).ToListAsync(ct);
+
     public Task Save(CancellationToken ct) => context.SaveChangesAsync(ct);
 }

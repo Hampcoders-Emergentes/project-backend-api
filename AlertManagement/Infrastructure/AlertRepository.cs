@@ -57,6 +57,9 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
             .OrderBy(a => a.Severity == "CRITICAL" ? 0 : 1).ThenByDescending(a => a.CreatedAtUtc).ThenBy(a => a.Id)
             .Take(take).ToListAsync(ct);
     }
+    public Task<Alert?> OpenManualReport(string equipmentId, CancellationToken ct) => context.Alerts
+        .Where(a => a.EquipmentId == equipmentId && a.Source == AlertSource.ManualReport && a.Status != AlertStatus.Resolved)
+        .OrderByDescending(a => a.CreatedAtUtc).FirstOrDefaultAsync(ct);
     public Task<Alert?> FindById(string id, CancellationToken ct) => context.Alerts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
     public Task<AlertDescription?> Describe(string id, CancellationToken ct) =>
         (from alert in context.Alerts.AsNoTracking()

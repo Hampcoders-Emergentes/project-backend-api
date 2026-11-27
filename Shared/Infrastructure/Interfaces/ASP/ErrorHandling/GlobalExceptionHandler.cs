@@ -21,6 +21,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             InvalidIdException e => (StatusCodes.Status400BadRequest, e.Message, null),
             ArgumentException e => (StatusCodes.Status400BadRequest, e.Message, null),
             // Missing or foreign identity claims (ClaimsPrincipalExtensions) and domain access checks.
+            PlanLimitExceededException e => (StatusCodes.Status409Conflict, e.Message, null),
             UnauthorizedAccessException e => (StatusCodes.Status403Forbidden, e.Message, null),
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
                 (StatusCodes.Status409Conflict, "The resource was modified by another request. Reload it and try again.", ErrorCodes.StaleState),

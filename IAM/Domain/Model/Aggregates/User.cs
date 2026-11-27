@@ -13,6 +13,8 @@ public class User : BaseAggregateRoot
     public AccessRole Role { get; private set; }
     public EUserStatus Status { get; private set; }
     public PasswordResetToken? PasswordResetToken { get; private set; }
+    /// <summary>Set only for workers (role WORKER): their DNI + PIN credential and store.</summary>
+    public WorkerCredential? Worker { get; private set; }
     private User() { }
 
     public static User Create(Email email, HashedPassword passwordHash, AccessRole role)
@@ -78,4 +80,51 @@ public class User : BaseAggregateRoot
         PasswordResetToken = null;
         RaiseDomainEvent(new PasswordResetEvent(Id.Value, DateTime.UtcNow));
     }
+
+    /// <summary>Synthetic, non-routable login identity of worker accounts (they never sign in with an email).</summary>
+    public static Email WorkerEmail(string dni) => Email.From($"worker-{WorkerCredential.NormalizeDni(dni)}@workers.electrolink.invalid");
+
+    /// <summary>
+    ///     Provisions a store worker (US35). The password hash must be unusable (random): workers authenticate only with
+    ///     their DNI and PIN. No profile is created for workers.
+    /// </summary>
+    public static User ProvisionWorker(string dni, string fullName, string storeId, string pinHash, HashedPassword unusablePassword,
+        UserId provisionedBy, DateTime nowUtc)
+    {
+        if (string.IsNullOrWhiteSpace(storeId)) throw new ArgumentException("storeId is required.");
+        var user = new User
+        {
+            Id = UserId.NewUserId(),
+            Email = WorkerEmail(dni),
+            PasswordHash = unusablePassword,
+            Role = AccessRole.Worker,
+            Status = EUserStatus.Active,
+            Worker = WorkerCredential.Issue(dni, storeId, fullName, pinHash, provisionedBy.Value, nowUtc)
+        };
+        user.RaiseDomainEvent(new WorkerProvisionedEvent(user.Id.Value, storeId, provisionedBy.Value, nowUtc));
+        return user;
+    }
+
+    /// <summary>Applies the outcome of a PIN check: success resets the counter; failures lock the account after 5 attempts.</summary>
+    /// <exception cref="Exceptions.WorkerAccountLockedException">The credential is (or just became) locked.</exception>
+    public bool CompletePinSignIn(bool pinMatches, DateTime nowUtc)
+    {
+        var worker = Worker ?? throw new InvalidOperationException("Only worker accounts sign in with a PIN.");
+        if (worker.IsLocked(nowUtc)) throw new Exceptions.WorkerAccountLockedException(worker.LockedUntilUtc!.Value);
+        if (!pinMatches)
+        {
+            worker.RecordFailure(nowUtc);
+            if (worker.IsLocked(nowUtc)) throw new Exceptions.WorkerAccountLockedException(worker.LockedUntilUtc!.Value);
+            return false;
+        }
+        worker.RecordSuccess();
+        RaiseDomainEvent(new UserSignedInEvent(Id.Value, nowUtc));
+        return true;
+    }
+
+    /// <summary>Manager action: new PIN, unlocks the credential.</summary>
+    public void ResetWorkerPin(string pinHash) =>
+        (Worker ?? throw new InvalidOperationException("Not a worker account.")).ReplacePin(pinHash);
+
+    public void RenameWorker(string fullName) => (Worker ?? throw new InvalidOperationException("Not a worker account.")).Rename(fullName);
 }

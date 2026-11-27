@@ -6,6 +6,7 @@ using Hampcoders.Electrolink.API.StoreAssets.Domain.Repositories;
 namespace Hampcoders.Electrolink.API.StoreAssets.Interfaces.ACL;
 
 public sealed record StoreSnapshot(string StoreId, string Name, string Address, DateTime? LastSyncAtUtc);
+public sealed record StoreOwnership(string StoreId, string Name, UserId OwnerUserId);
 public sealed record EquipmentSnapshot(string EquipmentId, string Name, string AreaId, string AreaName);
 
 /// <summary>
@@ -24,6 +25,10 @@ public interface IStoreAccessFacade
     Task<IReadOnlyList<EquipmentSnapshot>> ListEquipment(UserId actor, string storeId, CancellationToken ct);
     /// <summary>Store name for internal jobs (no authorization), or null.</summary>
     Task<string?> StoreName(string storeId, CancellationToken ct);
+    /// <summary>Owner (manager) of a store for internal use (worker-scoped operations), or null.</summary>
+    Task<UserId?> OwnerOf(string storeId, CancellationToken ct);
+    /// <summary>Every store with its owner, for scheduled jobs (no authorization), ordered by id.</summary>
+    Task<IReadOnlyList<StoreOwnership>> ListAllStores(int skip, int take, CancellationToken ct);
 }
 
 public sealed class StoreAccessFacade(StoreHierarchyService hierarchy, IStoreHierarchyRepository stores) : IStoreAccessFacade
@@ -67,6 +72,11 @@ public sealed class StoreAccessFacade(StoreHierarchyService hierarchy, IStoreHie
     }
 
     public Task<string?> StoreName(string storeId, CancellationToken ct) => stores.StoreNameAsync(storeId, ct);
+
+    public Task<UserId?> OwnerOf(string storeId, CancellationToken ct) => stores.StoreOwnerAsync(storeId, ct);
+
+    public async Task<IReadOnlyList<StoreOwnership>> ListAllStores(int skip, int take, CancellationToken ct) =>
+        (await stores.ListAllStoresAsync(skip, Math.Clamp(take, 1, 1000), ct)).Select(s => new StoreOwnership(s.Id, s.Name, s.OwnerUserId)).ToList();
 
     // Malformed identifiers are reported as "not found", like missing or foreign resources.
     private static async Task<T> Guard<T>(Func<Task<T>> action)

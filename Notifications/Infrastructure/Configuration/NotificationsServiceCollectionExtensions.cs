@@ -26,6 +26,7 @@ public static class NotificationsServiceCollectionExtensions
         services.AddScoped<IStoreManagerNotifier, StoreManagerNotifier>();
         // Alert routing: persisted queue for external channels, read by the dispatch worker.
         services.AddScoped<IAlertRoutingPolicyPort, StoreRoutingPolicyAdapter>();
+        services.AddScoped<IChannelOrderPort, ChannelOrderAdapter>();
         services.AddScoped<IAlertDispatchRepository, AlertDispatchRepository>();
         services.AddScoped<IAlertNotificationsFacade, AlertDispatcher>();
         services.Configure<AlertProviderSettings>(configuration.GetSection("Notifications"));

@@ -56,6 +56,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<int>("AttachedReportCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("BindingId")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -79,6 +82,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired()
                         .HasMaxLength(42)
                         .HasColumnType("character varying(42)");
+
+                    b.Property<DateTime?>("LastReportedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("OnDutyWorkerCode")
                         .HasMaxLength(60)
@@ -513,6 +519,38 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.ToTable("maintenance_certificates", "store_management");
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.EvaluationNotice", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime>("EmittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StoreId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId", "Kind", "Key")
+                        .IsUnique();
+
+                    b.ToTable("evaluation_notices", "maintenance");
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.StoreEnergyBudget", b =>
                 {
                     b.Property<string>("Id")
@@ -580,6 +618,62 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsUnique();
 
                     b.ToTable("store_opening_hours", "analytics");
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.Technician", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly?>("CertificationExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CertificationNumber")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Company")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Specialty")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("StoreId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId");
+
+                    b.ToTable("technicians", "maintenance");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates.AuditLogEntry", b =>
@@ -800,6 +894,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(41)
                         .HasColumnType("character varying(41)");
 
+                    b.Property<DateTime?>("ActivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("AlertId")
                         .IsRequired()
                         .HasMaxLength(70)
@@ -821,12 +918,19 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<bool>("IsCritical")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LastError")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime>("NextAttemptAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RerouteReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<DateTime?>("SentAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -840,6 +944,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired()
                         .HasMaxLength(38)
                         .HasColumnType("character varying(38)");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -946,6 +1053,35 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasIndex("Status", "NextAttemptAtUtc");
 
                     b.ToTable("webhook_deliveries", "notifications");
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates.ChannelPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("FallbackChannelList")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("fallback_channel_list");
+
+                    b.Property<string>("PrimaryChannel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("primary_channel");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("UserId")
+                        .HasName("p_k_channel_preferences");
+
+                    b.ToTable("channel_preferences", "profiles");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates.ComplianceSignature", b =>
@@ -1673,6 +1809,15 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.EvaluationNotice", b =>
+                {
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.StoreEnergyBudget", b =>
                 {
                     b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
@@ -1683,6 +1828,15 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.StoreOpeningSchedule", b =>
+                {
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model.Technician", b =>
                 {
                     b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()
@@ -1744,10 +1898,77 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                                 .HasConstraintName("f_k_users_users_id");
                         });
 
+                    b.OwnsOne("Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects.WorkerCredential", "Worker", b1 =>
+                        {
+                            b1.Property<string>("Id")
+                                .HasColumnType("text")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Dni")
+                                .IsRequired()
+                                .HasMaxLength(8)
+                                .HasColumnType("character varying(8)")
+                                .HasColumnName("worker_dni");
+
+                            b1.Property<int>("FailedPinAttempts")
+                                .HasColumnType("integer")
+                                .HasColumnName("worker_failed_pin_attempts");
+
+                            b1.Property<string>("FullName")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("worker_full_name");
+
+                            b1.Property<DateTime?>("LockedUntilUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("worker_locked_until_utc");
+
+                            b1.Property<string>("PinHash")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("worker_pin_hash");
+
+                            b1.Property<DateTime>("ProvisionedAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("worker_provisioned_at_utc");
+
+                            b1.Property<string>("ProvisionedByUserId")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("worker_provisioned_by");
+
+                            b1.Property<string>("StoreId")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("worker_store_id");
+
+                            b1.HasKey("Id")
+                                .HasName("p_k_users");
+
+                            b1.HasIndex("Dni")
+                                .IsUnique()
+                                .HasDatabaseName("i_x_users_worker_dni");
+
+                            b1.HasIndex("StoreId")
+                                .HasDatabaseName("i_x_users_worker_store_id");
+
+                            b1.ToTable("users", "iam");
+
+                            b1.WithOwner()
+                                .HasForeignKey("Id")
+                                .HasConstraintName("f_k_users_users_id");
+                        });
+
                     b.Navigation("Email")
                         .IsRequired();
 
                     b.Navigation("PasswordResetToken");
+
+                    b.Navigation("Worker");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.IoTDevices.Domain.Model.Device", b =>

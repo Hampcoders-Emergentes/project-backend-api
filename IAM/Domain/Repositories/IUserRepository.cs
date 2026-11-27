@@ -47,4 +47,10 @@ public interface IUserRepository : IBaseRepository<User, UserId>
 
     /// <summary>User with a pending reset whose stored token hash equals <paramref name="resetTokenHash"/>.</summary>
     Task<User?> FindByPasswordResetTokenAsync(string resetTokenHash);
+
+    /// <summary>Worker account by DNI (any status).</summary>
+    Task<User?> FindWorkerByDniAsync(string dni);
+
+    /// <summary>Workers of a store, active and suspended, ordered by name.</summary>
+    Task<List<User>> ListWorkersAsync(string storeId);
 }

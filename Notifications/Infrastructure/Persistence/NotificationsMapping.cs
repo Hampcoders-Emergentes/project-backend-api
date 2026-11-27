@@ -30,6 +30,7 @@ public static class NotificationsMapping
         d.Property(x => x.AlertId).HasMaxLength(70).IsRequired(); d.Property(x => x.StoreId).HasMaxLength(38).IsRequired();
         d.Property(x => x.Channel).HasMaxLength(30).IsRequired(); d.Property(x => x.Destination).HasMaxLength(254).IsRequired();
         d.Property(x => x.Status).HasMaxLength(20).IsRequired(); d.Property(x => x.LastError).HasMaxLength(500);
+        d.Property(x => x.RerouteReason).HasMaxLength(300);
         d.HasIndex(x => new { x.AlertId, x.Channel, x.Destination }).IsUnique();
         d.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
         d.HasOne<Alert>().WithMany().HasForeignKey(x => x.AlertId).OnDelete(DeleteBehavior.Restrict);

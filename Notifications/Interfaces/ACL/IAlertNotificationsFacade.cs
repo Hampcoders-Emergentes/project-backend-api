@@ -14,4 +14,7 @@ public interface IAlertNotificationsFacade
 
     /// <summary>Whether the store routes this severity to the in-app dashboard (realtime push).</summary>
     Task<bool> RoutesToDashboard(string storeId, string severity, CancellationToken ct);
+
+    /// <summary>Whether the store has at least one external destination (email, SMS, webhook) for this severity.</summary>
+    Task<bool> HasExternalRoute(string storeId, string severity, CancellationToken ct);
 }

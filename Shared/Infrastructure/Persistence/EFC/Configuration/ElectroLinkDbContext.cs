@@ -83,6 +83,7 @@ public class ElectroLinkDbContext(DbContextOptions<ElectroLinkDbContext> options
         // keep their explicit table names and default column names.
         modelBuilder.ApplyIamConfiguration();
         modelBuilder.ApplyProfilesConfiguration();
+        Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.EFC.Repositories.ChannelPreferenceMapping.MapChannelPreferences(modelBuilder);
         modelBuilder.ApplySubscriptionsConfiguration();
         modelBuilder.ApplyConfiguration(new OrphanedFileDeletionConfiguration());
         modelBuilder.UseSnakeCaseNamingConvention(Api + "IAM.", Api + "Profiles.", Api + "Subscriptions.", Api + "Shared.");
@@ -101,6 +102,8 @@ public class ElectroLinkDbContext(DbContextOptions<ElectroLinkDbContext> options
         modelBuilder.MapNotifications();
         modelBuilder.MapEnergyPlanning();
         modelBuilder.MapMaintenanceCertificates();
+        modelBuilder.MapTechnicians();
+        modelBuilder.MapEvaluationNotices();
         modelBuilder.MapEnergyReports();
         modelBuilder.MapComplianceRecords();
         modelBuilder.MapComplianceSignatures();

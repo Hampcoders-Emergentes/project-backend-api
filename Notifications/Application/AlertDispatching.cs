@@ -12,6 +12,12 @@ public interface IAlertRoutingPolicyPort
     Task<IReadOnlyList<AlertRoute>> RoutesFor(string storeId, string severity, CancellationToken ct);
 }
 
+/// <summary>Outbound port: channel order (primary first) of the store owner's preference, or the default order (US36).</summary>
+public interface IChannelOrderPort
+{
+    Task<IReadOnlyList<string>> OrderFor(string storeId, CancellationToken ct);
+}
+
 /// <summary>Machine-readable alert fields for structured channels (webhooks).</summary>
 public sealed record ExternalAlertDetails(string AlertId, string StoreId, string StoreName, string AreaName, string EquipmentId,
     string EquipmentName, string AnomalyType, string Severity, bool IsCriticalLeakage, DateTime OccurredAtUtc);
@@ -38,7 +44,7 @@ public interface IExternalAlertChannel
     Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct);
 }
 
-public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispatchRepository dispatches,
+public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispatchRepository dispatches, IChannelOrderPort channelOrder,
     Microsoft.Extensions.Options.IOptions<CriticalEscalationSettings> escalation, ILogger<AlertDispatcher> logger) : IAlertNotificationsFacade
 {
     public const string DashboardPush = "DASHBOARD_PUSH";
@@ -50,6 +56,11 @@ public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispa
         var storeId = alert.StoreId;
         var routes = (await routing.RoutesFor(storeId, alert.Severity, ct))
             .Where(r => r.Channel != DashboardPush && !string.IsNullOrEmpty(r.Destination)).ToList();
+        // US36/US17: routes are tiered by the owner's channel order; only the primary tier is delivered at once.
+        var order = await channelOrder.OrderFor(storeId, ct);
+        var present = order.Where(c => routes.Any(r => r.Channel == c)).ToList();
+        int TierOf(string channel) { var i = present.IndexOf(channel); return i < 0 ? present.Count : i; }
+        var tiered = routes.Select(r => (Route: r, Tier: TierOf(r.Channel))).ToList();
         if (alert.IsCritical)
         {
             // Configured third-party escalation for critical alerts, on top of the store's routes.
@@ -57,21 +68,25 @@ public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispa
             {
                 if (string.IsNullOrWhiteSpace(destination)) continue;
                 if (destination.Trim().Length > 254) { logger.LogWarning("[Alerts] Critical escalation {Channel} destination is too long; ignored", channel); continue; }
-                routes.Add(new AlertRoute(channel, destination.Trim()));
+                // Monitoring-centre escalation always goes out immediately, beside the primary tier.
+                tiered.Add((new AlertRoute(channel, destination.Trim()), 0));
             }
         }
-        if (routes.Count == 0) return 0;
+        if (tiered.Count == 0) return 0;
         var queued = await dispatches.RoutesOf(alert.AlertId, ct);
         var now = DateTime.UtcNow;
         var staged = 0;
-        foreach (var route in routes.DistinctBy(r => (r.Channel, r.Destination)))
+        foreach (var (route, tier) in tiered.OrderBy(t => t.Tier).DistinctBy(t => (t.Route.Channel, t.Route.Destination)))
         {
             if (queued.Contains((route.Channel, route.Destination!))) continue;
-            dispatches.Add(AlertDispatch.Queue(alert.AlertId, storeId, route.Channel, route.Destination!, now));
+            dispatches.Add(AlertDispatch.Queue(alert.AlertId, storeId, route.Channel, route.Destination!, now, tier, alert.IsCritical));
             staged++;
         }
         return staged;
     }
+
+    public async Task<bool> HasExternalRoute(string storeId, string severity, CancellationToken ct) =>
+        (await routing.RoutesFor(storeId, severity, ct)).Any(r => r.Channel != DashboardPush && !string.IsNullOrEmpty(r.Destination));
 
     public async Task<bool> RoutesToDashboard(string storeId, string severity, CancellationToken ct) =>
         (await routing.RoutesFor(storeId, severity, ct)).Any(r => r.Channel == DashboardPush);

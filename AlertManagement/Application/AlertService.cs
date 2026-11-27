@@ -86,8 +86,12 @@ public sealed record ActiveAlertsResource(string StoreId, DateTime GeneratedAtUt
 /// <param name="HasMore">True when the page was cut at the limit: call again with LatestSequence right away.</param>
 public sealed record AlertChangesResponse(IReadOnlyList<AlertResource> Items, long LatestSequence, bool HasMore);
 
+/// <param name="ChannelConfigurationPending">TS06 S3: the store has no external destination for this alert's severity.</param>
 public sealed record AlertDispatchResultResource(string AlertId, string StoreId, string Severity, bool RealtimePublished,
-    int ExternalDispatchesQueued);
+    int ExternalDispatchesQueued, bool ChannelConfigurationPending = false);
+
+/// <param name="AttachedToExistingIncident">US09 S3: an open report already existed for the equipment; this one was attached to it.</param>
+public sealed record ManualReportResult(AlertResource Alert, bool AttachedToExistingIncident, string Confirmation);
 
 public sealed record ReportEquipmentAnomalyCommand(UserId Actor, string StoreId, string AreaId, string EquipmentId, string Category,
     string Description, string? ReportedByWorkerCode, string? ReportedByWorkerName);
@@ -98,7 +102,8 @@ public sealed record ResolveAlertCommand(UserId Actor, string AlertId, string? N
 public sealed record AlertTransitionResult(string StoreId, AlertResource Alert);
 
 public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository repository, IAlertNotificationsFacade notifications,
-    IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger, IWebhookEventPublisher webhooks)
+    IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger, IWebhookEventPublisher webhooks,
+    EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians)
 {
     public const int ActiveAlertsLimit = 100;
     public const int MaxChangesPageSize = 200;
@@ -160,7 +165,10 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         var queued = await notifications.QueueExternal(NotificationRequest(alert, storeId), ct);
         await repository.Save(ct);
         var published = await AlertRealtime.Publish(notifications, realtime, logger, storeId, Resource(alert), ct);
-        return new(alert.Id, storeId, alert.Severity, published, queued);
+        var pending = queued == 0 && !await notifications.HasExternalRoute(storeId, alert.Severity, ct);
+        if (pending) logger.LogWarning("[Alerts] Alert {AlertId}: store {StoreId} has no external destination for {Severity}; channel configuration pending",
+            alert.Id, storeId, alert.Severity);
+        return new(alert.Id, storeId, alert.Severity, published, queued, pending);
     }
 
     public async Task<AlertResource> Get(AlertScope scope, string id, CancellationToken ct)
@@ -179,10 +187,16 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     ///     Staff report of a visual or audible anomaly (noise, sparks, smell...). Creates a NON_CRITICAL alert attributed to
     ///     the reporting worker (or, when none is given, the worker on shift), then routes it like any other alert.
     /// </summary>
-    public async Task<AlertResource> Handle(ReportEquipmentAnomalyCommand command, CancellationToken ct)
+    public async Task<ManualReportResult> Handle(ReportEquipmentAnomalyCommand command, CancellationToken ct)
     {
         await stores.RequireEquipment(command.Actor, command.StoreId, command.AreaId, command.EquipmentId, ct);
         var now = DateTime.UtcNow;
+        if (await repository.OpenManualReport(command.EquipmentId, ct) is { } existing)
+        {
+            existing.AttachReport(now);
+            await repository.Save(ct);
+            return new(Resource(existing), true, $"An open report already exists for this equipment; your report was attached to incident {existing.Id}.");
+        }
         var onDuty = await roster.OnDutyAt(command.StoreId, now, ct);
         WorkerAttribution? reporter = null;
         if (!string.IsNullOrWhiteSpace(command.ReportedByWorkerCode))
@@ -213,19 +227,33 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         {
             logger.LogError(ex, "[Alerts] Could not announce alert {AlertId}", alert.Id);
         }
-        return resource;
+        return new(resource, false, "Report received. The store manager has been alerted.");
     }
 
     /// <summary>Assigns an unresolved alert of one of the actor's stores to a technician (status ASSIGNED).</summary>
     public async Task<AlertTransitionResult> Handle(AssignAlertCommand command, CancellationToken ct)
     {
         var (alert, storeId) = await RequireForUpdate(command.Actor, command.AlertId, ct);
+        if (alert.Status == AlertStatus.Resolved) throw new AlertAlreadyResolvedException(alert.Id, alert.ResolvedAtUtc);
+        var technician = await technicians.Find(storeId, (command.TechnicianId ?? "").Trim(), ct)
+                         ?? throw new ArgumentException("technicianId does not match a technician of this store's directory.");
+        if (!technician.IsAvailable)
+        {
+            var preferred = alert.IsCriticalLeakage || alert.Source == AlertSource.Telemetry ? "ELECTRICAL" : null;
+            throw new TechnicianUnavailableException(technician.TechnicianId,
+                await technicians.AvailableAlternatives(storeId, preferred ?? technician.Specialty, technician.TechnicianId, 5, ct));
+        }
+        var equipment = await stores.RequireEquipmentInStore(command.Actor, storeId, alert.EquipmentId, ct);
         var now = DateTime.UtcNow;
-        alert.Assign(command.Actor, command.TechnicianId, command.TechnicianName, now);
+        alert.Assign(command.Actor, technician.TechnicianId, technician.FullName, now);
         webhooks.Enqueue(WebhookEvents.MaintenanceRequested, storeId, new
         {
-            alertId = alert.Id, storeId, equipmentId = alert.EquipmentId, anomalyType = alert.AnomalyType, severity = alert.Severity,
-            isCriticalLeakage = alert.IsCriticalLeakage, technicianId = command.TechnicianId, technicianName = command.TechnicianName,
+            alertId = alert.Id, storeId, storeName = await stores.StoreName(storeId, ct),
+            equipment = new { equipment.EquipmentId, equipment.Name, equipment.AreaId, equipment.AreaName },
+            anomalyType = alert.AnomalyType, severity = alert.Severity, urgency = alert.IsCritical ? "CRITICAL" : "NON_CRITICAL",
+            isCriticalLeakage = alert.IsCriticalLeakage, description = alert.Description, detectedAtUtc = alert.CapturedAtUtc,
+            targetResolutionByUtc = now + ResolutionWindow.For(alert.IsCritical),
+            technician = new { technician.TechnicianId, technician.FullName, technician.Specialty, technician.Phone, technician.Email, technician.Company },
             requestedByUserId = command.Actor.Value, requestedAtUtc = now
         });
         await repository.Save(ct);

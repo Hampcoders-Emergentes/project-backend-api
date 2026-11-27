@@ -60,6 +60,9 @@ public sealed class Alert
     public string? Description { get; private set; }
     public string? ReportedByWorkerCode { get; private set; }
     public string? ReportedByWorkerName { get; private set; }
+    /// <summary>Further staff reports attached to this open manual incident (US09 S3).</summary>
+    public int AttachedReportCount { get; private set; }
+    public DateTime? LastReportedAtUtc { get; private set; }
     public string? OnDutyWorkerCode { get; private set; }
     public string? OnDutyWorkerName { get; private set; }
     public string? AcknowledgedByUserId { get; private set; }
@@ -119,6 +122,15 @@ public sealed class Alert
             Severity = "NON_CRITICAL", CapturedAtUtc = now, CreatedAtUtc = now, ReportCategory = category,
             Description = description.Trim(), ReportedByWorkerCode = reportedBy?.WorkerCode, ReportedByWorkerName = reportedBy?.WorkerName
         };
+    }
+
+    /// <summary>US09 S3: a new staff report about the same equipment joins this open manual incident instead of opening another.</summary>
+    public void AttachReport(DateTime nowUtc)
+    {
+        if (Source != AlertSource.ManualReport || Status == AlertStatus.Resolved)
+            throw new AlertStateException("Only open manual reports accept attached reports.");
+        AttachedReportCount++;
+        LastReportedAtUtc = Truncate(RequireUtc(nowUtc));
     }
 
     /// <summary>Stamps the store-wide change sequence allocated when this change is persisted.</summary>

@@ -24,6 +24,7 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         builder.Services.AddScoped<IPasswordResetNotificationPort, EmailPasswordResetNotifier>();
         builder.Services.AddScoped<IUserCommandService, UserCommandService>();
+        builder.Services.AddScoped<WorkerAccountService>();
         builder.Services.AddScoped<IUserQueryService, UserQueryService>();
         builder.Services.AddScoped<ITokenService, TokenService>();
         builder.Services.AddScoped<IHashingService, HashingService>();

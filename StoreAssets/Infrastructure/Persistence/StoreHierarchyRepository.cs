@@ -39,6 +39,12 @@ public sealed class StoreHierarchyRepository(ElectroLinkDbContext context) : ISt
         Equipment(actor, storeId, areaId).OrderBy(e => e.Id).Skip(skip).Take(take).ToListAsync(ct);
     public Task<string?> StoreNameAsync(string storeId, CancellationToken ct) =>
         context.Stores.AsNoTracking().Where(s => s.Id == storeId).Select(s => (string?)s.Name).SingleOrDefaultAsync(ct);
+    public async Task<UserId?> StoreOwnerAsync(string storeId, CancellationToken ct) =>
+        (await context.Stores.AsNoTracking().Where(s => s.Id == storeId).Select(s => new { s.OwnerUserId }).SingleOrDefaultAsync(ct))?.OwnerUserId;
+    public Task<int> CountEquipmentInStoreAsync(string storeId, CancellationToken ct) =>
+        (from e in context.Equipment join a in context.Areas on e.AreaId equals a.Id where a.StoreId == storeId select e.Id).CountAsync(ct);
+    public Task<List<Store>> ListAllStoresAsync(int skip, int take, CancellationToken ct) =>
+        context.Stores.AsNoTracking().OrderBy(s => s.Id).Skip(skip).Take(take).ToListAsync(ct);
     public void Add(Store store) => context.Stores.Add(store);
     public void Add(StoreArea area) => context.Areas.Add(area);
     public void Add(ElectricalEquipment equipment) => context.Equipment.Add(equipment);

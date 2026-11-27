@@ -26,7 +26,14 @@ public sealed class AlertDispatchController(AlertService alerts) : ControllerBas
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Dispatch(DispatchAlertResource body)
     {
-        try { return Accepted(await alerts.Dispatch(body.AlertId, HttpContext.RequestAborted)); }
+        try
+        {
+            var result = await alerts.Dispatch(body.AlertId, HttpContext.RequestAborted);
+            // TS06 S3: no destination on file. The alert stays flagged as pending channel configuration (logged); the caller is told.
+            if (result.ChannelConfigurationPending && !result.RealtimePublished)
+                return UnprocessableEntity(new { message = "The store has no destination configured for this alert.", errorCode = "RECIPIENT_NOT_CONFIGURED", result });
+            return Accepted(result);
+        }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Alert not found.", notFound.ErrorCode)); }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
     }

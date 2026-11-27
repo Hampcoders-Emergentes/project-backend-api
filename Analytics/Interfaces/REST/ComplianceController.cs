@@ -51,6 +51,10 @@ public sealed record OhsReportResource(string ReportId, string StoreId, string F
 [Produces("application/json")]
 public sealed class ComplianceController(SafetyChecklistService records, ComplianceAssessmentService assessment) : ControllerBase
 {
+    public static readonly TimeSpan GenerationTimeout = TimeSpan.FromSeconds(30);
+
+    private sealed class ReportGenerationTimeoutException() : Exception("The report could not be generated in time.");
+
     /// <summary>Inspection points of the weekly checklist and the accepted results.</summary>
     [HttpGet("compliance/checklists/template")]
     public ActionResult<ChecklistTemplateResource> Template(string storeId) => Ok(SafetyChecklistService.Template());
@@ -98,8 +102,18 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
             var interval = body?.From == null && body?.To == null
                 ? new ExplicitUtcInterval(now.AddDays(-90), now)
                 : ExplicitUtcInterval.Parse(body.From, body.To, 366);
-            return Resource(storeId, await assessment.Handle(new GenerateOhsReportCommand(actor.Id, storeId, interval.FromUtc, interval.ToUtc),
-                HttpContext.RequestAborted));
+            // TS04 S3: generation is bounded; a timeout answers 503 (retryable) instead of holding the request.
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+            timeout.CancelAfter(GenerationTimeout);
+            try
+            {
+                return Resource(storeId, await assessment.Handle(new GenerateOhsReportCommand(actor.Id, storeId, interval.FromUtc, interval.ToUtc),
+                    timeout.Token));
+            }
+            catch (OperationCanceledException) when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw new ReportGenerationTimeoutException();
+            }
         }, value => Created(value.DownloadUrl, value));
     }
 
@@ -134,6 +148,11 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
         try { var value = await action(actor); return created != null ? created(value) : Ok(value); }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
         catch (ComplianceConflictException e) { return Conflict(new { message = e.Message }); }
+        catch (ReportGenerationTimeoutException e)
+        {
+            Response.Headers.RetryAfter = "30";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = e.Message + " Retry the request.", errorCode = "REPORT_GENERATION_TIMEOUT", retryable = true });
+        }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
     }
 }

@@ -33,5 +33,7 @@ public interface IAlertRepository
     Task<long> LatestSequence(string storeId, CancellationToken ct);
     /// <summary>Alerts of the store whose latest change is in (afterSequence, upToSequence], oldest change first.</summary>
     Task<List<Alert>> ChangesSince(StoreAlertScope scope, long afterSequence, long upToSequence, int take, CancellationToken ct);
+    /// <summary>Tracked open (not resolved) manual report of the equipment, newest first, or null.</summary>
+    Task<Alert?> OpenManualReport(string equipmentId, CancellationToken ct);
     Task Save(CancellationToken ct);
 }

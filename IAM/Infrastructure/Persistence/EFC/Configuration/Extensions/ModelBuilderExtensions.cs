@@ -54,6 +54,24 @@ public static class ModelBuilderExtensions
                     .HasColumnName("password_reset_token_expires_at");
             });
     
+        builder.Entity<User>()
+            .OwnsOne(u => u.Worker, w =>
+            {
+                w.WithOwner().HasForeignKey("Id");
+                w.Property(x => x.Dni).HasColumnName("worker_dni").HasMaxLength(8).IsRequired();
+                w.Property(x => x.StoreId).HasColumnName("worker_store_id").HasMaxLength(64).IsRequired();
+                w.Property(x => x.FullName).HasColumnName("worker_full_name").HasMaxLength(120).IsRequired();
+                w.Property(x => x.PinHash).HasColumnName("worker_pin_hash").HasMaxLength(100).IsRequired();
+                w.Property(x => x.FailedPinAttempts).HasColumnName("worker_failed_pin_attempts");
+                w.Property(x => x.LockedUntilUtc).HasColumnName("worker_locked_until_utc");
+                w.Property(x => x.ProvisionedByUserId).HasColumnName("worker_provisioned_by").HasMaxLength(64).IsRequired();
+                w.Property(x => x.ProvisionedAtUtc).HasColumnName("worker_provisioned_at_utc");
+                w.HasIndex(x => x.Dni).IsUnique();
+                w.HasIndex(x => x.StoreId);
+            });
+        // Optional owned type with required columns: only workers have the credential.
+        builder.Entity<User>().Navigation(u => u.Worker).IsRequired(false);
+
         builder.Entity<RefreshToken>(rt =>
         {
             rt.ToTable("refresh_tokens");

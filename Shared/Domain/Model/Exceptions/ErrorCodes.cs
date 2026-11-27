@@ -44,6 +44,9 @@ public static class ErrorCodes
     public const string PasswordsDoNotMatch = "PASSWORDS_DO_NOT_MATCH";
     public const string PasswordLength = "PASSWORD_LENGTH";
     public const string RoleNotAllowed = "ROLE_NOT_ALLOWED";
+    public const string WorkerAlreadyRegistered = "WORKER_ALREADY_REGISTERED";
+    public const string AccountLocked = "ACCOUNT_LOCKED";
+    public const string PlanLimitReached = "PLAN_LIMIT_REACHED";
 
     /// <summary>Default code for an HTTP status.</summary>
     public static string ForStatus(int status) => status switch

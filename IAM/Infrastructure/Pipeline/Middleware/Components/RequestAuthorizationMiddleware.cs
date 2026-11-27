@@ -98,6 +98,19 @@ public class RequestAuthorizationMiddleware(RequestDelegate next)
             return;
         }
 
+        // Channel separation: worker (PIN) tokens only reach the mobile worker endpoints, and those reject manager tokens.
+        var workerAccess = endpoint?.Metadata.GetMetadata<WorkerAccessAttribute>();
+        if (user.Role == AccessRole.Worker && workerAccess is null)
+        {
+            await ApiProblemDetails.WriteAsync(context, StatusCodes.Status403Forbidden, "Worker accounts can only use the mobile worker endpoints.");
+            return;
+        }
+        if (user.Role != AccessRole.Worker && workerAccess is { WorkersOnly: true })
+        {
+            await ApiProblemDetails.WriteAsync(context, StatusCodes.Status403Forbidden, "This endpoint is reserved to worker accounts.");
+            return;
+        }
+
         context.Items["User"] = user;
         context.Items["AccessRole"] = user.Role.ToString();
 

@@ -44,8 +44,11 @@ public class TokenService(IOptions<TokenSettings> tokenSettings, ILogger<TokenSe
             new(ClaimTypes.NameIdentifier, user.Id.Value),
             new(ClaimTypes.Email, user.Email.Value),
             new(ClaimTypes.Role, user.Role.ToString()),
-            new("access_role", user.Role.ToString())
+            new("access_role", user.Role.ToString()),
+            new(AuthenticationTypes.ClaimType, AuthenticationTypes.ClaimValue(user.Worker == null ? AuthenticationType.Password : AuthenticationType.Pin))
         };
+        // Workers are scoped to the store that provisioned them.
+        if (user.Worker != null) claims.Add(new("storeId", user.Worker.StoreId));
 
         if (profileClaims.HasValue)
         {

@@ -29,5 +29,9 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddSingleton<ISignatureImageReader, Hampcoders.Electrolink.API.Profiles.Infrastructure.Imaging.PngSignatureImageReader>();
         builder.Services.AddScoped<ComplianceSignatureService>();
         builder.Services.AddScoped<IComplianceSignatureFacade, ComplianceSignatureFacade>();
+
+        // Preferred alert channels (US36)
+        builder.Services.AddScoped<Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates.IChannelPreferenceRepository, ChannelPreferenceRepository>();
+        builder.Services.AddScoped<IChannelPreferenceFacade, ChannelPreferenceFacade>();
     }
 }
