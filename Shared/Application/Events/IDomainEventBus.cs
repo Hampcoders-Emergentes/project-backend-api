@@ -13,4 +13,7 @@ public interface IDomainEventBus
 
     /// <summary>Publishes every queued event (including events raised by the handlers themselves).</summary>
     Task PublishPendingAsync(CancellationToken ct = default);
+
+    /// <summary>Drops every queued event: the transaction that raised them was rolled back.</summary>
+    void DiscardPending();
 }

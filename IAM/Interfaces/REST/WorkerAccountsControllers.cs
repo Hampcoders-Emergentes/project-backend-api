@@ -19,6 +19,7 @@ public sealed record AuthenticatedWorkerResource(string UserId, string FullName,
 
 public sealed record ProvisionWorkerResource([Required] string Dni, [Required] string FullName, [Required] string Pin);
 public sealed record ResetWorkerPinResource([Required] string Pin);
+public sealed record RenameWorkerResource([Required] string FullName);
 
 public sealed record WorkerMeResource(string UserId, string Dni, string FullName, string StoreId, string StoreName);
 
@@ -71,6 +72,24 @@ public sealed class StoreWorkersController(WorkerAccountService workers) : Contr
     [HttpPut("{workerId}/pin")]
     public Task<IActionResult> ResetPin(string storeId, string workerId, ResetWorkerPinResource body) => Run(actor =>
         workers.Handle(new ResetWorkerPinCommand(actor.Id, storeId, workerId, body.Pin), HttpContext.RequestAborted));
+
+    [HttpPatch("{workerId}")]
+    public Task<IActionResult> Rename(string storeId, string workerId, RenameWorkerResource body) => Run(actor =>
+        workers.Handle(new RenameWorkerCommand(actor.Id, storeId, workerId, body.FullName), HttpContext.RequestAborted));
+
+    /// <summary>Deletes the worker account and ends its sessions (204). History keeps the worker's DNI and name.</summary>
+    [HttpDelete("{workerId}")]
+    public async Task<IActionResult> Delete(string storeId, string workerId)
+    {
+        if (HttpContext.Items["User"] is not User actor) return Unauthorized();
+        try
+        {
+            await workers.Handle(new DeleteWorkerCommand(actor.Id, storeId, workerId), HttpContext.RequestAborted);
+            return NoContent();
+        }
+        catch (HierarchyNotFoundException) { return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound)); }
+        catch (WorkerNotFoundException e) { return NotFound(ErrorBodies.Coded(e.Message, ErrorCodes.ResourceNotFound)); }
+    }
 
     [HttpPost("{workerId}/deactivation")]
     public Task<IActionResult> Deactivate(string storeId, string workerId) => Run(actor =>

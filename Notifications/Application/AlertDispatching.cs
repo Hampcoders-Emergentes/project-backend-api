@@ -41,6 +41,11 @@ public sealed class CriticalEscalationSettings
 public interface IExternalAlertChannel
 {
     string Channel { get; }
+    /// <summary>
+    ///     False when no real provider is configured and messages are only written to the server log. Dispatches to such a
+    ///     channel end as SKIPPED_UNCONFIGURED (never SENT) and hand over to the next fallback tier.
+    /// </summary>
+    bool IsConfigured => true;
     Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct);
 }
 
@@ -88,6 +93,10 @@ public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispa
     public async Task<bool> HasExternalRoute(string storeId, string severity, CancellationToken ct) =>
         (await routing.RoutesFor(storeId, severity, ct)).Any(r => r.Channel != DashboardPush && !string.IsNullOrEmpty(r.Destination));
 
+    /// <summary>
+    ///     Whether the store lists DASHBOARD_PUSH for the severity. Informational only: the in-app realtime feed is always
+    ///     pushed, whatever the external routes say.
+    /// </summary>
     public async Task<bool> RoutesToDashboard(string storeId, string severity, CancellationToken ct) =>
         (await routing.RoutesFor(storeId, severity, ct)).Any(r => r.Channel == DashboardPush);
 }

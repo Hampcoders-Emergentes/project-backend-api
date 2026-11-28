@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Electrolink.Backend.UnitTests.TestDoubles;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
@@ -66,7 +67,7 @@ public class SubscriptionCommandServiceTests
         "PEN", DateTime.UtcNow, DateTime.UtcNow.AddMonths(1));
 
     [Fact]
-    public async Task Handle_CreateWhenProfileHasSubscription_ThrowsInvalidOperationException()
+    public async Task Handle_CreateWhenProfileHasSubscription_ThrowsStateConflictException()
     {
         // Arrange
         _subscriptions.Returns(nameof(ISubscriptionRepository.ExistsByProfileIdAsync), true);
@@ -76,7 +77,7 @@ public class SubscriptionCommandServiceTests
         var act = () => sut.Handle(new CreateSubscriptionCommand(UserId.From(Ids.User), Profile));
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        await Assert.ThrowsAsync<StateConflictException>(act);
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public class SubscriptionCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_InitiateCheckoutWithUnconfiguredPrice_ThrowsInvalidOperationException()
+    public async Task Handle_InitiateCheckoutWithUnconfiguredPrice_ThrowsServiceNotConfiguredException()
     {
         // Arrange
         GivenByProfile(Basic());
@@ -134,7 +135,7 @@ public class SubscriptionCommandServiceTests
         var act = () => sut.Handle(new InitiateCheckoutCommand(Profile.Value, "PREMIUM", "ANNUAL", "https://ok", "https://ko"));
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        await Assert.ThrowsAsync<ServiceNotConfiguredException>(act);
     }
 
     [Fact]
@@ -211,7 +212,7 @@ public class SubscriptionCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_StartGracePeriodForBasic_ThrowsInvalidOperationException()
+    public async Task Handle_StartGracePeriodForBasic_ThrowsStateConflictException()
     {
         // Arrange
         GivenByStripeSubscription(Basic());
@@ -221,7 +222,7 @@ public class SubscriptionCommandServiceTests
         var act = () => sut.Handle(new StartGracePeriodCommand(StripeSubscription, "in_4", 1990, "PEN", DateTime.UtcNow));
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        await Assert.ThrowsAsync<StateConflictException>(act);
     }
 
     [Fact]
@@ -239,17 +240,17 @@ public class SubscriptionCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_DegradeActivePremium_ThrowsInvalidOperationException()
+    public async Task Handle_DegradeActivePremium_DowngradesToBasic()
     {
-        // Arrange
+        // Arrange: Stripe can delete an active subscription outright (customer.subscription.deleted).
         GivenByStripeSubscription(Premium());
         var sut = CreateSut();
 
         // Act
-        var act = () => sut.Handle(new DegradeSubscriptionCommand(StripeSubscription, "PAYMENT_FAILURE", DateTime.UtcNow));
+        var subscription = await sut.Handle(new DegradeSubscriptionCommand(StripeSubscription, "VOLUNTARY_CANCELLATION", DateTime.UtcNow));
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        Assert.True(subscription.PlanType.IsBasic);
     }
 
     [Fact]
@@ -268,7 +269,7 @@ public class SubscriptionCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_CancelBasic_ThrowsInvalidOperationException()
+    public async Task Handle_CancelBasic_ThrowsStateConflictException()
     {
         // Arrange
         GivenByProfile(Basic());
@@ -278,7 +279,7 @@ public class SubscriptionCommandServiceTests
         var act = () => sut.Handle(new CancelSubscriptionCommand(Profile.Value, "x", null));
 
         // Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        await Assert.ThrowsAsync<StateConflictException>(act);
     }
 
     [Fact]

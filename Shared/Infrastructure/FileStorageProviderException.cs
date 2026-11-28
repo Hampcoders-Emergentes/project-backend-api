@@ -1,6 +1,6 @@
 namespace Hampcoders.Electrolink.API.Shared.Infrastructure;
 
-public class FileStorageProviderException : Exception
+public class FileStorageProviderException : Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions.UpstreamServiceException
 {
     public string ProviderName { get; }
 

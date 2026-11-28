@@ -32,6 +32,20 @@ public sealed class TechniciansController(TechnicianDirectoryService directory) 
     public Task<IActionResult> Update(string storeId, string technicianId, TechnicianRequestResource body) =>
         Run(a => directory.Update(a.Id, storeId, technicianId, Input(body), HttpContext.RequestAborted));
 
+    /// <summary>204; 409 TECHNICIAN_ASSIGNED while the technician has an unresolved alert assigned.</summary>
+    [HttpDelete("{technicianId}")]
+    public async Task<IActionResult> Delete(string storeId, string technicianId)
+    {
+        if (HttpContext.Items["User"] is not User actor) return Unauthorized();
+        try
+        {
+            await directory.Delete(actor.Id, storeId, technicianId, HttpContext.RequestAborted);
+            return NoContent();
+        }
+        catch (HierarchyNotFoundException e) { return NotFound(ErrorBodies.Coded("Resource not found.", e.ErrorCode)); }
+        catch (StateConflictException e) { return Conflict(ErrorBodies.Coded(e.Message, e.ErrorCode)); }
+    }
+
     [HttpPut("{technicianId}/availability")]
     public Task<IActionResult> Availability(string storeId, string technicianId, TechnicianAvailabilityResource body) =>
         Run(a => directory.SetAvailability(a.Id, storeId, technicianId, body.IsAvailable, HttpContext.RequestAborted));

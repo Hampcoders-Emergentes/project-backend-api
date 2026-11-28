@@ -1,6 +1,7 @@
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Events;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 
@@ -103,11 +104,7 @@ public class Subscription : BaseAggregateRoot
         BillingCycle billingCycle,
         StripeCheckoutSessionId sessionId)
     {
-        if (!PlanType.IsBasic)
-            throw new InvalidOperationException("User is already on a Premium plan.");
-        
-        if (Status.IsInGracePeriod)
-            throw new InvalidOperationException("Cannot initiate checkout while in grace period.");
+        EnsureCanCheckout();
 
         RaiseDomainEvent(new CheckoutInitiatedEvent(
             SubscriptionId.Value,
@@ -117,6 +114,15 @@ public class Subscription : BaseAggregateRoot
             DateTime.UtcNow));
 
         return sessionId;
+    }
+
+    /// <summary>Checked before a Stripe checkout session is created, so a refused upgrade never reaches Stripe.</summary>
+    public void EnsureCanCheckout()
+    {
+        if (!PlanType.IsBasic)
+            throw new StateConflictException("User is already on a Premium plan.", ErrorCodes.SubscriptionStateConflict);
+        if (Status.IsInGracePeriod)
+            throw new StateConflictException("Cannot initiate checkout while in grace period.", ErrorCodes.SubscriptionStateConflict);
     }
 
     // ── Method: Activate ─────────────────────────────────
@@ -135,7 +141,7 @@ public class Subscription : BaseAggregateRoot
             return;
 
         if (!PlanType.IsBasic)
-            throw new InvalidOperationException("Subscription is not in BASIC plan to activate.");
+            throw new StateConflictException("Subscription is not in BASIC plan to activate.", ErrorCodes.SubscriptionStateConflict);
 
         PlanType = PlanType.Premium;
         BillingCycle = billingCycle;
@@ -185,8 +191,7 @@ public class Subscription : BaseAggregateRoot
     public void StartGracePeriod(StripeInvoiceId invoiceId, DateTime failedAt)
     {
         if (!PlanType.IsPremium || !Status.IsActive)
-            throw new InvalidOperationException(
-                "Grace period only applies to active Premium subscriptions.");
+            throw new StateConflictException("Grace period only applies to active Premium subscriptions.", ErrorCodes.SubscriptionStateConflict);
 
         // Idempotency: if already in grace period, ignore retry
         if (Status.IsInGracePeriod) return;
@@ -214,14 +219,12 @@ public class Subscription : BaseAggregateRoot
     // ── Method: Degrade ──────────────────────────────────
     /// <summary>
     /// Webhook: customer.subscription.deleted  /  Scheduled Job (grace period expiration)
-    /// Downgrade from PREMIUM to BASIC.
-    /// Valid transitions: GRACE_PERIOD → ACTIVE (BASIC) or CANCELLED_PENDING → ACTIVE (BASIC)
+    /// Downgrade from PREMIUM to BASIC. Any Premium status may end this way (Stripe can delete an active subscription
+    /// immediately); an already BASIC subscription is left unchanged, so repeated deliveries are harmless.
     /// </summary>
     public void Degrade(DegradationReason reason, DateTime degradedAt)
     {
-        if (!Status.IsInGracePeriod && !Status.IsCancelledPending)
-            throw new InvalidOperationException(
-                "Subscription cannot be degraded from its current status.");
+        if (PlanType.IsBasic) return;
 
         PlanType = PlanType.Basic;
         Status = SubscriptionStatus.Active;
@@ -251,10 +254,10 @@ public class Subscription : BaseAggregateRoot
     public void ScheduleCancellation(string cancellationReason, DateTime scheduledAt)
     {
         if (!PlanType.IsPremium)
-            throw new InvalidOperationException("Only Premium subscriptions can be cancelled.");
+            throw new StateConflictException("Only Premium subscriptions can be cancelled.", ErrorCodes.SubscriptionStateConflict);
         
         if (CancelAtPeriodEnd)
-            throw new InvalidOperationException("Cancellation already scheduled.");
+            throw new StateConflictException("Cancellation already scheduled.", ErrorCodes.SubscriptionStateConflict);
 
         CancelAtPeriodEnd = true;
         Status = SubscriptionStatus.CancelledPending;
@@ -263,9 +266,36 @@ public class Subscription : BaseAggregateRoot
             SubscriptionId.Value,
             UserId.Value,
             PlanType.ToString(),
-            BillingPeriod?.PeriodEnd ?? throw new InvalidOperationException("BillingPeriod is required for a Premium subscription."),
+            BillingPeriod?.PeriodEnd ?? throw new StateConflictException("BillingPeriod is required for a Premium subscription.", ErrorCodes.SubscriptionStateConflict),
             cancellationReason,
             scheduledAt));
+    }
+
+    // ── Method: SyncFromProvider ─────────────────────────
+    /// <summary>
+    /// Webhook: customer.subscription.updated. Mirrors what changed in Stripe (Customer Portal or dashboard): billing cycle,
+    /// current period and whether the subscription ends at period end (a cancellation scheduled or withdrawn there).
+    /// Ignored while the subscription is not Premium (not activated yet, or already back on BASIC).
+    /// </summary>
+    public void SyncFromProvider(BillingCycle? cycle, BillingPeriod? period, bool cancelAtPeriodEnd, DateTime nowUtc)
+    {
+        if (!PlanType.IsPremium) return;
+        if (cycle != null && BillingCycle != null && cycle != BillingCycle)
+            UpdateBillingCycle(cycle, period ?? BillingPeriod!);
+        else if (period != null)
+            BillingPeriod = period;
+
+        if (cancelAtPeriodEnd && !CancelAtPeriodEnd)
+        {
+            CancelAtPeriodEnd = true;
+            if (!Status.IsInGracePeriod) Status = SubscriptionStatus.CancelledPending;
+        }
+        else if (!cancelAtPeriodEnd && CancelAtPeriodEnd)
+        {
+            CancelAtPeriodEnd = false;
+            if (Status.IsCancelledPending) Status = SubscriptionStatus.Active;
+        }
+        UpdatedAt = nowUtc;
     }
 
     // ── Method: UpdateBillingCycle ──────────────────────

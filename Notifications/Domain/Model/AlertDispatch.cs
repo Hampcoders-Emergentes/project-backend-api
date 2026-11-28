@@ -14,6 +14,8 @@ public sealed class AlertDispatch
     public const string Failed = "FAILED";
     /// <summary>Fallback route waiting for the previous tier to fail (US17 S2).</summary>
     public const string Standby = "STANDBY";
+    /// <summary>No real provider is configured for the channel: the message was only logged, nothing left the server.</summary>
+    public const string SkippedUnconfigured = "SKIPPED_UNCONFIGURED";
 
     public string Id { get; private set; } = null!;
     public string AlertId { get; private set; } = null!;
@@ -61,6 +63,15 @@ public sealed class AlertDispatch
     public bool ShouldFallBack => Status == Failed || (IsCritical && Attempts == 1 && Status == Pending);
 
     public void MarkSent(DateTime nowUtc) { Status = Sent; Attempts++; SentAtUtc = nowUtc; LastError = null; }
+
+    /// <summary>Terminal: the channel has no provider configured, so the delivery was not attempted for real.</summary>
+    public void MarkSkippedUnconfigured(DateTime nowUtc)
+    {
+        Status = SkippedUnconfigured;
+        Attempts++;
+        LastError = $"No {Channel} provider is configured; the message was only written to the server log.";
+        NextAttemptAtUtc = nowUtc;
+    }
 
     /// <summary>Exponential backoff (30 s, 1 min, 2 min, ...); dead-lettered as FAILED after <see cref="MaxAttempts"/>.</summary>
     public void MarkAttemptFailed(string error, DateTime nowUtc)

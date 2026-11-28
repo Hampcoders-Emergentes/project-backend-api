@@ -20,5 +20,11 @@ public interface IStoreHierarchyRepository
     void Add(StoreArea area);
     void Add(ElectricalEquipment equipment);
     void Update(ElectricalEquipment equipment);
+    void Update(Store store);
+    void Update(StoreArea area);
+    /// <summary>Areas of the store that are not deleted.</summary>
+    Task<int> CountAreasAsync(string storeId, CancellationToken ct);
+    /// <summary>Equipment of the area that is not deleted.</summary>
+    Task<int> CountEquipmentInAreaAsync(string areaId, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
 }

@@ -40,6 +40,24 @@ public static class ManualAnomalyCategory
     public const string Smoke = "SMOKE";
     public const string Other = "OTHER";
     public static readonly IReadOnlyList<string> All = [AbnormalNoise, Sparks, BurningSmell, Overheating, FlickeringLights, Smoke, Other];
+    /// <summary>Signs of fire or arcing: a report in one of these categories is CRITICAL from the start.</summary>
+    public static readonly IReadOnlyList<string> HighHazard = [Smoke, Sparks, BurningSmell];
+}
+
+/// <summary>A further staff report attached to an open manual incident; kept so no observation is lost.</summary>
+public sealed class AttachedReport
+{
+    public string Category { get; private set; } = null!;
+    public string Description { get; private set; } = null!;
+    public string? ReportedByWorkerCode { get; private set; }
+    public string? ReportedByWorkerName { get; private set; }
+    public DateTime ReportedAtUtc { get; private set; }
+    private AttachedReport() { }
+    internal static AttachedReport Of(string category, string description, WorkerAttribution? reportedBy, DateTime atUtc) => new()
+    {
+        Category = category, Description = description, ReportedByWorkerCode = reportedBy?.WorkerCode,
+        ReportedByWorkerName = reportedBy?.WorkerName, ReportedAtUtc = atUtc
+    };
 }
 
 /// <summary>Person attributed to an alert (who was on duty, who reported it).</summary>
@@ -67,6 +85,8 @@ public sealed class Alert
     /// <summary>Further staff reports attached to this open manual incident (US09 S3).</summary>
     public int AttachedReportCount { get; private set; }
     public DateTime? LastReportedAtUtc { get; private set; }
+    /// <summary>Category, description and reporter of every attached report, oldest first.</summary>
+    public List<AttachedReport> AttachedReports { get; private set; } = [];
     public string? OnDutyWorkerCode { get; private set; }
     public string? OnDutyWorkerName { get; private set; }
     public string? AcknowledgedByUserId { get; private set; }
@@ -115,35 +135,62 @@ public sealed class Alert
     }
 
     /// <summary>
-    ///     Anomaly seen or heard by staff (noise, sparks, smell...). Always NON_CRITICAL: a person must confirm the
-    ///     hazard before it can escalate, and critical alerts sound alarms on every panel of the store.
+    ///     Anomaly seen or heard by staff (noise, sparks, smell...). Smoke, sparks and burning smell are signs of fire or arcing
+    ///     and are CRITICAL at once (they page and unlock panels like a critical sensor alert); other categories are NON_CRITICAL.
     /// </summary>
     public static Alert ReportManually(string equipmentId, UserId owner, string category, string description,
         WorkerAttribution? reportedBy, DateTime nowUtc)
     {
-        category = (category ?? "").Trim().ToUpperInvariant();
-        if (!ManualAnomalyCategory.All.Contains(category))
-            throw new ArgumentException("category must be one of " + string.Join(", ", ManualAnomalyCategory.All) + ".");
-        if (string.IsNullOrWhiteSpace(description) || description.Trim().Length > 1000)
-            throw new ArgumentException("description is required and must contain at most 1000 characters.");
+        category = ManualCategory(category);
+        description = ManualDescription(description);
         if (string.IsNullOrWhiteSpace(equipmentId)) throw new ArgumentException("equipmentId is required.");
         var now = Truncate(RequireUtc(nowUtc));
+        var critical = ManualAnomalyCategory.HighHazard.Contains(category);
         return new()
         {
             Id = "alert-" + Guid.NewGuid().ToString("N"), EquipmentId = equipmentId, OwnerUserId = owner.Value,
-            Source = AlertSource.ManualReport, AnomalyType = AlertAnomalyType.ManualReport, DetectionSeverity = "Medium",
-            Severity = "NON_CRITICAL", CapturedAtUtc = now, CreatedAtUtc = now, ReportCategory = category,
-            Description = description.Trim(), ReportedByWorkerCode = reportedBy?.WorkerCode, ReportedByWorkerName = reportedBy?.WorkerName
+            Source = AlertSource.ManualReport, AnomalyType = AlertAnomalyType.ManualReport, DetectionSeverity = critical ? "High" : "Medium",
+            Severity = critical ? "CRITICAL" : "NON_CRITICAL", CapturedAtUtc = now, CreatedAtUtc = now, ReportCategory = category,
+            Description = description, ReportedByWorkerCode = reportedBy?.WorkerCode, ReportedByWorkerName = reportedBy?.WorkerName
         };
     }
 
-    /// <summary>US09 S3: a new staff report about the same equipment joins this open manual incident instead of opening another.</summary>
-    public void AttachReport(DateTime nowUtc)
+    /// <summary>
+    ///     US09 S3: a new staff report about the same equipment joins this open manual incident instead of opening another. Its
+    ///     category, description and reporter are kept in <see cref="AttachedReports"/>. A high-hazard report escalates a
+    ///     non-critical incident to CRITICAL.
+    /// </summary>
+    /// <returns>True when the incident was escalated to CRITICAL by this report.</returns>
+    public bool AttachReport(DateTime nowUtc, string category, string description, WorkerAttribution? reportedBy)
     {
         if (Source != AlertSource.ManualReport || Status == AlertStatus.Resolved)
             throw new AlertStateException("Only open manual reports accept attached reports.");
+        category = ManualCategory(category);
+        description = ManualDescription(description);
+        var now = Truncate(RequireUtc(nowUtc));
+        AttachedReports ??= [];
+        AttachedReports.Add(AttachedReport.Of(category, description, reportedBy, now));
         AttachedReportCount++;
-        LastReportedAtUtc = Truncate(RequireUtc(nowUtc));
+        LastReportedAtUtc = now;
+        if (IsCritical || !ManualAnomalyCategory.HighHazard.Contains(category)) return false;
+        Severity = "CRITICAL";
+        DetectionSeverity = "High";
+        return true;
+    }
+
+    private static string ManualCategory(string category)
+    {
+        category = (category ?? "").Trim().ToUpperInvariant();
+        if (!ManualAnomalyCategory.All.Contains(category))
+            throw new ArgumentException("category must be one of " + string.Join(", ", ManualAnomalyCategory.All) + ".");
+        return category;
+    }
+
+    private static string ManualDescription(string description)
+    {
+        if (string.IsNullOrWhiteSpace(description) || description.Trim().Length > 1000)
+            throw new ArgumentException("description is required and must contain at most 1000 characters.");
+        return description.Trim();
     }
 
     /// <summary>

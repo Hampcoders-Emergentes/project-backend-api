@@ -111,7 +111,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy(FrontendCorsPolicy, policy =>
         policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()
             // Response headers the SPA must be able to read.
-            .WithExposedHeaders("Location", "Retry-After", RefreshedTokenHeader.Name, IdempotencyHeaders.Replayed));
+            .WithExposedHeaders("Location", "Retry-After", "Content-Disposition", RefreshedTokenHeader.Name, IdempotencyHeaders.Replayed));
 });
 
 // Shared

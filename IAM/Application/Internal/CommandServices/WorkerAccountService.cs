@@ -15,6 +15,8 @@ public sealed record ProvisionWorkerCommand(UserId Actor, string StoreId, string
 public sealed record ResetWorkerPinCommand(UserId Actor, string StoreId, string WorkerId, string Pin);
 public sealed record ChangeWorkerStatusCommand(UserId Actor, string StoreId, string WorkerId, bool Active);
 public sealed record ListStoreWorkersQuery(UserId Actor, string StoreId);
+public sealed record RenameWorkerCommand(UserId Actor, string StoreId, string WorkerId, string FullName);
+public sealed record DeleteWorkerCommand(UserId Actor, string StoreId, string WorkerId);
 public sealed record WorkerSignInCommand(string Dni, string Pin);
 
 /// <param name="Status">ACTIVE or SUSPENDED.</param>
@@ -69,6 +71,28 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         if (command.Active) worker.Activate(); else worker.Suspend("Deactivated by the store manager");
         await unitOfWork.CompleteAsync();
         return Resource(worker);
+    }
+
+    public async Task<WorkerAccountResource> Handle(RenameWorkerCommand command, CancellationToken ct)
+    {
+        var worker = await RequireWorker(command.Actor, command.StoreId, command.WorkerId, ct);
+        worker.RenameWorker(command.FullName);
+        await unitOfWork.CompleteAsync();
+        return Resource(worker);
+    }
+
+    /// <summary>
+    ///     Deletes the worker account (its DNI can be provisioned again) and ends its sessions. Handovers, reports and roster
+    ///     entries keep the worker's DNI and name as recorded.
+    /// </summary>
+    public async Task Handle(DeleteWorkerCommand command, CancellationToken ct)
+    {
+        var worker = await RequireWorker(command.Actor, command.StoreId, command.WorkerId, ct);
+        var now = DateTime.UtcNow;
+        foreach (var session in await refreshTokens.ListActiveByUserAsync(worker.Id, now)) session.Revoke(now);
+        users.Remove(worker);
+        await unitOfWork.CompleteAsync();
+        logger.LogInformation("[IAM] Worker {WorkerId} of store {StoreId} deleted by {ManagerId}", worker.Id.Value, command.StoreId, command.Actor.Value);
     }
 
     /// <summary>Unknown DNI and wrong PIN are indistinguishable (same error, comparable timing).</summary>

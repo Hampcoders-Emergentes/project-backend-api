@@ -22,6 +22,19 @@ public sealed class EquipmentDeviceController(EquipmentTelemetryService telemetr
     public Task<ActionResult<DeviceBindingResource>> Link(string storeId, string areaId, string equipmentId, LinkEquipmentDeviceResource body) =>
         Execute(actor => telemetry.Link(actor, storeId, areaId, equipmentId, body.DeviceId, HttpContext.RequestAborted),
             value => CreatedAtAction(nameof(GetBinding), new { storeId, areaId, equipmentId }, value));
+    /// <summary>Unbinds the sensor (also a decommissioned one). 204; 409 SENSOR_NOT_BOUND when nothing is bound.</summary>
+    [HttpDelete("device-binding")]
+    public async Task<IActionResult> Unlink(string storeId, string areaId, string equipmentId)
+    {
+        if (HttpContext.Items["User"] is not User actor) return Unauthorized();
+        try
+        {
+            await telemetry.Unlink(actor.Id, storeId, areaId, equipmentId, HttpContext.RequestAborted);
+            return NoContent();
+        }
+        catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
+        catch (StateConflictException e) { return Conflict(ErrorBodies.Coded(e.Message, e.ErrorCode)); }
+    }
     [HttpGet("device-binding")]
     public Task<ActionResult<DeviceBindingResource>> GetBinding(string storeId, string areaId, string equipmentId) =>
         Execute(actor => telemetry.GetBinding(actor, storeId, areaId, equipmentId, HttpContext.RequestAborted));

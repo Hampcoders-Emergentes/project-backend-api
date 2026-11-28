@@ -19,6 +19,8 @@ public static class StoreAssetsMapping
         stores.HasIndex(s => new { s.OwnerUserId, s.Id });
         stores.Property(s => s.LayoutWidth).HasDefaultValue(Store.DefaultLayoutWidth);
         stores.Property(s => s.LayoutHeight).HasDefaultValue(Store.DefaultLayoutHeight);
+        // Soft-deleted stores, areas and equipment are invisible to every query; their history rows stay in place.
+        stores.HasQueryFilter(s => s.DeletedAtUtc == null);
         var areas = model.Entity<StoreArea>();
         areas.ToTable("areas");
         areas.HasKey(a => a.Id);
@@ -26,6 +28,7 @@ public static class StoreAssetsMapping
         areas.Property(a => a.StoreId).HasMaxLength(38).IsRequired();
         areas.Property(a => a.Name).HasMaxLength(120).IsRequired();
         areas.HasOne<Store>().WithMany().HasForeignKey(a => a.StoreId).OnDelete(DeleteBehavior.Restrict);
+        areas.HasQueryFilter(a => a.DeletedAtUtc == null);
         var equipment = model.Entity<ElectricalEquipment>();
         equipment.ToTable("equipment");
         equipment.HasKey(e => e.Id);
@@ -42,5 +45,6 @@ public static class StoreAssetsMapping
         });
         equipment.Navigation(e => e.Thresholds).IsRequired();
         equipment.Ignore(e => e.Placement);
+        equipment.HasQueryFilter(e => e.DeletedAtUtc == null);
     }
 }

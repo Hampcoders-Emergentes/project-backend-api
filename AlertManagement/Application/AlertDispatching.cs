@@ -10,10 +10,16 @@ public sealed record AlertRaisedEvent(string StoreId, AlertResource Alert) : INo
 /// <summary>Outbound port: pushes an alert to whoever is watching the store in real time (SignalR).</summary>
 public interface IAlertNotificationPort
 {
+    /// <summary>A new alert ("ReceiveAlert").</summary>
     Task PublishAsync(string storeId, AlertResource alert, CancellationToken ct);
+    /// <summary>
+    ///     An existing alert changed ("ReceiveAlertUpdated"): acknowledged, assigned, resolved, escalated, a report attached,
+    ///     or a repeat detection folded in. The payload is the full alert in its new state.
+    /// </summary>
+    Task PublishUpdatedAsync(string storeId, AlertResource alert, CancellationToken ct);
 }
 
-/// <summary>Pushes a committed alert to in-app clients when the store routes its severity to the dashboard. Never throws.</summary>
+/// <summary>Pushes a committed alert to in-app clients (always, whatever the store's external routes). Never throws.</summary>
 public sealed class AlertRaisedEventHandler(IAlertNotificationsFacade notifications, IAlertNotificationPort realtime,
     ILogger<AlertRaisedEventHandler> logger) : INotificationHandler<AlertRaisedEvent>
 {
@@ -29,7 +35,7 @@ internal static class AlertRealtime
     {
         try
         {
-            if (!await notifications.RoutesToDashboard(storeId, alert.Severity, ct)) return false;
+            // The in-app feed is a safety signal: it is never suppressed by the store's external routing (DASHBOARD_PUSH).
             await realtime.PublishAsync(storeId, alert, ct);
             return true;
         }
@@ -38,6 +44,16 @@ internal static class AlertRealtime
             // The alert is stored and available through the active-alerts query.
             logger.LogError(ex, "[Alerts] Realtime delivery failed for alert {AlertId}", alert.Id);
             return false;
+        }
+    }
+
+    /// <summary>Best-effort push of a changed alert. Never throws: clients recover through the changes and active queries.</summary>
+    public static async Task PublishUpdated(IAlertNotificationPort realtime, ILogger logger, string storeId, AlertResource alert, CancellationToken ct)
+    {
+        try { await realtime.PublishUpdatedAsync(storeId, alert, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "[Alerts] Realtime update failed for alert {AlertId}", alert.Id);
         }
     }
 }

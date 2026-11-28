@@ -7,6 +7,7 @@ using Hampcoders.Electrolink.API.Subscriptions.Domain.Repository;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
 using Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Options;
 
@@ -24,7 +25,7 @@ public class SubscriptionCommandService(
     public async Task<Subscription> Handle(CreateSubscriptionCommand command)
     {
         if (await subscriptionRepository.ExistsByProfileIdAsync(command.ProfileId))
-            throw new InvalidOperationException($"Subscription already exists for profile {command.ProfileId}.");
+            throw new StateConflictException($"Subscription already exists for profile {command.ProfileId}.", ErrorCodes.SubscriptionStateConflict);
 
         var email = await externalIamService.GetUserEmailAsync(command.UserId.Value);
         var name = await profileResolver.ResolveProfileFullNameAsync(command.UserId.Value)
@@ -54,7 +55,9 @@ public class SubscriptionCommandService(
         var planType = PlanType.From(command.PlanType);
         var billingCycle = BillingCycle.From(command.BillingCycle);
 
+        // Validate the plan and the subscription's state before anything is created in Stripe.
         var priceId = priceResolver.ResolvePriceId(planType, billingCycle);
+        subscription.EnsureCanCheckout();
 
         var metadata = new Dictionary<string, string>
         {
@@ -196,12 +199,23 @@ public class SubscriptionCommandService(
         return subscription;
     }
 
+    public async Task<Subscription> Handle(SyncStripeSubscriptionCommand command)
+    {
+        var subscription = await subscriptionRepository.FindByStripeSubscriptionIdOrFailAsync(command.StripeSubscriptionId);
+        var period = command.PeriodStart is { } start && command.PeriodEnd is { } end && end > start ? BillingPeriod.Of(start, end) : null;
+        subscription.SyncFromProvider(command.BillingCycle is null ? null : BillingCycle.From(command.BillingCycle), period,
+            command.CancelAtPeriodEnd, DateTime.UtcNow);
+        subscriptionRepository.Update(subscription);
+        await unitOfWork.CompleteAsync();
+        return subscription;
+    }
+
     public async Task<CustomerPortalResult> Handle(OpenCustomerPortalCommand command)
     {
         var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(command.ProfileId);
 
         if (subscription.StripeCustomerId is null)
-            throw new InvalidOperationException("No Stripe customer associated with this subscription.");
+            throw new StateConflictException("No Stripe customer associated with this subscription.", ErrorCodes.SubscriptionStateConflict);
 
         var result = await paymentProvider.OpenCustomerPortalAsync(
             new ExternalCustomerId(subscription.StripeCustomerId.Value),

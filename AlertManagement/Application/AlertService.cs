@@ -15,13 +15,16 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 ///     raises <see cref="AlertRaisedEvent"/> so in-app clients are told.
 /// </summary>
 public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotificationsFacade notifications, MediatR.IMediator mediator,
-    IOnDutyWorkerPort roster, IWebhookEventPublisher webhooks, ILogger<AlertMaterializer> logger, IConfiguration configuration)
+    IOnDutyWorkerPort roster, IWebhookEventPublisher webhooks, ILogger<AlertMaterializer> logger, IConfiguration configuration,
+    IAlertNotificationPort realtime)
 {
     /// <summary>Configuration key of the duplicate-alert cooldown in minutes (default 5; 0 disables de-duplication).</summary>
     public const string CooldownMinutesKey = "Alerts:DuplicateCooldownMinutes";
     public const int DefaultCooldownMinutes = 5;
 
     private readonly List<(string StoreId, Alert Alert)> _staged = [];
+    /// <summary>Active alerts that absorbed a live repeat detection in this unit of work (pushed as updates after commit).</summary>
+    private readonly Dictionary<string, (string StoreId, Alert Alert)> _updated = new(StringComparer.Ordinal);
     private readonly TimeSpan _cooldown = TimeSpan.FromMinutes(Math.Clamp(
         configuration.GetValue(CooldownMinutesKey, DefaultCooldownMinutes), 0, 24 * 60));
 
@@ -44,6 +47,10 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
             ongoing.RegisterRepeatDetection(alert.CapturedAtUtc);
             logger.LogDebug("[Alerts] Detection {ReadingId} folded into active alert {AlertId} ({RepeatCount} repeats)",
                 detection.ReadingId, ongoing.Id, ongoing.RepeatCount);
+            // Live repeats refresh the clients' copy (repeatCount, lastDetectedAtUtc); replays stay silent.
+            if (live && !_staged.Any(s => s.Alert.Id == ongoing.Id)
+                && await repository.StoreIdOfEquipment(ongoing.EquipmentId, ct) is { } ongoingStore)
+                _updated[ongoing.Id] = (ongoingStore, ongoing);
             return;
         }
         var storeId = await repository.StoreIdOfEquipment(alert.EquipmentId, ct);
@@ -72,6 +79,10 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
                 logger.LogError(ex, "[Alerts] Could not announce alert {AlertId}", alert.Id);
             }
         }
+        var updated = _updated.Values.ToArray();
+        _updated.Clear();
+        foreach (var (storeId, alert) in updated)
+            await AlertRealtime.PublishUpdated(realtime, logger, storeId, AlertService.ToResource(alert), ct);
     }
 }
 
@@ -88,12 +99,17 @@ public sealed record WorkerResource(string WorkerCode, string WorkerName);
 /// <param name="OnDutyWorker">Worker on shift when the incident happened, from the store's shift roster.</param>
 /// <param name="RepeatCount">Later detections of the same condition folded into this alert during the cooldown.</param>
 /// <param name="LastDetectedAtUtc">Capture time of the latest folded detection; null when there has been none.</param>
+/// <param name="AttachedReports">Further staff reports attached to a manual incident, oldest first (empty otherwise).</param>
 public sealed record AlertResource(string Id, string? BindingId, string? ReadingId, string EquipmentId, string AnomalyType,
     string DetectionSeverity, string Severity, DateTime CapturedAtUtc, DateTime CreatedAtUtc, string Status,
     string? AcknowledgedByUserId, DateTime? AcknowledgedAtUtc, bool IsCriticalLeakage, string Source, string? ReportCategory,
     string? Description, WorkerResource? ReportedBy, WorkerResource? OnDutyWorker, string? AssignedTechnicianId,
     string? AssignedTechnicianName, string? AssignedByUserId, DateTime? AssignedAtUtc, string? ResolvedByUserId,
-    DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence, int RepeatCount = 0, DateTime? LastDetectedAtUtc = null);
+    DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence, int RepeatCount = 0, DateTime? LastDetectedAtUtc = null,
+    IReadOnlyList<AttachedReportResource>? AttachedReports = null);
+
+/// <summary>A further staff report attached to an open manual incident.</summary>
+public sealed record AttachedReportResource(string Category, string Description, WorkerResource? ReportedBy, DateTime ReportedAtUtc);
 
 /// <param name="LatestSequence">Store change sequence the list is consistent with: pass it as afterSequence to
 ///     GET .../alerts/changes to receive only what changed afterwards.</param>
@@ -199,25 +215,23 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     }
     public async Task<AlertResource> Acknowledge(AlertScope scope, string id, CancellationToken ct)
     {
-        await Get(scope, id, ct);
+        var before = await Get(scope, id, ct);
         await repository.Acknowledge(scope, id, DateTime.UtcNow, ct);
-        return await Get(scope, id, ct);
+        var after = await Get(scope, id, ct);
+        if (after.Sequence != before.Sequence) await AlertRealtime.PublishUpdated(realtime, logger, scope.StoreId, after, ct);
+        return after;
     }
 
     /// <summary>
-    ///     Staff report of a visual or audible anomaly (noise, sparks, smell...). Creates a NON_CRITICAL alert attributed to
-    ///     the reporting worker (or, when none is given, the worker on shift), then routes it like any other alert.
+    ///     Staff report of a visual or audible anomaly (noise, sparks, smell...), attributed to the reporting worker (or, when
+    ///     none is given, the worker on shift) and routed like any other alert. Smoke, sparks and burning smell are CRITICAL.
+    ///     A report about equipment that already has an open manual incident is attached to it: its category, description and
+    ///     reporter are kept, and a high-hazard report escalates a non-critical incident to CRITICAL.
     /// </summary>
     public async Task<ManualReportResult> Handle(ReportEquipmentAnomalyCommand command, CancellationToken ct)
     {
         await stores.RequireEquipment(command.Actor, command.StoreId, command.AreaId, command.EquipmentId, ct);
         var now = DateTime.UtcNow;
-        if (await repository.OpenManualReport(command.EquipmentId, ct) is { } existing)
-        {
-            existing.AttachReport(now);
-            await repository.Save(ct);
-            return new(Resource(existing), true, $"An open report already exists for this equipment; your report was attached to incident {existing.Id}.");
-        }
         var onDuty = await roster.OnDutyAt(command.StoreId, now, ct);
         WorkerAttribution? reporter = null;
         if (!string.IsNullOrWhiteSpace(command.ReportedByWorkerCode))
@@ -228,15 +242,15 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
                 throw new ArgumentException("reportedByWorkerCode must contain at most 60 characters and reportedByWorkerName at most 120.");
             reporter = new WorkerAttribution(code, name ?? (onDuty?.WorkerCode == code ? onDuty.WorkerName : code));
         }
+        if (await repository.OpenManualReport(command.EquipmentId, ct) is { } existing)
+            return await Attach(existing, command, reporter ?? onDuty, now, ct);
+
         var alert = Alert.ReportManually(command.EquipmentId, command.Actor, command.Category, command.Description, reporter ?? onDuty, now);
         alert.AttributeOnDutyWorker(onDuty);
         repository.Add(alert);
         await notifications.QueueExternal(NotificationRequest(alert, command.StoreId), ct);
-        webhooks.Enqueue(WebhookEvents.AlertManualReported, command.StoreId, new
-        {
-            alert = Raised(alert, command.StoreId), category = command.Category, description = command.Description,
-            reportedByWorkerCode = alert.ReportedByWorkerCode, reportedByWorkerName = alert.ReportedByWorkerName
-        });
+        EnqueueManualReported(alert, command.StoreId, alert.ReportCategory!, alert.Description!, alert.ReportedByWorkerCode, alert.ReportedByWorkerName);
+        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(alert, command.StoreId));
         await repository.Save(ct);
         var resource = Resource(alert);
         try
@@ -248,8 +262,46 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         {
             logger.LogError(ex, "[Alerts] Could not announce alert {AlertId}", alert.Id);
         }
-        return new(resource, false, "Report received. The store manager has been alerted.");
+        return new(resource, false, alert.IsCritical
+            ? "Report received as CRITICAL. The store manager has been alerted; keep away from the equipment."
+            : "Report received. The store manager has been alerted.");
     }
+
+    private async Task<ManualReportResult> Attach(Alert existing, ReportEquipmentAnomalyCommand command, WorkerAttribution? reporter,
+        DateTime now, CancellationToken ct)
+    {
+        var escalated = existing.AttachReport(now, command.Category, command.Description, reporter);
+        var attached = existing.AttachedReports[^1];
+        EnqueueManualReported(existing, command.StoreId, attached.Category, attached.Description, attached.ReportedByWorkerCode,
+            attached.ReportedByWorkerName);
+        if (escalated)
+        {
+            // Now critical: page the critical routes and tell n8n, as for a new critical alert.
+            await notifications.QueueExternal(NotificationRequest(existing, command.StoreId), ct);
+            webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(existing, command.StoreId));
+        }
+        await repository.Save(ct);
+        var resource = Resource(existing);
+        await AlertRealtime.PublishUpdated(realtime, logger, command.StoreId, resource, ct);
+        if (escalated)
+        {
+            try { await mediator.Publish(Raised(existing, command.StoreId), ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "[Alerts] Could not announce escalation of alert {AlertId}", existing.Id);
+            }
+        }
+        return new(resource, true, escalated
+            ? $"Your report was attached to open incident {existing.Id}, which is now CRITICAL. Keep away from the equipment."
+            : $"An open report already exists for this equipment; your report was attached to incident {existing.Id}.");
+    }
+
+    private void EnqueueManualReported(Alert alert, string storeId, string category, string description, string? workerCode, string? workerName) =>
+        webhooks.Enqueue(WebhookEvents.AlertManualReported, storeId, new
+        {
+            alert = Raised(alert, storeId), category, description, reportedByWorkerCode = workerCode, reportedByWorkerName = workerName,
+            attachedToExistingIncident = alert.AttachedReportCount > 0, attachedReportCount = alert.AttachedReportCount
+        });
 
     /// <summary>Assigns an unresolved alert of one of the actor's stores to a technician (status ASSIGNED).</summary>
     public async Task<AlertTransitionResult> Handle(AssignAlertCommand command, CancellationToken ct)
@@ -278,7 +330,9 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             requestedByUserId = command.Actor.Value, requestedAtUtc = now
         });
         await repository.Save(ct);
-        return new(storeId, Resource(alert));
+        var resource = Resource(alert);
+        await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        return new(storeId, resource);
     }
 
     /// <summary>Closes the incident (status RESOLVED) with optional resolution notes.</summary>
@@ -293,7 +347,9 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             resolvedByUserId = command.Actor.Value, resolvedAtUtc = now
         });
         await repository.Save(ct);
-        return new(storeId, Resource(alert));
+        var resource = Resource(alert);
+        await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        return new(storeId, resource);
     }
 
     private async Task<(Alert Alert, string StoreId)> RequireForUpdate(UserId actor, string alertId, CancellationToken ct)
@@ -328,5 +384,8 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         a.ReportedByWorkerCode == null ? null : new WorkerResource(a.ReportedByWorkerCode, a.ReportedByWorkerName ?? a.ReportedByWorkerCode),
         a.OnDutyWorkerCode == null ? null : new WorkerResource(a.OnDutyWorkerCode, a.OnDutyWorkerName ?? a.OnDutyWorkerCode),
         a.AssignedTechnicianId, a.AssignedTechnicianName, a.AssignedByUserId, a.AssignedAtUtc, a.ResolvedByUserId, a.ResolvedAtUtc,
-        a.ResolutionNotes, a.Sequence, a.RepeatCount, a.LastDetectedAtUtc);
+        a.ResolutionNotes, a.Sequence, a.RepeatCount, a.LastDetectedAtUtc,
+        (a.AttachedReports ?? []).Select(r => new AttachedReportResource(r.Category, r.Description,
+            r.ReportedByWorkerCode == null ? null : new WorkerResource(r.ReportedByWorkerCode, r.ReportedByWorkerName ?? r.ReportedByWorkerCode),
+            r.ReportedAtUtc)).ToList());
 }

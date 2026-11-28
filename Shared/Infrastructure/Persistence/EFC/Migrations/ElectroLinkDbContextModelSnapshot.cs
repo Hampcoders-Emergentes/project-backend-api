@@ -391,13 +391,18 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("UnlinkedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DeviceId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"UnlinkedAtUtc\" IS NULL");
 
                     b.HasIndex("EquipmentId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"UnlinkedAtUtc\" IS NULL");
 
                     b.ToTable("device_bindings", "store_management");
                 });
@@ -1238,6 +1243,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<double?>("CoordinateY")
                         .HasColumnType("double precision");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<double?>("Height")
                         .HasColumnType("double precision");
 
@@ -1341,6 +1349,10 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<int>("ActiveNonCriticalAlerts")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ClientRequestKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("EquipmentSnapshotsJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -1386,6 +1398,10 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasKey("Id");
 
                     b.HasIndex("StoreId", "RecordedAtUtc");
+
+                    b.HasIndex("StoreId", "WorkerId", "ClientRequestKey")
+                        .IsUnique()
+                        .HasFilter("\"ClientRequestKey\" IS NOT NULL");
 
                     b.ToTable("shift_handover_logs", "store_management");
                 });
@@ -1448,6 +1464,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("LastEdgeSyncAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1483,6 +1502,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<string>("Id")
                         .HasMaxLength(37)
                         .HasColumnType("character varying(37)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1740,6 +1762,43 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .WithMany()
                         .HasForeignKey("BindingId", "ReadingId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("Hampcoders.Electrolink.API.AlertManagement.Domain.AttachedReport", "AttachedReports", b1 =>
+                        {
+                            b1.Property<string>("AlertId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Category")
+                                .IsRequired()
+                                .HasMaxLength(30);
+
+                            b1.Property<string>("Description")
+                                .IsRequired()
+                                .HasMaxLength(1000);
+
+                            b1.Property<DateTime>("ReportedAtUtc");
+
+                            b1.Property<string>("ReportedByWorkerCode")
+                                .HasMaxLength(60);
+
+                            b1.Property<string>("ReportedByWorkerName")
+                                .HasMaxLength(120);
+
+                            b1.HasKey("AlertId", "__synthesizedOrdinal");
+
+                            b1.ToTable("alerts", "alert_management");
+
+                            b1
+                                .ToJson("AttachedReports")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AlertId");
+                        });
+
+                    b.Navigation("AttachedReports");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Infrastructure.StoreAlertSequence", b =>

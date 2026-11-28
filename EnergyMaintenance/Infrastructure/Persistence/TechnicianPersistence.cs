@@ -32,5 +32,11 @@ public sealed class TechnicianRepository(ElectroLinkDbContext context) : ITechni
         context.Set<Technician>().SingleOrDefaultAsync(t => t.StoreId == storeId && t.Id == technicianId, ct);
     public Task<List<Technician>> ListByStore(string storeId, CancellationToken ct) =>
         context.Set<Technician>().Where(t => t.StoreId == storeId).OrderBy(t => t.FullName).ToListAsync(ct);
+    public void Remove(Technician technician) => context.Set<Technician>().Remove(technician);
+    public Task<bool> HasActiveAssignment(string technicianId, CancellationToken ct)
+    {
+        var active = Hampcoders.Electrolink.API.AlertManagement.Domain.AlertStatus.Active.ToArray();
+        return context.Alerts.AsNoTracking().AnyAsync(a => a.AssignedTechnicianId == technicianId && active.Contains(a.Status), ct);
+    }
     public Task Save(CancellationToken ct) => context.SaveChangesAsync(ct);
 }

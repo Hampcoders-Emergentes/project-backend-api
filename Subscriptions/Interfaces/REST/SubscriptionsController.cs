@@ -36,7 +36,18 @@ public class SubscriptionsController(
     {
         var (profileId, denied) = await ResolveProfileAsync();
         if (denied is not null) return denied;
-        var subscription = await queryService.Handle(new GetMySubscriptionQuery(profileId!));
+        Domain.Model.Aggregates.Subscription subscription;
+        try
+        {
+            subscription = await queryService.Handle(new GetMySubscriptionQuery(profileId!));
+        }
+        catch (Domain.Model.Exceptions.SubscriptionNotFoundException)
+        {
+            // The BASIC subscription is created right after profile completion; if that failed (e.g. the payment provider
+            // was down), it is created now, so the client always has a retry path. A provider failure answers 502.
+            var actor = (User)HttpContext.Items["User"]!;
+            subscription = await commandService.Handle(new CreateSubscriptionCommand(actor.Id, ProfileId.From(profileId!)));
+        }
         return Ok(MySubscriptionResourceFromEntityAssembler.ToResource(subscription));
     }
 

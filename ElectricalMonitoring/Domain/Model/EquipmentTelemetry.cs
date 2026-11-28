@@ -13,7 +13,18 @@ public sealed class EquipmentDeviceBinding
     public string DeviceId { get; private set; } = null!;
     public string SerialNumber { get; private set; } = null!;
     public DateTime LinkedAtUtc { get; private set; }
+    /// <summary>
+    ///     When the sensor was unbound; null while the binding is active. Unbound bindings stay for their measurement history,
+    ///     and the equipment and the sensor are free to be bound again (to replace a faulty or decommissioned sensor).
+    /// </summary>
+    public DateTime? UnlinkedAtUtc { get; private set; }
+    public bool IsActive => UnlinkedAtUtc == null;
     private EquipmentDeviceBinding() { }
+    public void Unlink(DateTime nowUtc)
+    {
+        if (UnlinkedAtUtc != null) return;
+        UnlinkedAtUtc = nowUtc;
+    }
     public static EquipmentDeviceBinding Link(string equipmentId, UserId actor, string deviceId, string serial) => new()
     {
         Id = "binding-" + Guid.NewGuid().ToString("N"), EquipmentId = HierarchyValue.Id(equipmentId, "equipment-"),
@@ -41,6 +52,8 @@ public sealed class EquipmentMeasurement
     public float? RelativeHumidityPercent { get; private set; }
     /// <summary>Water detected on the panel surface by a moisture probe; null when the panel has no probe.</summary>
     public bool? PanelSurfaceMoistureDetected { get; private set; }
+    /// <summary>How far a capture time may be ahead of the server clock before the reading is rejected.</summary>
+    public static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromSeconds(10);
     private EquipmentMeasurement() { }
     public static EquipmentMeasurement Capture(EquipmentDeviceBinding binding, string readingId, DateTime capturedAt,
         float voltage, float current, float powerFactor, float frequency, string source, DateTime receivedAt,
@@ -55,7 +68,10 @@ public sealed class EquipmentMeasurement
         if (!Enum.GetNames<EReadingSource>().Contains(source, StringComparer.Ordinal)) throw new ArgumentException("Invalid reading source.");
         if (string.IsNullOrWhiteSpace(readingId) || readingId.Length > 100) throw new ArgumentException("Invalid readingId.");
         var utc = capturedAt.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(capturedAt, DateTimeKind.Utc) : capturedAt.ToUniversalTime();
-        if (utc == DateTime.MinValue || utc > receivedAt) throw new ArgumentException("Invalid capture time.");
+        // A small lead over the server clock is device clock drift (NTP), not a reading from the future. The capture time is
+        // kept as sent, so a resend of the same reading stays identical (idempotent).
+        if (utc == DateTime.MinValue || utc > receivedAt + MaxFutureClockSkew)
+            throw new ArgumentException($"Invalid capture time: it is more than {MaxFutureClockSkew.TotalSeconds:0} seconds ahead of the server clock.");
         // PostgreSQL timestamps retain microseconds; normalize before persistence and replay comparison.
         utc = new DateTime(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
         _ = Reading.Create(ElectricalMonitoring.Domain.Model.ValueObjects.ReadingId.From(readingId), StreamId.From(binding.Id), utc,

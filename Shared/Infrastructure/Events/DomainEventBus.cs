@@ -13,6 +13,8 @@ public sealed class DomainEventBus(IPublisher publisher, ILogger<DomainEventBus>
         _pending.Add(domainEvent);
     }
 
+    public void DiscardPending() => _pending.Clear();
+
     public async Task PublishPendingAsync(CancellationToken ct = default)
     {
         while (_pending.Count > 0)

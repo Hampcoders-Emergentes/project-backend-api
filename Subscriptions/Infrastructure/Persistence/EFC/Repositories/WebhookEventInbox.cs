@@ -2,11 +2,16 @@ using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configura
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Entities;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Repository;
 using Microsoft.EntityFrameworkCore;
+using Hampcoders.Electrolink.API.Shared.Application.Events;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Infrastructure.Persistence.EFC.Repositories;
 
-public class WebhookEventInbox(ElectroLinkDbContext context) : IWebhookEventInbox
+/// <summary>
+///     Processes each Stripe event once, inside one transaction. Domain events raised by the handler (payment failed,
+///     subscription activated...) are published only after that transaction commits, and dropped if it rolls back.
+/// </summary>
+public class WebhookEventInbox(ElectroLinkDbContext context, IDomainEventBus events) : IWebhookEventInbox
 {
     public async Task<bool> ProcessOnceAsync(string eventId, string eventType, Func<Task> handler)
     {
@@ -18,9 +23,18 @@ public class WebhookEventInbox(ElectroLinkDbContext context) : IWebhookEventInbo
         if (inserted == 0)
             return false;
 
-        await handler();
-
-        await transaction.CommitAsync();
+        try
+        {
+            await handler();
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            events.DiscardPending();
+            throw;
+        }
+        // The unit of work defers publication while a transaction is open; the data is durable only now.
+        await events.PublishPendingAsync();
         return true;
     }
 

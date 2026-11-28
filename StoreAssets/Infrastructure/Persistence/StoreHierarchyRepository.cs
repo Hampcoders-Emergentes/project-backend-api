@@ -49,5 +49,9 @@ public sealed class StoreHierarchyRepository(ElectroLinkDbContext context) : ISt
     public void Add(StoreArea area) => context.Areas.Add(area);
     public void Add(ElectricalEquipment equipment) => context.Equipment.Add(equipment);
     public void Update(ElectricalEquipment equipment) => context.Equipment.Update(equipment);
+    public void Update(Store store) => context.Stores.Update(store);
+    public void Update(StoreArea area) => context.Areas.Update(area);
+    public Task<int> CountAreasAsync(string storeId, CancellationToken ct) => context.Areas.CountAsync(a => a.StoreId == storeId, ct);
+    public Task<int> CountEquipmentInAreaAsync(string areaId, CancellationToken ct) => context.Equipment.CountAsync(e => e.AreaId == areaId, ct);
     public async Task SaveAsync(CancellationToken ct) => await context.SaveChangesAsync(ct);
 }

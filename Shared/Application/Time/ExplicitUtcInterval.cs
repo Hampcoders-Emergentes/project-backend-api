@@ -18,12 +18,14 @@ public sealed record ExplicitUtcInterval(DateTime FromUtc, DateTime ToUtc)
     private static DateTime Timestamp(string? value)
     {
         if (value == null || value.Length > 40 || !Regex.IsMatch(value,
-            @"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)))
-            throw new ArgumentException("from and to require an ISO timestamp with explicit offset and at most 6 fractional digits.");
+            @"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)))
+            throw new ArgumentException("from and to require an ISO timestamp with explicit offset and at most 7 fractional digits.");
         var text = value.EndsWith('Z') ? value[..^1] + "+00:00" : value;
-        if (!DateTimeOffset.TryParseExact(text, ["yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFzzz"],
+        if (!DateTimeOffset.TryParseExact(text, ["yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"],
             CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
             throw new ArgumentException("Invalid from or to timestamp.");
-        return parsed.UtcDateTime;
+        // Server timestamps carry 7 digits (.NET ticks) and can be echoed back as they are; storage keeps microseconds.
+        var utc = parsed.UtcDateTime;
+        return new DateTime(utc.Ticks - utc.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
     }
 }

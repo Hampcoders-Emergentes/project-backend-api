@@ -105,6 +105,16 @@ public partial class Profile : BaseAggregateRoot, ICompletable
         RaiseDomainEvent(new ProfileReactivatedEvent(ProfileId, UserId));
     }
     
+    /// <summary>A successful payment lifts the suspension a failed payment caused. No-op for any other status.</summary>
+    /// <returns>True when the profile went back to Active.</returns>
+    public bool RestoreAfterPayment()
+    {
+        if (Status != EProfileStatus.Suspended) return false;
+        Status = EProfileStatus.Active;
+        RaiseDomainEvent(new ProfileReactivatedEvent(ProfileId, UserId));
+        return true;
+    }
+
     public void Suspend()
     {
         EnsureStatus(EProfileStatus.Active);

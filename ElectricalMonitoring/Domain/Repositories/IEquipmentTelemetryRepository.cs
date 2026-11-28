@@ -9,6 +9,8 @@ public interface IEquipmentTelemetryRepository
 {
     Task<EquipmentDeviceBinding?> ByEquipment(string equipmentId, CancellationToken ct);
     Task<EquipmentDeviceBinding?> ByDevice(string deviceId, CancellationToken ct);
+    /// <summary>Active binding of the equipment, tracked for an update (unbind), or null.</summary>
+    Task<EquipmentDeviceBinding?> TrackActiveByEquipment(string equipmentId, CancellationToken ct);
     /// <summary>Persisted thresholds of the equipment (the single source for anomaly evaluation).</summary>
     Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct);
     Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct);

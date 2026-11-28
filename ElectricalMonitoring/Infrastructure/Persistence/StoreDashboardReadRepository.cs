@@ -19,7 +19,7 @@ public sealed class StoreDashboardReadRepository(ElectroLinkDbContext context) :
                                join a in context.Areas.AsNoTracking() on e.AreaId equals a.Id
                                join s in context.Stores.AsNoTracking() on a.StoreId equals s.Id
                                where s.Id == storeId && s.OwnerUserId == actor
-                               from b in context.DeviceBindings.AsNoTracking().Where(b => b.EquipmentId == e.Id).DefaultIfEmpty()
+                               from b in context.DeviceBindings.AsNoTracking().Where(b => b.EquipmentId == e.Id && b.UnlinkedAtUtc == null).DefaultIfEmpty()
                                from d in context.Devices.AsNoTracking().Where(d => b != null && d.Id == b.DeviceId).DefaultIfEmpty()
                                orderby a.Name, e.Name, e.Id
                                select new

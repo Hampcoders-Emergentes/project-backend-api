@@ -1,6 +1,6 @@
 namespace Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 
-public class PaymentProviderException : Exception
+public class PaymentProviderException : Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions.UpstreamServiceException
 {
     public string ProviderName { get; }
     public string? ProviderErrorCode { get; }

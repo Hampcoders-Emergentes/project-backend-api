@@ -1,5 +1,6 @@
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 using Microsoft.Extensions.Configuration;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 
 namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
 
@@ -9,9 +10,9 @@ public class SubscriptionPlanPriceResolver(IConfiguration configuration)
     public string ResolvePriceId(PlanType planType, BillingCycle billingCycle)
     {
         if (planType.IsBasic)
-            throw new InvalidOperationException("Basic plan does not have a Stripe price ID.");
+            throw new FieldValidationException("planType", ErrorCodes.FieldInvalid, "The BASIC plan is free and cannot be bought.", ErrorCodes.PlanNotPurchasable);
         if (planType.IsEnterprise)
-            throw new InvalidOperationException("Enterprise plans are contracted through sales (POST /api/v1/contact-requests).");
+            throw new FieldValidationException("planType", ErrorCodes.FieldInvalid, "Enterprise plans are contracted through sales (POST /api/v1/contact-requests).", ErrorCodes.PlanNotPurchasable);
 
         var cycle = billingCycle.Value switch
         {
@@ -27,7 +28,7 @@ public class SubscriptionPlanPriceResolver(IConfiguration configuration)
     {
         var priceId = configuration[key];
         return string.IsNullOrWhiteSpace(priceId)
-            ? throw new InvalidOperationException($"Stripe price is not configured for key '{key}'.")
+            ? throw new ServiceNotConfiguredException($"Stripe price is not configured for key '{key}'.")
             : priceId;
     }
 }

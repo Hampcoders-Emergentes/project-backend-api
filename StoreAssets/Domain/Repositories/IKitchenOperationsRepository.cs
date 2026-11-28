@@ -20,6 +20,8 @@ public interface IKitchenOperationsRepository
     void Add(ShiftHandoverLog handover);
     /// <summary>Newest first.</summary>
     Task<List<ShiftHandoverLog>> ListHandovers(string storeId, int skip, int take, CancellationToken ct);
+    /// <summary>Handover already recorded by the worker under this client request key (Idempotency-Key), or null.</summary>
+    Task<ShiftHandoverLog?> FindHandoverByClientKey(string storeId, string workerId, string clientRequestKey, CancellationToken ct);
 
     void Add(PanelPauseSession pause);
     /// <summary>Most recent pause of the store (tracked), or null.</summary>

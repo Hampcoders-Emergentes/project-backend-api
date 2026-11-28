@@ -27,7 +27,10 @@ public class NullFileStorageProvider : IFileStorageProvider
             "https://null-storage.local/upload",
             "null_signature",
             DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            "null_api_key"));
+            "null_api_key",
+            folder,
+            allowedFormats is { Count: > 0 } ? string.Join(",", allowedFormats) : null,
+            maxBytes));
     }
 
     public string TransformUrl(string providerId, ImageTransformations transformations)

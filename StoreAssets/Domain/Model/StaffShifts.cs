@@ -71,12 +71,16 @@ public sealed class ShiftHandoverLog
     public DateTime RecordedAtUtc { get; private set; }
     public string RecordedByUserId { get; private set; } = null!;
     public bool ManagerNotified { get; private set; }
+    /// <summary>Idempotency-Key sent by the client; a retry with the same key returns this handover instead of a new one.</summary>
+    public string? ClientRequestKey { get; private set; }
     private ShiftHandoverLog() { }
 
     public static ShiftHandoverLog Record(string storeId, string workerId, string workerName, DateOnly shiftDate,
         string equipmentSnapshotsJson, string gridStatus, int activeCritical, int activeNonCritical, string? notes,
-        string recordedByUserId, DateTime nowUtc)
+        string recordedByUserId, DateTime nowUtc, string? clientRequestKey = null)
     {
+        if (clientRequestKey != null && (string.IsNullOrWhiteSpace(clientRequestKey) || clientRequestKey.Length > 128))
+            throw new ArgumentException("Idempotency-Key must contain between 1 and 128 characters.");
         if (notes != null && notes.Trim().Length > 2000) throw new ArgumentException("notes must contain at most 2000 characters.");
         if (string.IsNullOrWhiteSpace(equipmentSnapshotsJson)) throw new ArgumentException("An equipment snapshot is required.");
         return new()
@@ -85,7 +89,8 @@ public sealed class ShiftHandoverLog
             WorkerId = HierarchyValue.Text(workerId, 60, "workerId"), WorkerName = HierarchyValue.Text(workerName, 120, nameof(workerName)),
             ShiftDate = shiftDate, EquipmentSnapshotsJson = equipmentSnapshotsJson, GridStatus = gridStatus,
             ActiveCriticalAlerts = activeCritical, ActiveNonCriticalAlerts = activeNonCritical,
-            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(), RecordedAtUtc = nowUtc, RecordedByUserId = recordedByUserId
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(), RecordedAtUtc = nowUtc, RecordedByUserId = recordedByUserId,
+            ClientRequestKey = clientRequestKey?.Trim()
         };
     }
 

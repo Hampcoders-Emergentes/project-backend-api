@@ -42,7 +42,14 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
                 var description = await alerts.Describe(dispatch.AlertId, ct) ?? throw new InvalidOperationException("Alert not found.");
                 var message = Compose(description);
                 await channel.DeliverAsync(dispatch.Destination, message with { Details = message.Details! with { StoreId = dispatch.StoreId } }, ct);
-                dispatch.MarkSent(DateTime.UtcNow);
+                if (channel.IsConfigured) dispatch.MarkSent(DateTime.UtcNow);
+                else
+                {
+                    // Log-only adapter: record it honestly and let the next channel of the chain try.
+                    dispatch.MarkSkippedUnconfigured(DateTime.UtcNow);
+                    logger.LogWarning("[Alerts] Dispatch {DispatchId}: {Channel} has no provider configured; skipped", dispatch.Id, dispatch.Channel);
+                    await FallBack(dispatches, dispatch, ct);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -54,6 +54,18 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         var link = EquipmentDeviceBinding.Link(equipmentId, actor, device.DeviceId, device.SerialNumber);
         repository.Add(link); await repository.Save(ct); return Resource(link);
     }
+    /// <summary>
+    ///     Unbinds the sensor from the equipment, whatever the sensor's state (also a decommissioned one), so it can be replaced.
+    ///     The measurement history stays. Both the equipment and the sensor can be bound again afterwards.
+    /// </summary>
+    public async Task Unlink(UserId actor, string storeId, string areaId, string equipmentId, CancellationToken ct)
+    {
+        await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
+        var link = await repository.TrackActiveByEquipment(equipmentId, ct)
+                   ?? throw new StateConflictException("The equipment has no sensor bound.", ErrorCodes.SensorNotBound);
+        link.Unlink(DateTime.UtcNow);
+        await repository.Save(ct);
+    }
     public async Task<DeviceBindingResource> GetBinding(UserId actor, string storeId, string areaId, string equipmentId, CancellationToken ct)
     {
         await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);

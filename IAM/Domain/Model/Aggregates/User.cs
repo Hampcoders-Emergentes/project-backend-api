@@ -51,8 +51,13 @@ public class User : BaseAggregateRoot
         RaiseDomainEvent(new UserAccountSuspendedEvent(Id.Value, reason, DateTime.UtcNow));
     }
 
+    /// <summary>
+    ///     Reactivates the account. For a worker this also clears the PIN lockout and the failed-attempt counter: a manager who
+    ///     reactivates a worker expects them to be able to sign in at once.
+    /// </summary>
     public void Activate()
     {
+        Worker?.ClearLockout();
         if (Status == EUserStatus.Active) return;
         Status = EUserStatus.Active;
         RaiseDomainEvent(new UserAccountActivatedEvent(Id.Value, DateTime.UtcNow));

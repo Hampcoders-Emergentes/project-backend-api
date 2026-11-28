@@ -22,13 +22,16 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             ArgumentException e => (StatusCodes.Status400BadRequest, e.Message, null),
             // Missing or foreign identity claims (ClaimsPrincipalExtensions) and domain access checks.
             PlanLimitExceededException e => (StatusCodes.Status409Conflict, e.Message, null),
+            StateConflictException e => (StatusCodes.Status409Conflict, e.Message, null),
+            ServiceNotConfiguredException => (StatusCodes.Status503ServiceUnavailable, "The service is not configured for this operation.", null),
+            UpstreamServiceException => (StatusCodes.Status502BadGateway, "An external provider failed. Try again later.", null),
             UnauthorizedAccessException e => (StatusCodes.Status403Forbidden, e.Message, null),
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
                 (StatusCodes.Status409Conflict, "The resource was modified by another request. Reload it and try again.", ErrorCodes.StaleState),
             _ => (StatusCodes.Status500InternalServerError, (string?)null, null)
         };
-        // A coded 4xx exception names its own code; 5xx keep the generic one.
-        if (status < 500 && exception is ICodedError coded) errorCode = coded.ErrorCode;
+        // A coded exception names its own code; unexpected 500s keep the generic one.
+        if (status != StatusCodes.Status500InternalServerError && exception is ICodedError coded) errorCode = coded.ErrorCode;
 
         if (status >= 500)
             logger.LogError(exception, "Unhandled exception on {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);

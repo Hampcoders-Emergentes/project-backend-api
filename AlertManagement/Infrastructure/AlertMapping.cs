@@ -32,6 +32,15 @@ public static class AlertMapping
         a.Ignore(x => x.IsCritical); a.Ignore(x => x.IsCriticalLeakage); a.Ignore(x => x.IsActive); a.Ignore(x => x.LastSeenAtUtc);
         // Detections folded into an active alert during the duplicate-alert cooldown.
         a.Property(x => x.RepeatCount).HasDefaultValue(0);
+        // Further staff reports of a manual incident, stored as a JSON array on the alert row.
+        a.OwnsMany(x => x.AttachedReports, r =>
+        {
+            r.ToJson("AttachedReports");
+            r.Property(x => x.Category).HasMaxLength(30);
+            r.Property(x => x.Description).HasMaxLength(1000);
+            r.Property(x => x.ReportedByWorkerCode).HasMaxLength(60);
+            r.Property(x => x.ReportedByWorkerName).HasMaxLength(120);
+        });
         a.HasIndex(x => new { x.Status, x.Severity, x.CreatedAtUtc });
         // Change stream position (GET .../alerts/changes?afterSequence=); 0 for rows last changed before sequencing.
         a.Property(x => x.Sequence).HasDefaultValue(0L);

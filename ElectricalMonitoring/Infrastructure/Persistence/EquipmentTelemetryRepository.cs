@@ -11,8 +11,13 @@ namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Infrastructure.Persist
 
 public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) : IEquipmentTelemetryRepository
 {
-    public Task<EquipmentDeviceBinding?> ByEquipment(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.EquipmentId == id, ct);
-    public Task<EquipmentDeviceBinding?> ByDevice(string id, CancellationToken ct) => context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.DeviceId == id, ct);
+    // Only the active binding counts for ingestion and the live views; unbound rows remain for history joins.
+    public Task<EquipmentDeviceBinding?> ByEquipment(string id, CancellationToken ct) =>
+        context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.EquipmentId == id && b.UnlinkedAtUtc == null, ct);
+    public Task<EquipmentDeviceBinding?> ByDevice(string id, CancellationToken ct) =>
+        context.DeviceBindings.AsNoTracking().SingleOrDefaultAsync(b => b.DeviceId == id && b.UnlinkedAtUtc == null, ct);
+    public Task<EquipmentDeviceBinding?> TrackActiveByEquipment(string id, CancellationToken ct) =>
+        context.DeviceBindings.SingleOrDefaultAsync(b => b.EquipmentId == id && b.UnlinkedAtUtc == null, ct);
     public async Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct) =>
         (await context.Equipment.AsNoTracking().SingleOrDefaultAsync(e => e.Id == equipmentId, ct) ?? throw new HierarchyNotFoundException()).Thresholds;
     public Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct) =>

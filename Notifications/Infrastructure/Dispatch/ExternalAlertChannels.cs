@@ -37,6 +37,8 @@ public sealed class AlertProviderSettings
 public sealed class EmailAlertChannel(IEmailSender email) : IExternalAlertChannel
 {
     public string Channel => "EMAIL";
+    /// <summary>Without Email:Smtp:Host the sender only writes to the log.</summary>
+    public bool IsConfigured => email is not Email.LoggingEmailSender;
     public Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct) =>
         email.SendAsync(new EmailMessage(destination, message.Subject, message.Body), ct);
 }
@@ -48,6 +50,7 @@ public sealed class EmailAlertChannel(IEmailSender email) : IExternalAlertChanne
 public sealed class LoggingSmsAlertChannel(ILogger<LoggingSmsAlertChannel> logger) : IExternalAlertChannel
 {
     public string Channel => "SMS";
+    public bool IsConfigured => false;
     public Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct)
     {
         logger.LogWarning("[Alerts] SMS to {Phone} (no SMS provider configured): {Subject}", Mask(destination), message.Subject);
@@ -104,9 +107,14 @@ public sealed class WebhookAlertChannel(IHttpClientFactory http, IOptions<AlertP
         client.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 1, 60));
         using var request = new HttpRequestMessage(HttpMethod.Post, destination) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        request.Headers.Add(Webhooks.N8nWebhookDispatcher.TimestampHeader, timestamp);
         if (!string.IsNullOrEmpty(options.SigningSecret))
-            request.Headers.Add("X-Electrolink-Signature",
-                "sha256=" + Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(options.SigningSecret), body)).ToLowerInvariant());
+        {
+            request.Headers.Add(Webhooks.N8nWebhookDispatcher.SignatureHeader, Webhooks.N8nWebhookDispatcher.Sign(options.SigningSecret, body));
+            request.Headers.Add(Webhooks.N8nWebhookDispatcher.SignatureV2Header,
+                Webhooks.N8nWebhookDispatcher.SignWithTimestamp(options.SigningSecret, timestamp, body));
+        }
         using var response = await client.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Webhook answered {(int)response.StatusCode}.");
     }

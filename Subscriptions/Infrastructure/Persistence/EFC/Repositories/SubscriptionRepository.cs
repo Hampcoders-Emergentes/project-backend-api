@@ -21,7 +21,7 @@ public class SubscriptionRepository(ElectroLinkDbContext context)
 
     public async Task<Subscription> FindByUserIdOrFailAsync(string userId)
         => await FindByUserIdAsync(userId)
-           ?? throw new ArgumentException($"No subscription found for user {userId}.");
+           ?? throw new Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Exceptions.SubscriptionNotFoundException($"No subscription found for user {userId}.");
 
     public async Task<Subscription?> FindByStripeCustomerIdAsync(string stripeCustomerId)
     {
@@ -32,7 +32,7 @@ public class SubscriptionRepository(ElectroLinkDbContext context)
 
     public async Task<Subscription> FindByStripeCustomerIdOrFailAsync(string stripeCustomerId)
         => await FindByStripeCustomerIdAsync(stripeCustomerId)
-           ?? throw new ArgumentException($"No subscription found for Stripe customer {stripeCustomerId}.");
+           ?? throw new Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Exceptions.SubscriptionNotFoundException($"No subscription found for Stripe customer {stripeCustomerId}.");
 
     public async Task<Subscription?> FindByStripeSubscriptionIdAsync(string stripeSubscriptionId)
     {
@@ -43,7 +43,7 @@ public class SubscriptionRepository(ElectroLinkDbContext context)
 
     public async Task<Subscription> FindByStripeSubscriptionIdOrFailAsync(string stripeSubscriptionId)
         => await FindByStripeSubscriptionIdAsync(stripeSubscriptionId)
-           ?? throw new ArgumentException($"No subscription found for Stripe subscription {stripeSubscriptionId}.");
+           ?? throw new Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Exceptions.SubscriptionNotFoundException($"No subscription found for Stripe subscription {stripeSubscriptionId}.");
 
     public async Task<bool> ExistsByUserIdAsync(UserId userId)
         => await Context.Set<Subscription>().AnyAsync(s => s.UserId == userId);
@@ -57,7 +57,7 @@ public class SubscriptionRepository(ElectroLinkDbContext context)
 
     public async Task<Subscription> FindByProfileIdOrFailAsync(string profileId)
         => await FindByProfileIdAsync(profileId)
-           ?? throw new ArgumentException($"No subscription found for profile {profileId}.");
+           ?? throw new Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Exceptions.SubscriptionNotFoundException($"No subscription found for profile {profileId}.");
 
     public async Task<bool> ExistsByProfileIdAsync(ProfileId profileId)
         => await Context.Set<Subscription>().AnyAsync(s => s.ProfileId == profileId);

@@ -16,7 +16,16 @@ public sealed class Store
     public double LayoutWidth { get; private set; } = DefaultLayoutWidth;
     public double LayoutHeight { get; private set; } = DefaultLayoutHeight;
     public const double DefaultLayoutWidth = 1000, DefaultLayoutHeight = 600;
+    /// <summary>Soft deletion: a deleted store disappears from every query but its history (alerts, readings) is kept.</summary>
+    public DateTime? DeletedAtUtc { get; private set; }
     private Store() { }
+    /// <summary>Renames the store and/or changes its address; a null argument keeps the current value.</summary>
+    public void Update(string? name, string? address)
+    {
+        if (name != null) Name = HierarchyValue.Text(name, 120, nameof(name));
+        if (address != null) Address = HierarchyValue.Text(address, 300, nameof(address));
+    }
+    public void MarkDeleted(DateTime nowUtc) => DeletedAtUtc ??= nowUtc;
     public void ResizeFloorPlan(double width, double height)
     {
         KitchenLayoutPolicy.ValidateCanvas(width, height);
@@ -36,7 +45,10 @@ public sealed class StoreArea
     public string Id { get; private set; } = null!;
     public string StoreId { get; private set; } = null!;
     public string Name { get; private set; } = null!;
+    public DateTime? DeletedAtUtc { get; private set; }
     private StoreArea() { }
+    public void Rename(string name) => Name = HierarchyValue.Text(name, 120, nameof(name));
+    public void MarkDeleted(DateTime nowUtc) => DeletedAtUtc ??= nowUtc;
     public static StoreArea Register(string storeId, string name) => new()
     {
         Id = "area-" + Guid.NewGuid().ToString("N"),
@@ -58,7 +70,10 @@ public sealed class ElectricalEquipment
     public double? Width { get; private set; }
     public double? Height { get; private set; }
     public int? ZIndex { get; private set; }
+    public DateTime? DeletedAtUtc { get; private set; }
     private ElectricalEquipment() { }
+    public void Rename(string name) => Name = HierarchyValue.Text(name, 120, nameof(name));
+    public void MarkDeleted(DateTime nowUtc) => DeletedAtUtc ??= nowUtc;
     public EquipmentPlacement? Placement => CoordinateX is { } x && CoordinateY is { } y && Width is { } w && Height is { } h && ZIndex is { } z
         ? new EquipmentPlacement(x, y, w, h, z) : null;
     public void PlaceOnFloor(EquipmentPlacement placement)

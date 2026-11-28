@@ -79,5 +79,8 @@ public interface ITechnicianRepository
     void Add(Technician technician);
     Task<Technician?> Find(string storeId, string technicianId, CancellationToken ct);
     Task<List<Technician>> ListByStore(string storeId, CancellationToken ct);
+    void Remove(Technician technician);
+    /// <summary>Whether the technician is assigned to an alert that is not resolved.</summary>
+    Task<bool> HasActiveAssignment(string technicianId, CancellationToken ct);
     Task Save(CancellationToken ct);
 }

@@ -3,6 +3,8 @@ using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServ
 using System.Text.Json;
 using Stripe;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Commands;
+using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.Exceptions;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Repository;
 using Hampcoders.Electrolink.API.Subscriptions.Domain.Services;
@@ -63,6 +65,7 @@ public class StripeWebhookController(
                 "invoice.payment_succeeded" => HandleInvoicePaymentSucceededAsync,
                 "invoice.payment_failed" => HandleInvoicePaymentFailedAsync,
                 "customer.subscription.deleted" => HandleCustomerSubscriptionDeletedAsync,
+                "customer.subscription.updated" => HandleCustomerSubscriptionUpdatedAsync,
                 _ => null!
             };
 
@@ -77,6 +80,13 @@ public class StripeWebhookController(
 
             if (!firstDelivery)
                 logger.LogInformation("Ignoring duplicate Stripe event {EventId} ({EventType})", webhookEvent.EventId, webhookEvent.EventType);
+        }
+        catch (Exception ex) when (ex is StateConflictException or SubscriptionNotFoundException)
+        {
+            // The event does not apply to the current state (e.g. a payment failure for a BASIC plan) or to any known
+            // subscription. Retrying cannot change that, so it is acknowledged instead of making Stripe retry for days.
+            logger.LogWarning("Stripe event {EventId} ({EventType}) ignored: {Reason}", webhookEvent.EventId, webhookEvent.EventType, ex.Message);
+            return Ok(new { ignored = true, reason = ex.Message });
         }
         catch (ArgumentException ex)
         {
@@ -139,26 +149,7 @@ public class StripeWebhookController(
         var billingReason = dataObj.TryGetProperty("billing_reason", out var br) ? br.GetString()! : string.Empty;
         var invoiceId = dataObj.TryGetProperty("id", out var id) ? id.GetString()! : string.Empty;
         var customerId = dataObj.TryGetProperty("customer", out var cust) ? cust.GetString()! : null;
-        string? subscriptionId = null;
-        
-        if (dataObj.TryGetProperty("subscription", out var sub) && sub.ValueKind == JsonValueKind.String)
-            subscriptionId = sub.GetString();
-
-        if (string.IsNullOrWhiteSpace(subscriptionId) &&
-            dataObj.TryGetProperty("parent", out var parent) &&
-            parent.TryGetProperty("subscription_details", out var subDetails) &&
-            subDetails.TryGetProperty("subscription", out var parentSub) &&
-            parentSub.ValueKind == JsonValueKind.String)
-        {
-            subscriptionId = parentSub.GetString();
-        }
-        
-        if (dataObj.TryGetProperty("subscription", out var subscriptionElement))
-        {
-            logger.LogInformation(
-                "Stripe subscription property type: {ValueKind}",
-                subscriptionElement.ValueKind);
-        }
+        var subscriptionId = SubscriptionIdOf(dataObj);
         // Stripe amounts are in the currency's minor unit (cents); Money stores them as they are.
         var amountPaid = dataObj.TryGetProperty("amount_paid", out var amt) ? checked((int)amt.GetInt64()) : 0;
         var currency = dataObj.TryGetProperty("currency", out var cur) ? cur.GetString()! : "usd";
@@ -245,7 +236,7 @@ public class StripeWebhookController(
         var root = doc.RootElement;
         var dataObj = root.GetProperty("data").GetProperty("object");
 
-        var subscriptionId = dataObj.TryGetProperty("subscription", out var sub) ? sub.GetString()! : null;
+        var subscriptionId = SubscriptionIdOf(dataObj);
         var invoiceId = dataObj.TryGetProperty("id", out var id) ? id.GetString()! : string.Empty;
         var amountDue = dataObj.TryGetProperty("amount_due", out var amt) ? checked((int)amt.GetInt64()) : 0;
         var currency = dataObj.TryGetProperty("currency", out var cur) ? cur.GetString()! : "usd";
@@ -279,5 +270,54 @@ public class StripeWebhookController(
             StripeSubscriptionId: subscriptionId,
             Reason: reason,
             DegradedAt: DateTime.UtcNow));
+    }
+
+    /// <summary>
+    ///     Billing cycle, current period and cancel-at-period-end changed in Stripe. Newer API versions put the period and
+    ///     the price on the subscription items instead of the subscription itself; both layouts are read.
+    /// </summary>
+    private async Task HandleCustomerSubscriptionUpdatedAsync(WebhookEvent webhookEvent)
+    {
+        using var doc = JsonDocument.Parse(webhookEvent.RawJson);
+        var dataObj = doc.RootElement.GetProperty("data").GetProperty("object");
+        var subscriptionId = dataObj.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+        if (string.IsNullOrWhiteSpace(subscriptionId)) return;
+
+        JsonElement? item = dataObj.TryGetProperty("items", out var items) && items.TryGetProperty("data", out var itemData)
+                            && itemData.ValueKind == JsonValueKind.Array && itemData.GetArrayLength() > 0 ? itemData[0] : null;
+        DateTime? Unix(JsonElement owner, string name) =>
+            owner.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? DateTimeOffset.FromUnixTimeSeconds(v.GetInt64()).UtcDateTime : null;
+        var start = Unix(dataObj, "current_period_start") ?? (item is { } i1 ? Unix(i1, "current_period_start") : null);
+        var end = Unix(dataObj, "current_period_end") ?? (item is { } i2 ? Unix(i2, "current_period_end") : null);
+
+        string? interval = null;
+        if (item is { } i3 && (i3.TryGetProperty("price", out var price) || i3.TryGetProperty("plan", out price))
+            && price.ValueKind == JsonValueKind.Object)
+        {
+            if (price.TryGetProperty("recurring", out var recurring) && recurring.ValueKind == JsonValueKind.Object
+                && recurring.TryGetProperty("interval", out var ri)) interval = ri.GetString();
+            else if (price.TryGetProperty("interval", out var pi)) interval = pi.GetString();
+        }
+        var cycle = interval switch { "month" => "MONTHLY", "year" => "ANNUAL", _ => null };
+        var cancelAtPeriodEnd = dataObj.TryGetProperty("cancel_at_period_end", out var cape) && cape.ValueKind == JsonValueKind.True;
+
+        await commandService.Handle(new SyncStripeSubscriptionCommand(subscriptionId, cycle, start, end, cancelAtPeriodEnd));
+    }
+
+    /// <summary>Invoice subscription id: data.object.subscription (older API versions, string or expanded object) or
+    ///     data.object.parent.subscription_details.subscription (newer API versions).</summary>
+    private static string? SubscriptionIdOf(JsonElement invoice)
+    {
+        static string? IdOf(JsonElement value) => value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Object when value.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String => id.GetString(),
+            _ => null
+        };
+        if (invoice.TryGetProperty("subscription", out var direct) && IdOf(direct) is { Length: > 0 } fromDirect) return fromDirect;
+        if (invoice.TryGetProperty("parent", out var parent) && parent.ValueKind == JsonValueKind.Object
+            && parent.TryGetProperty("subscription_details", out var details) && details.ValueKind == JsonValueKind.Object
+            && details.TryGetProperty("subscription", out var nested) && IdOf(nested) is { Length: > 0 } fromNested) return fromNested;
+        return null;
     }
 }

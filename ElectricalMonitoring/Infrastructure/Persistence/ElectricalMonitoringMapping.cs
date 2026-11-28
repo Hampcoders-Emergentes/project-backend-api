@@ -20,8 +20,10 @@ public static class ElectricalMonitoringMapping
         bindings.Property(b => b.OwnerUserId).HasConversion(id => id.Value, value => UserId.From(value)).HasMaxLength(100).IsRequired();
         bindings.Property(b => b.DeviceId).HasMaxLength(100).IsRequired();
         bindings.Property(b => b.SerialNumber).HasMaxLength(200).IsRequired();
-        bindings.HasIndex(b => b.EquipmentId).IsUnique();
-        bindings.HasIndex(b => b.DeviceId).IsUnique();
+        bindings.Ignore(b => b.IsActive);
+        // One active binding per equipment and per sensor; unbound rows are kept for history.
+        bindings.HasIndex(b => b.EquipmentId).IsUnique().HasFilter("\"UnlinkedAtUtc\" IS NULL");
+        bindings.HasIndex(b => b.DeviceId).IsUnique().HasFilter("\"UnlinkedAtUtc\" IS NULL");
         bindings.HasOne<Device>().WithMany().HasForeignKey(b => b.DeviceId).OnDelete(DeleteBehavior.Restrict);
         bindings.HasOne<ElectricalEquipment>().WithMany().HasForeignKey(b => b.EquipmentId).OnDelete(DeleteBehavior.Restrict);
         var measurements = model.Entity<EquipmentMeasurement>();

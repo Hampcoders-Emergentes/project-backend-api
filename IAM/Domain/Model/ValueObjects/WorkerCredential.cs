@@ -39,6 +39,8 @@ public sealed partial class WorkerCredential
 
     internal void RecordSuccess() { FailedPinAttempts = 0; LockedUntilUtc = null; }
 
+    internal void ClearLockout() => RecordSuccess();
+
     internal void ReplacePin(string pinHash) { PinHash = pinHash; RecordSuccess(); }
 
     internal void Rename(string fullName) => FullName = NormalizeName(fullName);

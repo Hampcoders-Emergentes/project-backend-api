@@ -48,6 +48,8 @@ public class ProfileQueryService(IProfileRepository profileRepository) : IProfil
         {
             EProfileStatus.Active => 100,
             EProfileStatus.Deactivated => 100,
+            // Suspended after a failed payment: the data is complete, only access is restricted until the payment succeeds.
+            EProfileStatus.Suspended => 100,
             EProfileStatus.Incomplete => 50,
             EProfileStatus.Rejected => 0,
             _ => throw new ArgumentOutOfRangeException(nameof(profile.Status), profile.Status, "Invalid profile status")

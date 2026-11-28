@@ -13,6 +13,7 @@ public interface ISubscriptionCommandService
     Task<Subscription> Handle(DegradeSubscriptionCommand command);
     Task<Subscription> Handle(CancelSubscriptionCommand command);
     Task<Subscription> Handle(UpdateBillingCycleCommand command);
+    Task<Subscription> Handle(SyncStripeSubscriptionCommand command);
     Task<CustomerPortalResult> Handle(OpenCustomerPortalCommand command);
 }
 

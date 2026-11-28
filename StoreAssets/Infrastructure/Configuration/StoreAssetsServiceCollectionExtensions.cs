@@ -12,6 +12,8 @@ public static class StoreAssetsServiceCollectionExtensions
     {
         services.AddScoped<IStoreHierarchyRepository, StoreHierarchyRepository>();
         services.AddScoped<StoreHierarchyService>();
+        services.AddScoped<IStoreAssetDependencyPort, StoreAssetDependencyAdapter>();
+        services.AddScoped<StoreAssetLifecycleService>();
         services.AddScoped<EquipmentThresholdService>();
         services.AddScoped<IStoreAccessFacade, StoreAccessFacade>();
         services.AddScoped<IKitchenOperationsRepository, KitchenOperationsRepository>();

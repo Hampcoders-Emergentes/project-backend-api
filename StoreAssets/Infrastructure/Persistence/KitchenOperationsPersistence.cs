@@ -32,6 +32,10 @@ public static class KitchenOperationsMapping
         handovers.Property(x => x.EquipmentSnapshotsJson).HasColumnType("jsonb").IsRequired();
         handovers.Property(x => x.GridStatus).HasMaxLength(20).IsRequired();
         handovers.Property(x => x.Notes).HasMaxLength(2000);
+        // Idempotency-Key of the mobile request: one handover per worker and key, also across server restarts.
+        handovers.Property(x => x.ClientRequestKey).HasMaxLength(128);
+        handovers.HasIndex(x => new { x.StoreId, x.WorkerId, x.ClientRequestKey }).IsUnique()
+            .HasFilter("\"ClientRequestKey\" IS NOT NULL");
         handovers.Property(x => x.RecordedByUserId).HasMaxLength(100).IsRequired();
         handovers.HasIndex(x => new { x.StoreId, x.RecordedAtUtc });
         handovers.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Cascade);
@@ -77,6 +81,9 @@ public sealed class KitchenOperationsRepository(ElectroLinkDbContext context) : 
             .OrderBy(s => s.StartsAtUtc).ThenBy(s => s.Id).ToListAsync(ct);
 
     public void Add(ShiftHandoverLog handover) => context.Set<ShiftHandoverLog>().Add(handover);
+    public Task<ShiftHandoverLog?> FindHandoverByClientKey(string storeId, string workerId, string clientRequestKey, CancellationToken ct) =>
+        context.Set<ShiftHandoverLog>().AsNoTracking()
+            .SingleOrDefaultAsync(h => h.StoreId == storeId && h.WorkerId == workerId && h.ClientRequestKey == clientRequestKey, ct);
     public Task<List<ShiftHandoverLog>> ListHandovers(string storeId, int skip, int take, CancellationToken ct) =>
         context.Set<ShiftHandoverLog>().AsNoTracking().Where(h => h.StoreId == storeId)
             .OrderByDescending(h => h.RecordedAtUtc).ThenBy(h => h.Id).Skip(skip).Take(take).ToListAsync(ct);

@@ -16,8 +16,19 @@ public sealed record ScheduleStaffShiftCommand(UserId Actor, string StoreId, str
 public sealed record ListStaffShiftsQuery(UserId Actor, string StoreId, string? From, string? To);
 public sealed record RemoveStaffShiftCommand(UserId Actor, string StoreId, string ShiftId);
 public sealed record GetOnDutyStaffQuery(UserId Actor, string StoreId);
+/// <param name="ClientRequestKey">Idempotency-Key of the request: a retry with the same key returns the first handover.</param>
 public sealed record RecordShiftHandoverCommand(UserId Actor, string StoreId, string WorkerId, string? WorkerName, DateOnly? ShiftDate,
-    string? Notes);
+    string? Notes, string? ClientRequestKey = null);
+
+/// <param name="Replayed">True when the handover already existed under the same Idempotency-Key (nothing new was recorded).</param>
+public sealed record ShiftHandoverRecordResult(ShiftHandoverResource Handover, bool Replayed);
+
+/// <summary>The Idempotency-Key was already used by this worker for a handover with different content (422).</summary>
+public sealed class IdempotencyKeyReusedException()
+    : Exception("This Idempotency-Key was already used for a different shift handover."), ICodedError
+{
+    public string ErrorCode => ErrorCodes.IdempotencyKeyReused;
+}
 public sealed record ListShiftHandoversQuery(UserId Actor, string StoreId, int Page, int PageSize);
 
 public sealed record StaffShiftResource(string Id, string StoreId, string WorkerCode, string WorkerName, string Role,
@@ -89,11 +100,25 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
     ///     Closes a shift: snapshots the risk and last reading of every equipment, stores the handover with the worker's
     ///     notes and notifies the store manager (email routes and in-app feed).
     /// </summary>
-    public async Task<ShiftHandoverResource> Handle(RecordShiftHandoverCommand command, CancellationToken ct)
+    public async Task<ShiftHandoverResource> Handle(RecordShiftHandoverCommand command, CancellationToken ct) =>
+        (await Record(command, ct)).Handover;
+
+    /// <summary>
+    ///     Records a handover. With a client request key, a retry (same worker, same key) returns the handover recorded the
+    ///     first time, without a second record, notification or n8n event; the same key with different content is refused.
+    /// </summary>
+    public async Task<ShiftHandoverRecordResult> Record(RecordShiftHandoverCommand command, CancellationToken ct)
     {
         var store = await hierarchy.GetStore(command.Actor, command.StoreId, ct);
         var now = DateTime.UtcNow;
         var workerId = (command.WorkerId ?? "").Trim();
+        var clientKey = string.IsNullOrWhiteSpace(command.ClientRequestKey) ? null : command.ClientRequestKey.Trim();
+        if (clientKey != null && await repository.FindHandoverByClientKey(command.StoreId, workerId, clientKey, ct) is { } previous)
+        {
+            var sameNotes = string.Equals(previous.Notes, string.IsNullOrWhiteSpace(command.Notes) ? null : command.Notes.Trim(), StringComparison.Ordinal);
+            if (!sameNotes || (command.ShiftDate is { } date && date != previous.ShiftDate)) throw new IdempotencyKeyReusedException();
+            return new(Resource(previous, JsonSerializer.Deserialize<List<HandoverEquipmentSnapshot>>(previous.EquipmentSnapshotsJson, Json) ?? []), true);
+        }
         var workerName = command.WorkerName?.Trim();
         if (string.IsNullOrEmpty(workerName))
         {
@@ -106,7 +131,8 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
             e.OperationalState, e.LastReading)).ToList();
         var alerts = await liveStatus.ActiveAlerts(command.Actor, command.StoreId, ct);
         var handover = ShiftHandoverLog.Record(command.StoreId, workerId, workerName, command.ShiftDate ?? DateOnly.FromDateTime(now),
-            JsonSerializer.Serialize(snapshots, Json), grid.GridStatus, alerts.Critical, alerts.NonCritical, command.Notes, command.Actor.Value, now);
+            JsonSerializer.Serialize(snapshots, Json), grid.GridStatus, alerts.Critical, alerts.NonCritical, command.Notes, command.Actor.Value, now,
+            clientKey);
         repository.Add(handover);
         webhooks.Enqueue(WebhookEvents.ShiftHandoverLogged, command.StoreId, new
         {
@@ -125,7 +151,7 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
             await repository.Save(ct);
             resource = resource with { ManagerNotified = true };
         }
-        return resource;
+        return new(resource, false);
     }
 
     public async Task<HierarchyPage<ShiftHandoverResource>> Handle(ListShiftHandoversQuery query, CancellationToken ct)

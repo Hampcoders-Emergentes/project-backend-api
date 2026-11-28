@@ -14,13 +14,17 @@ public sealed class WebhookDeliveryException(string message, int? statusCode = n
 
 /// <summary>
 ///     Posts one outbox row to its n8n endpoint. Headers: X-Electrolink-Event, X-Electrolink-Delivery,
-///     X-Electrolink-Timestamp (unix seconds) and X-Electrolink-Signature: sha256=hex(HMAC_SHA256(secret, body)).
-///     Redirects are not followed; any non-2xx answer is a failed attempt.
+///     X-Electrolink-Timestamp (unix seconds), X-Electrolink-Signature: sha256=hex(HMAC_SHA256(secret, body)) and
+///     X-Electrolink-Signature-V2: sha256=hex(HMAC_SHA256(secret, "{timestamp}.{body}")). The V2 signature also covers the
+///     timestamp, so a receiver can reject replays of an old delivery. Redirects are not followed; any non-2xx answer is a
+///     failed attempt.
 /// </summary>
 public sealed class N8nWebhookDispatcher(IHttpClientFactory http, IOptions<N8nSettings> settings)
 {
     public const string ClientName = "n8n";
     public const string SignatureHeader = "X-Electrolink-Signature";
+    public const string SignatureV2Header = "X-Electrolink-Signature-V2";
+    public const string TimestampHeader = "X-Electrolink-Timestamp";
 
     public async Task<int> SendAsync(WebhookDelivery delivery, CancellationToken ct)
     {
@@ -32,8 +36,13 @@ public sealed class N8nWebhookDispatcher(IHttpClientFactory http, IOptions<N8nSe
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
         request.Headers.Add("X-Electrolink-Event", delivery.EventName);
         request.Headers.Add("X-Electrolink-Delivery", delivery.Id);
-        request.Headers.Add("X-Electrolink-Timestamp", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
-        if (!string.IsNullOrEmpty(options.SigningSecret)) request.Headers.Add(SignatureHeader, Sign(options.SigningSecret, body));
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        request.Headers.Add(TimestampHeader, timestamp);
+        if (!string.IsNullOrEmpty(options.SigningSecret))
+        {
+            request.Headers.Add(SignatureHeader, Sign(options.SigningSecret, body));
+            request.Headers.Add(SignatureV2Header, SignWithTimestamp(options.SigningSecret, timestamp, body));
+        }
         var client = http.CreateClient(ClientName);
         client.Timeout = TimeSpan.FromSeconds(Math.Clamp(options.TimeoutSeconds, 1, 60));
         using var response = await client.SendAsync(request, ct);
@@ -44,4 +53,14 @@ public sealed class N8nWebhookDispatcher(IHttpClientFactory http, IOptions<N8nSe
 
     public static string Sign(string secret, byte[] body) =>
         "sha256=" + Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body)).ToLowerInvariant();
+
+    /// <summary>sha256=hex(HMAC_SHA256(secret, UTF8(timestamp) + "." + body)).</summary>
+    public static string SignWithTimestamp(string secret, string timestamp, byte[] body)
+    {
+        var signed = new byte[timestamp.Length + 1 + body.Length];
+        Encoding.UTF8.GetBytes(timestamp, signed);
+        signed[timestamp.Length] = (byte)'.';
+        body.CopyTo(signed, timestamp.Length + 1);
+        return Sign(secret, signed);
+    }
 }

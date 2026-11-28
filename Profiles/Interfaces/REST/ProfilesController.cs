@@ -9,6 +9,9 @@ using Hampcoders.Electrolink.API.Profiles.Domain.Services;
 using Hampcoders.Electrolink.API.Profiles.Infrastructure.Interfaces.ASP.Configuration.Extensions.Filters;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Profiles.Interfaces.REST.Transform;
+using Hampcoders.Electrolink.API.Profiles.Domain.Model.ValueObjects;
+using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
 using Microsoft.AspNetCore.Mvc;
 namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST;
 
@@ -76,10 +79,25 @@ public class ProfilesController(
     [HttpPost("me/picture")]
     [ApiDocOperation(Summary = "Upload profile picture", OperationId = "UploadProfilePicture")]
     [ProducesResponseType(typeof(MyProfileResource), StatusCodes.Status200OK)]
-    public async Task<IActionResult> UploadProfilePicture(IFormFile file)
+    public async Task<IActionResult> UploadProfilePicture(IFormFile? file)
     {
         var profileId = await GetProfileIdAsync();
         if (profileId is null) return NotFound(new { message = "Profile not found." });
+
+        // Validated before anything is sent to the storage provider.
+        if (file is null || file.Length == 0)
+            return BadRequest(ErrorBodies.Field("A non-empty image is required in the multipart field 'file'.", ErrorCodes.ValidationFailed,
+                "file", ErrorCodes.FieldRequired));
+        if (file.Length > ProfilePhotoPolicy.MaxBytes)
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, ErrorBodies.Field(
+                $"The image must be at most {ProfilePhotoPolicy.MaxBytes / (1024 * 1024)} MB.", ErrorCodes.PayloadTooLarge, "file", "TOO_LARGE"));
+        var header = new byte[12];
+        int read;
+        await using (var probe = file.OpenReadStream()) read = await probe.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+        var sniffed = ProfilePhotoPolicy.SniffFormat(header.AsSpan(0, read));
+        if (sniffed is null || !ProfilePhotoPolicy.IsAllowedFormat(Path.GetExtension(file.FileName)))
+            return BadRequest(ErrorBodies.Field("The image must be a JPEG, PNG or WebP file (.jpg, .jpeg, .png, .webp).",
+                ErrorCodes.ValidationFailed, "file", "UNSUPPORTED_FORMAT"));
 
         using var stream = file.OpenReadStream();
         var fileName = $"{profileId}-{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
@@ -139,7 +157,11 @@ public class ProfilesController(
         return Ok(new SignedUploadUrlResource(
             signedData.Url,
             signedData.Signature,
-            signedData.Timestamp));
+            signedData.Timestamp,
+            signedData.ApiKey,
+            signedData.Folder,
+            signedData.AllowedFormats,
+            signedData.MaxBytes));
     }
 
     // PUT api/v1/profiles/me/photo
@@ -151,6 +173,11 @@ public class ProfilesController(
     {
         var profileId = await GetProfileIdAsync();
         if (profileId is null) return NotFound(new { message = "Profile not found." });
+        if (!ProfilePhotoPolicy.IsAllowedFormat(resource.Format))
+            return BadRequest(ErrorBodies.Field("format must be jpg, jpeg, png or webp.", ErrorCodes.ValidationFailed, "format", "UNSUPPORTED_FORMAT"));
+        if (resource.SizeBytes <= 0 || resource.SizeBytes > ProfilePhotoPolicy.MaxBytes)
+            return BadRequest(ErrorBodies.Field($"sizeBytes must be between 1 and {ProfilePhotoPolicy.MaxBytes}.", ErrorCodes.ValidationFailed,
+                "sizeBytes", ErrorCodes.FieldOutOfRange));
 
         var command = UpdateProfilePhotoCommandFromResourceAssembler
             .ToCommandFromResource(profileId, UserId, resource);

@@ -14,7 +14,7 @@ public class StoreAlertHistoryFacadeTests
     public async Task History_WithStoredAlert_MapsAlertWithAreaAndEquipmentNames()
     {
         // Arrange
-        var alert = Alert.ReportManually("equipment-1", Ids.Actor, "sparks", "Sparks near the oven", null, From.AddHours(2));
+        var alert = Alert.ReportManually("equipment-1", Ids.Actor, "abnormal_noise", "Rattling near the oven", null, From.AddHours(2));
         _alerts.Returns(nameof(IAlertRepository.History), new List<StoreAlertRecord> { new(alert, "Kitchen", "Oven") });
         var sut = new StoreAlertHistoryFacade(_alerts.Object);
 

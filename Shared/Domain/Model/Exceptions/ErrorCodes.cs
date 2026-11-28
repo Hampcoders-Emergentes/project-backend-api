@@ -47,6 +47,22 @@ public static class ErrorCodes
     public const string WorkerAlreadyRegistered = "WORKER_ALREADY_REGISTERED";
     public const string AccountLocked = "ACCOUNT_LOCKED";
     public const string PlanLimitReached = "PLAN_LIMIT_REACHED";
+    /// <summary>The subscription's current plan or status does not allow the operation (409).</summary>
+    public const string SubscriptionStateConflict = "SUBSCRIPTION_STATE_CONFLICT";
+    /// <summary>The requested plan cannot be bought online (BASIC is free, ENTERPRISE goes through sales) (400).</summary>
+    public const string PlanNotPurchasable = "PLAN_NOT_PURCHASABLE";
+    /// <summary>The resource still has active critical alerts (409).</summary>
+    public const string ActiveCriticalAlerts = "ACTIVE_CRITICAL_ALERTS";
+    /// <summary>The resource still has dependent resources that must be removed first (409).</summary>
+    public const string HasDependents = "HAS_DEPENDENTS";
+    /// <summary>The equipment still has a sensor bound; unbind it first (409).</summary>
+    public const string SensorBound = "SENSOR_BOUND";
+    /// <summary>The equipment has no sensor bound (409).</summary>
+    public const string SensorNotBound = "SENSOR_NOT_BOUND";
+    /// <summary>The technician is assigned to an unresolved alert (409).</summary>
+    public const string TechnicianAssigned = "TECHNICIAN_ASSIGNED";
+    /// <summary>The Idempotency-Key was already used with a different request (422).</summary>
+    public const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
 
     /// <summary>Default code for an HTTP status.</summary>
     public static string ForStatus(int status) => status switch

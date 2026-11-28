@@ -1,7 +1,12 @@
 namespace Hampcoders.Electrolink.API.Shared.Infrastructure;
 
 public record FileUploadResult(string PublicUrl, string ProviderId, string Format, long SizeBytes);
-public record SignedUploadData(string Url, string Signature, long Timestamp, string ApiKey);
+/// <summary>
+///     Everything a client needs for a direct signed upload. <see cref="Folder"/> and <see cref="AllowedFormats"/> are part of
+///     the signature and must be sent exactly as returned; <see cref="MaxBytes"/> is a client-side limit, not a signed parameter.
+/// </summary>
+public record SignedUploadData(string Url, string Signature, long Timestamp, string ApiKey, string Folder = "",
+    string? AllowedFormats = null, long? MaxBytes = null);
 
 public enum CropMode { Fill, Fit, Limit, Pad, Scale, Thumb }
 

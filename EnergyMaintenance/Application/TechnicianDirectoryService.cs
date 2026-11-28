@@ -54,6 +54,17 @@ public sealed class TechnicianDirectoryService(IStoreAccessFacade stores, ITechn
         return Resource(t);
     }
 
+    /// <summary>Removes the technician from the directory; refused while they are assigned to an unresolved alert.</summary>
+    public async Task Delete(UserId actor, string storeId, string technicianId, CancellationToken ct)
+    {
+        var t = await Require(actor, storeId, technicianId, ct);
+        if (await repository.HasActiveAssignment(t.Id, ct))
+            throw new StateConflictException("The technician is assigned to an unresolved alert; reassign or resolve it first.",
+                ErrorCodes.TechnicianAssigned);
+        repository.Remove(t);
+        await repository.Save(ct);
+    }
+
     private async Task<Technician> Require(UserId actor, string storeId, string technicianId, CancellationToken ct)
     {
         await stores.RequireStore(actor, storeId, ct);

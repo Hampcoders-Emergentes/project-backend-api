@@ -90,20 +90,20 @@ public class CloudinaryFileStorageProvider : IFileStorageProvider
         try
         {
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            // Only real Cloudinary upload parameters are signed; the client must send these same values (plus api_key and
+            // the file). The size limit is not an upload parameter, so it is returned for the client to enforce.
+            var formats = allowedFormats is { Count: > 0 } ? string.Join(",", allowedFormats) : null;
             var parameters = new SortedDictionary<string, object>
             {
                 ["timestamp"] = timestamp,
                 ["folder"] = folder
             };
-            if (allowedFormats is { Count: > 0 })
-                parameters["allowed_formats"] = string.Join(",", allowedFormats);
-            if (maxBytes.HasValue)
-                parameters["max_bytes"] = maxBytes.Value;
+            if (formats != null) parameters["allowed_formats"] = formats;
 
             var signature = _cloudinary.Api.SignParameters(parameters);
-            var uploadUrl = $"https://api.cloudinary.com/v1_1/{_settings.CloudName}/auto/upload";
+            var uploadUrl = $"https://api.cloudinary.com/v1_1/{_settings.CloudName}/image/upload";
 
-            return Task.FromResult(new SignedUploadData(uploadUrl, signature, timestamp, _settings.ApiKey));
+            return Task.FromResult(new SignedUploadData(uploadUrl, signature, timestamp, _settings.ApiKey, folder, formats, maxBytes));
         }
         catch (Exception ex) when (ex is not FileStorageProviderException)
         {
