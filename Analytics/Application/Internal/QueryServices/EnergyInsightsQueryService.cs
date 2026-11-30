@@ -25,7 +25,7 @@ public sealed record ConsumptionComparisonResource(string StoreId, string Curren
     double? AverageDailyKwhChangePercent, IReadOnlyList<EquipmentComparisonResource> Equipment,
     string DataQuality, int SampleCount, int MinimumSamples);
 
-/// <summary>Consumption and cost of two periods compared (US25).</summary>
+/// <summary>Consumption and cost of two periods compared.</summary>
 public sealed class EnergyInsightsQueryService(IStoreMeasurementPort measurements, IUtilityRateProvider rates)
 {
     public async Task<ConsumptionComparisonResource> Handle(CompareConsumptionPeriodsQuery query, CancellationToken ct)

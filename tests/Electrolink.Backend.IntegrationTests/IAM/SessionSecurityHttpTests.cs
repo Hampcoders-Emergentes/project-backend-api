@@ -6,7 +6,7 @@ using static Electrolink.Backend.IntegrationTests.Infrastructure.ApiScenarios;
 
 namespace Electrolink.Backend.IntegrationTests.IAM;
 
-/// <summary>US37 S3 manager lockout, uniform sign-in errors and TS05 logout / session revocation.</summary>
+/// <summary>Manager lockout, uniform sign-in errors and logout / session revocation.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class SessionSecurityHttpTests(ElectroLinkApiFactory factory)
 {

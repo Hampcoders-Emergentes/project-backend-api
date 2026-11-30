@@ -24,13 +24,13 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<ExternalIamService>();
         builder.Services.AddScoped<DomainExceptionFilter>();
 
-        // Manager compliance signature (US40)
+        // Manager compliance signature
         builder.Services.AddScoped<IComplianceSignatureRepository, ComplianceSignatureRepository>();
         builder.Services.AddSingleton<ISignatureImageReader, Hampcoders.Electrolink.API.Profiles.Infrastructure.Imaging.PngSignatureImageReader>();
         builder.Services.AddScoped<ComplianceSignatureService>();
         builder.Services.AddScoped<IComplianceSignatureFacade, ComplianceSignatureFacade>();
 
-        // Preferred alert channels (US36)
+        // Preferred alert channels
         builder.Services.AddScoped<Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates.IChannelPreferenceRepository, ChannelPreferenceRepository>();
         builder.Services.AddScoped<IChannelPreferenceFacade, ChannelPreferenceFacade>();
     }

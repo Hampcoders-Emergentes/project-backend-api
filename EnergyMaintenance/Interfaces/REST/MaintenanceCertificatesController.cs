@@ -20,7 +20,7 @@ public sealed record RegisterCertificateResource(
     DateTimeOffset ExpiresAt,
     [StringLength(500)] string? DocumentFileUrl);
 
-/// <summary>Maintenance certificates issued by external technicians (US32) and their expirations (US34).</summary>
+/// <summary>Maintenance certificates issued by external technicians and their expirations.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}")]
 [Produces("application/json")]

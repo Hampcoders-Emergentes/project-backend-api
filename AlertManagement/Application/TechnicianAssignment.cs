@@ -2,7 +2,7 @@ using Hampcoders.Electrolink.API.EnergyMaintenance.Interfaces.ACL;
 
 namespace Hampcoders.Electrolink.API.AlertManagement.Application;
 
-/// <summary>US20 S2: the selected technician is unavailable; the alert stays in its current (pending) status.</summary>
+/// <summary>The selected technician is unavailable; the alert stays in its current (pending) status.</summary>
 public sealed class TechnicianUnavailableException(string technicianId, IReadOnlyList<TechnicianContact> alternatives)
     : Exception("The selected technician is unavailable. Choose one of the suggested alternatives.")
 {
@@ -10,7 +10,7 @@ public sealed class TechnicianUnavailableException(string technicianId, IReadOnl
     public IReadOnlyList<TechnicianContact> Alternatives { get; } = alternatives;
 }
 
-/// <summary>US20 S3: the alert was already resolved; the attempt is linked to the existing case.</summary>
+/// <summary>The alert was already resolved; the attempt is linked to the existing case.</summary>
 public sealed class AlertAlreadyResolvedException(string alertId, DateTime? resolvedAtUtc)
     : Exception("The alert is already resolved.")
 {

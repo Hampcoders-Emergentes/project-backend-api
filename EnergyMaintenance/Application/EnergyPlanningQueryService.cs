@@ -42,7 +42,7 @@ public sealed record MaintenancePredictionsResource(string StoreId, DateTime Fro
     int AnalysedEquipment, IReadOnlyList<string> InsufficientDataEquipmentIds, IReadOnlyList<MaintenancePredictionResource> Predictions,
     string DataQuality, int SampleCount, int MinimumSamples, IReadOnlyList<EquipmentDataQualityResource> EquipmentDataQuality);
 
-/// <summary>Off-hours consumption (US26), monthly budget tracking (US29) and predictive maintenance (US22) of a store.</summary>
+/// <summary>Off-hours consumption, monthly budget tracking and predictive maintenance of a store.</summary>
 public sealed class EnergyPlanningQueryService(IEnergyMeasurementPort measurements, IUtilityRateProvider rates, IEnergyPlanningRepository planning)
 {
     public const int MaxEpisodes = 200;

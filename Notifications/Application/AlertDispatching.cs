@@ -12,7 +12,7 @@ public interface IAlertRoutingPolicyPort
     Task<IReadOnlyList<AlertRoute>> RoutesFor(string storeId, string severity, CancellationToken ct);
 }
 
-/// <summary>Outbound port: channel order (primary first) of the store owner's preference, or the default order (US36).</summary>
+/// <summary>Outbound port: channel order (primary first) of the store owner's preference, or the default order.</summary>
 public interface IChannelOrderPort
 {
     Task<IReadOnlyList<string>> OrderFor(string storeId, CancellationToken ct);
@@ -61,7 +61,7 @@ public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispa
         var storeId = alert.StoreId;
         var routes = (await routing.RoutesFor(storeId, alert.Severity, ct))
             .Where(r => r.Channel != DashboardPush && !string.IsNullOrEmpty(r.Destination)).ToList();
-        // US36/US17: routes are tiered by the owner's channel order; only the primary tier is delivered at once.
+        // Routes are tiered by the owner's channel order; only the primary tier is delivered at once.
         var order = await channelOrder.OrderFor(storeId, ct);
         var present = order.Where(c => routes.Any(r => r.Channel == c)).ToList();
         int TierOf(string channel) { var i = present.IndexOf(channel); return i < 0 ? present.Count : i; }

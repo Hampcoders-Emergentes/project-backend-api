@@ -43,8 +43,8 @@ public sealed record OhsReportResource(string ReportId, string StoreId, string F
     DateTime ToUtc, DateTime GeneratedAtUtc, double ComplianceScore, bool IsSigned, string DownloadUrl);
 
 /// <summary>
-///     Regulatory compliance analytics of a store: weekly electrical checklists (US31), compliance score (US33) and the
-///     official, signed OHS dossier (US30, TS04).
+///     Regulatory compliance analytics of a store: weekly electrical checklists, compliance score and the
+///     official, signed OHS dossier.
 /// </summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}")]
@@ -102,7 +102,7 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
             var interval = body?.From == null && body?.To == null
                 ? new ExplicitUtcInterval(now.AddDays(-90), now)
                 : ExplicitUtcInterval.Parse(body.From, body.To, 366);
-            // TS04 S3: generation is bounded; a timeout answers 503 (retryable) instead of holding the request.
+            // Generation is bounded; a timeout answers 503 (retryable) instead of holding the request.
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
             timeout.CancelAfter(GenerationTimeout);
             try

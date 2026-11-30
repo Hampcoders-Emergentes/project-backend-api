@@ -18,8 +18,8 @@ public sealed class EnergyEvaluationSettings
 }
 
 /// <summary>
-///     Scheduled evaluations that publish automation events (n8n): budget threshold (US29, energy.budget.threshold_reached),
-///     off-hours consumption (US26, energy.offhours.detected) and predictive maintenance (US22, maintenance.recommended).
+///     Scheduled evaluations that publish automation events (n8n): budget threshold (energy.budget.threshold_reached),
+///     off-hours consumption (energy.offhours.detected) and predictive maintenance (maintenance.recommended).
 ///     Each finding is emitted once per period (month and status, day, ISO week) thanks to <see cref="EvaluationNotice"/>.
 /// </summary>
 public sealed class EnergyEvaluationService(IStoreAccessFacade stores, EnergyPlanningQueryService queries,

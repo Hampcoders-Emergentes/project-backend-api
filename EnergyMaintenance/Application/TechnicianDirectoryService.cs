@@ -11,7 +11,7 @@ public sealed record TechnicianInput(string FullName, string Specialty, string? 
 public sealed record TechnicianResource(string Id, string StoreId, string FullName, string Specialty, string? Phone, string? Email,
     string? Company, string? CertificationNumber, DateOnly? CertificationExpiresOn, bool IsCertified, bool IsAvailable, DateTime UpdatedAtUtc);
 
-/// <summary>External technician directory of a store (US20): contacts, specialty, certification and availability.</summary>
+/// <summary>External technician directory of a store: contacts, specialty, certification and availability.</summary>
 public sealed class TechnicianDirectoryService(IStoreAccessFacade stores, ITechnicianRepository repository)
 {
     public const int MaxTechniciansPerStore = 200;

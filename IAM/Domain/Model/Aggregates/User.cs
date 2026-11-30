@@ -15,7 +15,7 @@ public class User : BaseAggregateRoot
     public PasswordResetToken? PasswordResetToken { get; private set; }
     /// <summary>Set only for workers (role WORKER): their DNI + PIN credential and store.</summary>
     public WorkerCredential? Worker { get; private set; }
-    /// <summary>Consecutive wrong passwords on the email + password sign-in (US37 S3). Workers use their PIN counter instead.</summary>
+    /// <summary>Consecutive wrong passwords on the email + password sign-in. Workers use their PIN counter instead.</summary>
     public int FailedSignInAttempts { get; private set; }
     /// <summary>While in the future, email + password sign-in is refused (423), even with the right password.</summary>
     public DateTime? SignInLockedUntilUtc { get; private set; }
@@ -55,7 +55,7 @@ public class User : BaseAggregateRoot
     public bool IsSignInLocked(DateTime nowUtc) => SignInLockedUntilUtc != null && SignInLockedUntilUtc > nowUtc;
 
     /// <summary>
-    ///     Applies the outcome of a password check (US37): success resets the counter; the 5th consecutive failure locks
+    ///     Applies the outcome of a password check: success resets the counter; the 5th consecutive failure locks
     ///     sign-in for 15 minutes. A locked account is refused before the password matters.
     /// </summary>
     /// <exception cref="Exceptions.AccountLockedException">The account is (or just became) locked.</exception>
@@ -116,7 +116,7 @@ public class User : BaseAggregateRoot
 
         PasswordHash = HashedPassword.FromHash(newPasswordHash);
         PasswordResetToken = null;
-        // The recovery path of US37 S3: proving control of the mailbox ends the lockout.
+        // The recovery path: proving control of the mailbox ends the lockout.
         ClearSignInLockout();
         RaiseDomainEvent(new PasswordResetEvent(Id.Value, DateTime.UtcNow));
     }
@@ -125,7 +125,7 @@ public class User : BaseAggregateRoot
     public static Email WorkerEmail(string dni) => Email.From($"worker-{WorkerCredential.NormalizeDni(dni)}@workers.electrolink.invalid");
 
     /// <summary>
-    ///     Provisions a store worker (US35). The password hash must be unusable (random): workers authenticate only with
+    ///     Provisions a store worker. The password hash must be unusable (random): workers authenticate only with
     ///     their DNI and PIN. No profile is created for workers.
     /// </summary>
     public static User ProvisionWorker(string dni, string fullName, string storeId, string pinHash, HashedPassword unusablePassword,

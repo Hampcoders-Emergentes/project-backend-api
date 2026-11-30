@@ -24,7 +24,7 @@ public sealed record DeviceReadingResource(
     [Range(0, 100)] float? RelativeHumidityPercent = null,
     bool? PanelSurfaceMoistureDetected = null);
 
-/// <summary>Readings buffered by the device during a connection loss, replayed after reconnection (TS03).</summary>
+/// <summary>Readings buffered by the device during a connection loss, replayed after reconnection.</summary>
 public sealed record DeviceReadingsBatchResource(
     [Required, MinLength(1), MaxLength(DeviceReadingsBatchResource.MaxReadings)] IReadOnlyList<DeviceReadingResource> Readings)
 {

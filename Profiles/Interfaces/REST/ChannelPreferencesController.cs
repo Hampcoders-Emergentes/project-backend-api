@@ -9,11 +9,11 @@ namespace Hampcoders.Electrolink.API.Profiles.Interfaces.REST;
 
 public sealed record UpdateChannelPreferencesResource(string PrimaryChannel, IReadOnlyList<string>? FallbackChannels);
 
-/// <param name="IsConfigured">US36 S3: false while the default order is used; AvailableChannels lists the options.</param>
+/// <param name="IsConfigured">False while the default order is used; AvailableChannels lists the options.</param>
 public sealed record ChannelPreferencesResource(bool IsConfigured, string PrimaryChannel, IReadOnlyList<string> FallbackChannels,
     IReadOnlyList<string> AvailableChannels, DateTime? UpdatedAtUtc);
 
-/// <summary>Preferred alert channels of the signed-in manager (US36). Critical alerts follow primary, then fallbacks in order.</summary>
+/// <summary>Preferred alert channels of the signed-in manager. Critical alerts follow primary, then fallbacks in order.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/profiles/me/notification-channels")]
 [Produces("application/json")]

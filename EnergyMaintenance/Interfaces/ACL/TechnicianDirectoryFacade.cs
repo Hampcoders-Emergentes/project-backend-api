@@ -5,7 +5,7 @@ namespace Hampcoders.Electrolink.API.EnergyMaintenance.Interfaces.ACL;
 public sealed record TechnicianContact(string TechnicianId, string FullName, string Specialty, string? Phone, string? Email,
     string? Company, bool IsCertified, bool IsAvailable);
 
-/// <summary>Public ACL of Energy &amp; Maintenance: technician lookup and alternatives for alert assignment (US20).</summary>
+/// <summary>Public ACL of Energy &amp; Maintenance: technician lookup and alternatives for alert assignment.</summary>
 public interface ITechnicianDirectoryFacade
 {
     /// <summary>The technician of the store's directory, or null.</summary>

@@ -21,7 +21,7 @@ public sealed record ChecklistTemplateResource(IReadOnlyList<ChecklistItemDefini
 /// <summary>The record conflicts with an existing one (submitted checklist).</summary>
 public sealed class ComplianceConflictException(string message) : Exception(message);
 
-/// <summary>Weekly electrical safety checklists of a store (US31).</summary>
+/// <summary>Weekly electrical safety checklists of a store.</summary>
 public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository)
 {
     public static ChecklistTemplateResource Template() => new(SafetyChecklistCatalog.Items, ChecklistItemResult.All);

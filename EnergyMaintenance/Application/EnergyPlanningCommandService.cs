@@ -20,7 +20,7 @@ public sealed record SetStoreEnergyBudgetCommand(UserId Actor, string StoreId, i
 public sealed record StoreEnergyBudgetResource(string StoreId, int Year, int Month, double TargetKWh, double AlertThresholdPercentage,
     DateTime UpdatedAtUtc);
 
-/// <summary>Energy planning configuration of a store: opening hours and monthly consumption budgets (US29).</summary>
+/// <summary>Energy planning configuration of a store: opening hours and monthly consumption budgets.</summary>
 public sealed class EnergyPlanningCommandService(IEnergyMeasurementPort stores, IEnergyPlanningRepository repository, IUtilityRateProvider rates)
 {
     private static readonly string[] Days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];

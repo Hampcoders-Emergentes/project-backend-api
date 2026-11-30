@@ -20,7 +20,7 @@ public sealed record ComplianceScoreResource(string StoreId, double Score, strin
 public sealed record OhsReportMetadata(string ReportId, string StoreId, string FileName, string ContentType, long SizeBytes, DateTime FromUtc,
     DateTime ToUtc, DateTime GeneratedAtUtc, double ComplianceScore, bool IsSigned);
 
-/// <summary>Compliance score (US33) and the official, signed OHS dossier (US30, TS04) of a store.</summary>
+/// <summary>Compliance score and the official, signed OHS dossier of a store.</summary>
 public sealed class ComplianceAssessmentService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository, IComplianceAlertPort alerts,
     ICertificateStatusPort certificates, IComplianceSignaturePort signatures, IOhsReportGenerator generator,
     IWebhookEventPublisher webhooks)

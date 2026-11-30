@@ -22,7 +22,7 @@ public sealed record SetOpeningHoursResource([Required, MaxLength(7)] IReadOnlyL
 public sealed record SetEnergyBudgetResource([Range(2000, 2100)] int Year, [Range(1, 12)] int Month,
     [Range(0.001, 100_000_000)] double TargetKWh, [Range(1, 100)] double AlertThresholdPercentage = 80);
 
-/// <summary>Energy planning of a store: opening hours, monthly budget (US29), off-hours consumption (US26) and predictive maintenance (US22).</summary>
+/// <summary>Energy planning of a store: opening hours, monthly budget, off-hours consumption and predictive maintenance.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}")]
 [Produces(MediaTypeNames.Application.Json)]

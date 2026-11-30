@@ -20,11 +20,11 @@ public sealed record PlanResource(string Code, string Name, int? MaxStores, int?
     IReadOnlyList<string> Features, PlanPriceResource? Price, bool PurchasableOnline, string? ContactUrl);
 public sealed record ComplianceEvidenceResource(string Title, string Description);
 
-/// <param name="PricingAvailable">US06 S2: false when prices could not be loaded; plans and the contact option are still shown.</param>
+/// <param name="PricingAvailable">False when prices could not be loaded; plans and the contact option are still shown.</param>
 public sealed record PlanCatalogResource(bool PricingAvailable, string? PricingMessage, IReadOnlyList<PlanResource> Plans,
     IReadOnlyList<ComplianceEvidenceResource> ComplianceEvidence, string ContactUrl);
 
-/// <summary>Public plan catalog for visitors (US06). No authentication.</summary>
+/// <summary>Public plan catalog for visitors. No authentication.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/subscriptions/plans")]
 [Produces("application/json")]

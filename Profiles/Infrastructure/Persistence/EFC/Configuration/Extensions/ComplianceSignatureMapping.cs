@@ -6,7 +6,7 @@ namespace Hampcoders.Electrolink.API.Profiles.Infrastructure.Persistence.EFC.Con
 
 public static class ComplianceSignatureMapping
 {
-    /// <summary>Manager signatures (US40), kept next to the store they sign for.</summary>
+    /// <summary>Manager signatures, kept next to the store they sign for.</summary>
     public static void MapComplianceSignatures(this ModelBuilder model)
     {
         var s = model.Entity<ComplianceSignature>();

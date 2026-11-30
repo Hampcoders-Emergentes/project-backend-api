@@ -9,7 +9,7 @@ using MediatR;
 namespace Hampcoders.Electrolink.API.StoreAssets.Application;
 
 /// <param name="Actor">Authorizes the store (its owner, also for worker requests).</param>
-/// <param name="StartedBy">Who is recorded as starting the pause; defaults to <paramref name="Actor"/> (a worker for US42).</param>
+/// <param name="StartedBy">Who is recorded as starting the pause; defaults to <paramref name="Actor"/> (the worker, when started from the mobile app).</param>
 public sealed record StartPanelPauseCommand(UserId Actor, string StoreId, int DurationSeconds, string? PanelId, UserId? StartedBy = null);
 public sealed record GetPanelPauseQuery(UserId Actor, string StoreId);
 public sealed record EndPanelPauseCommand(UserId Actor, string StoreId);

@@ -62,7 +62,7 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
     }
 
     /// <summary>
-    ///     US17 S2 / US36 S2: the channel failed, so the next standby tier of the alert is activated and the reroute is
+    ///     The channel failed, so the next standby tier of the alert is activated and the reroute is
     ///     logged (and stored on the activated dispatches). Tiers are activated once; a delivered tier stops the chain.
     /// </summary>
     private async Task FallBack(IAlertDispatchRepository dispatches, AlertDispatch failed, CancellationToken ct)

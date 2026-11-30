@@ -12,7 +12,7 @@ public static class TechnicianSpecialty
 }
 
 /// <summary>
-///     External maintenance technician of a store's directory (US20). A contact record only: technicians have no
+///     External maintenance technician of a store's directory. A contact record only: technicians have no
 ///     ElectroLink account and are reached through the n8n "maintenance.requested" workflow.
 /// </summary>
 public sealed class Technician

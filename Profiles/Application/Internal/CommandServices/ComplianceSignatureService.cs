@@ -13,7 +13,7 @@ public sealed record GetSignatureQuery(UserId Actor, string StoreId);
 public sealed record ComplianceSignatureResource(string Id, string StoreId, string SignerName, string SignerTitle, string Sha256, int WidthPx,
     int HeightPx, DateTime SignedAtUtc);
 
-/// <summary>The store manager's digital compliance signature (US40), embedded in official OHS documents.</summary>
+/// <summary>The store manager's digital compliance signature, embedded in official OHS documents.</summary>
 public sealed class ComplianceSignatureService(IStoreAccessFacade stores, IComplianceSignatureRepository repository, ISignatureImageReader images)
 {
     /// <summary>Stores a new signature (base64 PNG, optionally as a data URL); it becomes the one used in documents.</summary>

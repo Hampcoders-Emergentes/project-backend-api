@@ -6,7 +6,7 @@ One deployable (modular monolith), one `ElectroLinkDbContext`, one PostgreSQL sc
 | Folder | Context | Owns |
 |---|---|---|
 | `IAM/` | Identity & Access | Managers (email + password, JWT + refresh, password reset), Workers (DNI + PIN), request authorization, audit log |
-| `Profiles/` | Profiles | Personal profile, US40 compliance signature |
+| `Profiles/` | Profiles | Personal profile, compliance signature |
 | `Subscriptions/` | Subscriptions & Billing | Plans, Stripe checkout/webhooks, payment history, sales contact requests |
 | `StoreAssets/` | Store & Electrical Asset Management | Stores, areas, equipment, thresholds, floor plan, shutdown protocols, staff shifts, handovers, panel pause |
 | `IoTDevices/` | IoT Device Management | Device registry, X-Device-Key credentials, heartbeats, 30 s connectivity monitor |
@@ -69,9 +69,9 @@ Configuration (`N8n` section; env vars `N8n__BaseUrl`, `N8n__SigningSecret`, `N8
 | `alert.resolved` | AlertManagement, alert resolved |
 | `device.offline` / `device.online` | Notifications handler of IoTDevices connectivity events |
 | `maintenance.certificate.expiring` | EnergyMaintenance, certificate expiry notifier |
-| `maintenance.recommended` | EnergyMaintenance, predictive maintenance evaluator (US22), once per equipment/severity/ISO week |
-| `energy.budget.threshold_reached` | EnergyMaintenance, budget evaluator (US29), once per month and status |
-| `energy.offhours.detected` | EnergyMaintenance, off-hours evaluator (US26), once per store and day |
+| `maintenance.recommended` | EnergyMaintenance, predictive maintenance evaluator, once per equipment/severity/ISO week |
+| `energy.budget.threshold_reached` | EnergyMaintenance, budget evaluator, once per month and status |
+| `energy.offhours.detected` | EnergyMaintenance, off-hours evaluator, once per store and day |
 | `report.ohs.generated` | Analytics, OHS dossier generated |
 | `shift.handover.logged` | StoreAssets, shift handover recorded |
 | `sales.demo.requested` | Subscriptions, demo request submitted |
@@ -93,13 +93,13 @@ Only two authenticated user types (ADMIN/SUPER_ADMIN exist only for seeding):
 - Technicians have no account: they are contact records in `/api/v1/stores/{storeId}/technicians` (EnergyMaintenance) and are
   reached through the `maintenance.requested` n8n workflow when an alert is assigned to them.
 
-## Plans (US06)
+## Plans
 
 `GET /api/v1/subscriptions/plans` (public). BASIC: 1 store, 10 equipment and 10 sensors per store; PREMIUM: 5 stores, 60/60;
 ENTERPRISE: unlimited, contracted through sales. Limits are enforced on store, equipment and device creation
 (409 `PLAN_LIMIT_REACHED`).
 
-## Alert channel fallback (US17 S2, US36, TS02 S3)
+## Alert channel fallback
 
 The store owner ranks EMAIL/SMS/WEBHOOK at `/api/v1/profiles/me/notification-channels` (default EMAIL, SMS, WEBHOOK).
 External dispatches are tiered by that order: only the primary tier is sent at once; the next tier waits on STANDBY and is

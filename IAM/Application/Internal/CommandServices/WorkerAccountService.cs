@@ -26,7 +26,7 @@ public sealed record WorkerAccountResource(string WorkerId, string Dni, string F
 public sealed record WorkerSession(User Worker, string Token, string RefreshToken);
 
 /// <summary>
-///     Kitchen worker accounts (US35, TS05): provisioned by the store manager, authenticated with DNI + 4-digit PIN
+///     Kitchen worker accounts: provisioned by the store manager, authenticated with DNI + 4-digit PIN
 ///     (BCrypt), locked for 15 minutes after 5 wrong PINs, and issued a store-scoped token (role WORKER, claim storeId).
 /// </summary>
 public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRepository refreshTokens, ITokenService tokens,

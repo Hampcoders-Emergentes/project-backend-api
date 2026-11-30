@@ -8,14 +8,14 @@ using static Electrolink.Backend.IntegrationTests.Infrastructure.TestChannels;
 
 namespace Electrolink.Backend.IntegrationTests.StoreAssets;
 
-/// <summary>Worker mobile safety endpoints: US08, US11, US12, US14, US42 and worker alert acknowledgement.</summary>
+/// <summary>Worker mobile safety endpoints: equipment risk, area safety status, shutdown protocol, incident guide, panel pause and worker alert acknowledgement.</summary>
 [Collection(ApiCollection.Name)]
 public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
-    public async Task US08_equipment_list_and_detail_carry_risk_and_flag_unsupervised_and_do_not_operate()
+    public async Task Equipment_list_and_detail_carry_risk_and_flag_unsupervised_and_do_not_operate()
     {
         var (manager, dni, storeId) = await ManagerWithWorkerAsync(_client);
         var monitored = await MonitoredEquipmentAsync(_client, manager.Token, storeId); // area Kitchen, Fryer with ESP32
@@ -42,7 +42,7 @@ public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
     }
 
     [Fact]
-    public async Task US11_area_is_unsafe_when_energized_unverified_without_signal_and_safe_when_de_energized()
+    public async Task Area_is_unsafe_when_energized_unverified_without_signal_and_safe_when_de_energized()
     {
         var (manager, dni, storeId) = await ManagerWithWorkerAsync(_client);
         var monitored = await MonitoredEquipmentAsync(_client, manager.Token, storeId);
@@ -74,7 +74,7 @@ public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
     }
 
     [Fact]
-    public async Task US12_default_protocol_tells_the_worker_not_to_manipulate_and_custom_one_lists_its_steps()
+    public async Task Default_protocol_tells_the_worker_not_to_manipulate_and_custom_one_lists_its_steps()
     {
         var (manager, dni, storeId) = await ManagerWithWorkerAsync(_client);
         var area = await CreateAreaAsync(_client, manager.Token, storeId, "Kitchen");
@@ -107,7 +107,7 @@ public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
     }
 
     [Fact]
-    public async Task US14_worker_reads_its_store_incident_guide()
+    public async Task Worker_reads_its_store_incident_guide()
     {
         var (_, dni, storeId) = await ManagerWithWorkerAsync(_client);
         var worker = await WorkerSignInAsync(_client, dni);
@@ -117,7 +117,7 @@ public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
     }
 
     [Fact]
-    public async Task US42_worker_pause_is_refused_during_a_critical_alert_and_follows_the_manager_rules()
+    public async Task Worker_pause_is_refused_during_a_critical_alert_and_follows_the_manager_rules()
     {
         var (manager, dni, storeId) = await ManagerWithWorkerAsync(_client);
         var area = await CreateAreaAsync(_client, manager.Token, storeId, "Kitchen");
@@ -178,7 +178,7 @@ public sealed class WorkerSafetyHttpTests(ElectroLinkApiFactory factory)
         Assert.Equal(worker.UserId, acknowledged.Str("acknowledgedByUserId"));
         await updates.WaitFor(a => a.GetProperty("id").GetString() == alertId && a.GetProperty("status").GetString() == "ACKNOWLEDGED");
 
-        // KL-06: still active.
+        // Still active until resolved.
         var active = await GetJsonAsync(_client, "/api/v1/workers/me/alerts/active", worker.Token);
         Assert.Contains(active["items"]!.AsArray(), a => a!.AsObject().Str("id") == alertId);
 

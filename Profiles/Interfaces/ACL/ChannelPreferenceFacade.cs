@@ -6,7 +6,7 @@ namespace Hampcoders.Electrolink.API.Profiles.Interfaces.ACL;
 /// <param name="IsConfigured">False when the default order applies.</param>
 public sealed record ChannelOrder(IReadOnlyList<string> Channels, bool IsConfigured);
 
-/// <summary>Public ACL of Profiles: the alert channel order chosen by a user (US36), or the default order.</summary>
+/// <summary>Public ACL of Profiles: the alert channel order chosen by a user, or the default order.</summary>
 public interface IChannelPreferenceFacade
 {
     Task<ChannelOrder> OrderFor(UserId user, CancellationToken ct);

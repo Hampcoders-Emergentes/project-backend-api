@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 
 /// <summary>
-///     Quick-login credential of a kitchen worker (US35): national id (DNI) and a 4-digit PIN, bound to one store and
+///     Quick-login credential of a kitchen worker: national id (DNI) and a 4-digit PIN, bound to one store and
 ///     provisioned by that store's manager. Repeated wrong PINs lock the credential for <see cref="LockoutDuration"/>.
 /// </summary>
 public sealed partial class WorkerCredential

@@ -7,12 +7,12 @@ public static class AlertChannels
     public const string Sms = "SMS";
     public const string Webhook = "WEBHOOK";
     public static readonly IReadOnlyList<string> All = [Email, Sms, Webhook];
-    /// <summary>Used while the user has not chosen (US36 S3).</summary>
+    /// <summary>Used while the user has not chosen.</summary>
     public static readonly IReadOnlyList<string> DefaultOrder = [Email, Sms, Webhook];
 }
 
 /// <summary>
-///     Preferred alert channel of a user (US36): critical alerts go first to <see cref="PrimaryChannel"/>; the
+///     Preferred alert channel of a user: critical alerts go first to <see cref="PrimaryChannel"/>; the
 ///     <see cref="FallbackChannels"/> are used, in order, only when the previous channel fails.
 /// </summary>
 public sealed class ChannelPreference

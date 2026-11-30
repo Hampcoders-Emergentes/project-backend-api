@@ -14,7 +14,7 @@ public sealed record GetAreaSafetyStatusQuery(UserId Actor, string StoreId, stri
 
 public sealed record AreaEquipmentSafetyResource(string EquipmentId, string Name, string Status, bool IsSafeToClean, IReadOnlyList<string> Reasons);
 
-/// <param name="Status">SAFE, UNSAFE or UNVERIFIED (US11).</param>
+/// <param name="Status">SAFE, UNSAFE or UNVERIFIED.</param>
 /// <param name="Equipment">Per-equipment detail (status SAFE_TO_CLEAN, ENERGIZED, HAZARD or UNVERIFIED).</param>
 public sealed record AreaSafetyStatusResource(string StoreId, string AreaId, string AreaName, string Status, bool IsSafeToClean,
     IReadOnlyList<string> Reasons, string Recommendation, IReadOnlyList<AreaEquipmentSafetyResource> Equipment, DateTime EvaluatedAtUtc);
@@ -50,7 +50,7 @@ public sealed class KitchenSafetyService(StoreHierarchyService hierarchy, IKitch
             critical, row.LastReading, Rule(protocol.IsSafeToCleanRule), now);
     }
 
-    /// <summary>US11: aggregates the safe-to-clean check of every equipment of the area.</summary>
+    /// <summary>Aggregates the safe-to-clean check of every equipment of the area.</summary>
     public async Task<AreaSafetyStatusResource> Handle(GetAreaSafetyStatusQuery query, CancellationToken ct)
     {
         var area = await hierarchy.GetArea(query.Actor, query.StoreId, query.AreaId, ct);

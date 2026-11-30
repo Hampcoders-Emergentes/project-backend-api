@@ -23,7 +23,7 @@ public sealed record RenameWorkerResource([Required] string FullName);
 
 public sealed record WorkerMeResource(string UserId, string Dni, string FullName, string StoreId, string StoreName);
 
-/// <summary>Mobile sign-in of kitchen workers: DNI + 4-digit PIN (US35, TS05).</summary>
+/// <summary>Mobile sign-in of kitchen workers: DNI + 4-digit PIN.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/auth/worker")]
 [Produces("application/json")]

@@ -7,7 +7,7 @@ message). Each bounded context owns a PostgreSQL schema:
 | Schema | Owner |
 |---|---|
 | `iam` | users, refresh tokens |
-| `audit` | store audit trail (US41) |
+| `audit` | store audit trail |
 | `profiles` | user profiles |
 | `subscriptions` | subscriptions, payments, Stripe webhook inbox, demo requests |
 | `store_management` | stores, areas, equipment, thresholds, bindings, measurements, kitchen operations, compliance |

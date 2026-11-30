@@ -16,7 +16,7 @@ public sealed record RegisterSignatureResource(
     [Required, StringLength(120)] string SignerTitle,
     [Required, StringLength(360_000)] string ImageBase64);
 
-/// <summary>The store manager's digital compliance signature (US40) used in official OHS documents.</summary>
+/// <summary>The store manager's digital compliance signature used in official OHS documents.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}/compliance/signature")]
 [Produces("application/json")]

@@ -25,7 +25,7 @@ public sealed record CertificateExpirationsResource(string StoreId, DateTime Gen
 /// <summary>The certificate number is already registered for the equipment.</summary>
 public sealed class CertificateConflictException(string message) : Exception(message);
 
-/// <summary>Maintenance certificates issued by technicians (US32) and their expirations (US34).</summary>
+/// <summary>Maintenance certificates issued by technicians and their expirations.</summary>
 public sealed class MaintenanceCertificateService(IStoreAccessFacade stores, IMaintenanceCertificateRepository repository)
 {
     public async Task<MaintenanceCertificateResource> Handle(RegisterCertificateCommand command, CancellationToken ct)

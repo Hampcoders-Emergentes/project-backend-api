@@ -40,7 +40,7 @@ public sealed class EquipmentProtocol
     public bool IsDefault => UpdatedAtUtc == null;
 
     /// <summary>
-    ///     US12 S2: what a worker is told when the equipment has no protocol of its own. The generic shutdown steps are meant
+    ///     What a worker is told when the equipment has no protocol of its own. The generic shutdown steps are meant
     ///     for whoever configures the equipment; kitchen staff must not manipulate an unknown unit.
     /// </summary>
     public const string NoProtocolInstruction =
@@ -153,7 +153,7 @@ public sealed record EquipmentCleaningAssessment(string EquipmentId, string Name
 public sealed record AreaCleaningAssessment(string Status, bool IsSafeToClean, IReadOnlyList<string> Reasons, string Recommendation);
 
 /// <summary>
-///     Domain service (US11): the area is only as safe as its least safe equipment. UNSAFE wins over UNVERIFIED, which wins
+///     Domain service: the area is only as safe as its least safe equipment. UNSAFE wins over UNVERIFIED, which wins
 ///     over SAFE; an area without equipment cannot be verified remotely.
 /// </summary>
 public static class AreaSafeToCleanPolicy

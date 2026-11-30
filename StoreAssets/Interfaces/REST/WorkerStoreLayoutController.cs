@@ -14,8 +14,8 @@ public sealed record WorkerEquipmentItemResource(string EquipmentId, string Name
 public sealed record WorkerAreaResource(string AreaId, string Name, IReadOnlyList<WorkerEquipmentItemResource> Equipment);
 /// <summary>Areas of the worker's store, each with its equipment (empty areas included), ordered by name.</summary>
 public sealed record WorkerStoreLayoutResource(string StoreId, string StoreName, IReadOnlyList<WorkerAreaResource> Areas);
-/// <param name="RiskLevel">US08: SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN.</param>
-/// <param name="OperationalState">US08: NORMAL, ANOMALY or UNKNOWN (no sensor, no telemetry yet or stale telemetry).</param>
+/// <param name="RiskLevel">SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN.</param>
+/// <param name="OperationalState">NORMAL, ANOMALY or UNKNOWN (no sensor, no telemetry yet or stale telemetry).</param>
 /// <param name="DoNotOperate">True when RiskLevel is CRITICAL_RISK.</param>
 public sealed record WorkerEquipmentResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel = "UNKNOWN",
     string OperationalState = "UNKNOWN", bool IsSupervised = false, bool DoNotOperate = false, string? Recommendation = null);

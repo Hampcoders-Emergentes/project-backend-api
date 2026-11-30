@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes.AuthorizeAttribute;
 namespace Hampcoders.Electrolink.API.Analytics.Interfaces.REST;
 
-/// <summary>Consumption and cost of two periods compared (US25).</summary>
+/// <summary>Consumption and cost of two periods compared.</summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}")]
 [Produces(MediaTypeNames.Application.Json)]

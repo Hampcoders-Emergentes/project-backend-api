@@ -15,16 +15,16 @@ using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Mi
 
 namespace Hampcoders.Electrolink.API.StoreAssets.Interfaces.REST;
 
-/// <summary>Operational risk of one equipment as shown to kitchen staff (US08).</summary>
+/// <summary>Operational risk of one equipment as shown to kitchen staff.</summary>
 /// <param name="RiskLevel">SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN (same vocabulary as the manager views).</param>
 /// <param name="OperationalState">NORMAL, ANOMALY or UNKNOWN. UNKNOWN covers no sensor, no telemetry yet and stale telemetry.</param>
-/// <param name="IsSupervised">False when the state comes from no sensor or from stale/missing telemetry (US08 S2).</param>
-/// <param name="DoNotOperate">True when the risk is CRITICAL_RISK: the app must show the do-not-operate warning (US08 S1).</param>
+/// <param name="IsSupervised">False when the state comes from no sensor or from stale/missing telemetry.</param>
+/// <param name="DoNotOperate">True when the risk is CRITICAL_RISK: the app must show the do-not-operate warning.</param>
 public sealed record WorkerEquipmentRiskResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel,
     string OperationalState, bool IsSupervised, bool DoNotOperate, string Recommendation, IReadOnlyList<string> Reasons,
     int OpenCriticalAlerts, int OpenNonCriticalAlerts, ElectricalReadingResource? LastReading, DateTime EvaluatedAtUtc);
 
-/// <summary>Shutdown protocol for the mobile app (US12).</summary>
+/// <summary>Shutdown protocol for the mobile app.</summary>
 /// <param name="IsDefault">True when the equipment has no protocol of its own. Then <paramref name="ShutdownSteps"/> carries
 /// the "do not manipulate the unit" instructions and <paramref name="NotifyManager"/> is true.</param>
 /// <param name="Instruction">Headline to show above the steps.</param>
@@ -35,8 +35,8 @@ public sealed record WorkerShutdownProtocolResource(string EquipmentId, string N
 public sealed record WorkerPanelPauseResource([Range(15, 300)] int DurationSeconds = 60, [StringLength(100)] string? PanelId = null);
 
 /// <summary>
-///     Kitchen safety for the mobile worker app: equipment risk (US08), area safe-to-clean status (US11), shutdown protocols
-///     (US12), the electrical incident guide (US14) and the touchscreen panel pause (US42). The store always comes from the
+///     Kitchen safety for the mobile worker app: equipment risk, area safe-to-clean status, shutdown protocols
+///     and their emergency isolation steps, the electrical incident guide and the touchscreen panel pause. The store always comes from the
 ///     worker token; ids of another store answer 404. Store reads are authorized as the store's owner, exactly like the
 ///     manager endpoints, so the same rules apply.
 /// </summary>
@@ -46,7 +46,7 @@ public sealed record WorkerPanelPauseResource([Range(15, 300)] int DurationSecon
 public sealed class WorkerSafetyController(IStoreAccessFacade stores, IEquipmentLiveStatusFacade liveStatus, KitchenSafetyService safety,
     PanelPauseService pauses) : ControllerBase
 {
-    /// <summary>US08: risk level, supervision state and do-not-operate flag of one equipment of the worker's store.</summary>
+    /// <summary>Risk level, supervision state and do-not-operate flag of one equipment of the worker's store.</summary>
     [HttpGet("equipment/{equipmentId}/risk-level")]
     public Task<ActionResult<WorkerEquipmentRiskResource>> RiskLevel(string equipmentId) => Run(async ctx =>
     {
@@ -55,12 +55,12 @@ public sealed class WorkerSafetyController(IStoreAccessFacade stores, IEquipment
         return WorkerRisk.Resource(equipment, live, DateTime.UtcNow);
     });
 
-    /// <summary>US11: SAFE, UNSAFE or UNVERIFIED for the whole area, with the reasons and the per-equipment detail.</summary>
+    /// <summary>SAFE, UNSAFE or UNVERIFIED for the whole area, with the reasons and the per-equipment detail.</summary>
     [HttpGet("areas/{areaId}/safety-status")]
     public Task<ActionResult<AreaSafetyStatusResource>> AreaSafety(string areaId) =>
         Run(ctx => safety.Handle(new GetAreaSafetyStatusQuery(ctx.Owner, ctx.StoreId, areaId), Ct));
 
-    /// <summary>US12: the equipment's own steps, or (isDefault=true) the instruction not to manipulate the unit.</summary>
+    /// <summary>The equipment's own steps, or (isDefault=true) the instruction not to manipulate the unit.</summary>
     [HttpGet("equipment/{equipmentId}/shutdown-protocol")]
     public Task<ActionResult<WorkerShutdownProtocolResource>> ShutdownProtocol(string equipmentId) => Run(async ctx =>
     {
@@ -74,13 +74,13 @@ public sealed class WorkerSafetyController(IStoreAccessFacade stores, IEquipment
                 protocol.UpdatedAtUtc);
     });
 
-    /// <summary>US14: the store's electrical incident guide. Cacheable for offline use.</summary>
+    /// <summary>The store's electrical incident guide. Cacheable for offline use.</summary>
     [HttpGet("safety-guides/electrical-incident")]
     [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Client)]
     public Task<ActionResult<ElectricalIncidentGuideResource>> IncidentGuide() =>
         Run(ctx => safety.Handle(new GetElectricalIncidentGuideQuery(ctx.Owner, ctx.StoreId), Ct));
 
-    /// <summary>US42: locks the store panel's touch input for 15–300 s. 409 ACTIVE_CRITICAL_ALERTS while a critical alert is active.</summary>
+    /// <summary>Locks the store panel's touch input for 15–300 s. 409 ACTIVE_CRITICAL_ALERTS while a critical alert is active.</summary>
     [HttpPost("panel-pause")]
     public Task<ActionResult<PanelPauseResource>> StartPause(WorkerPanelPauseResource? body) =>
         Run(ctx => pauses.Handle(new StartPanelPauseCommand(ctx.Owner, ctx.StoreId, body?.DurationSeconds ?? 60, body?.PanelId, ctx.Worker), Ct));
@@ -108,7 +108,7 @@ public sealed class WorkerSafetyController(IStoreAccessFacade stores, IEquipment
     }
 }
 
-/// <summary>Worker-facing reading of the live equipment risk (US08).</summary>
+/// <summary>Worker-facing reading of the live equipment risk.</summary>
 public static class WorkerRisk
 {
     public static WorkerEquipmentRiskResource Resource(EquipmentSnapshot equipment, EquipmentLiveStatus? live, DateTime now)

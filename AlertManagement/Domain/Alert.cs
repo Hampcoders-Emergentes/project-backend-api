@@ -82,7 +82,7 @@ public sealed class Alert
     public string? Description { get; private set; }
     public string? ReportedByWorkerCode { get; private set; }
     public string? ReportedByWorkerName { get; private set; }
-    /// <summary>Further staff reports attached to this open manual incident (US09 S3).</summary>
+    /// <summary>Further staff reports attached to this open manual incident.</summary>
     public int AttachedReportCount { get; private set; }
     public DateTime? LastReportedAtUtc { get; private set; }
     /// <summary>Category, description and reporter of every attached report, oldest first.</summary>
@@ -156,7 +156,7 @@ public sealed class Alert
     }
 
     /// <summary>
-    ///     US09 S3: a new staff report about the same equipment joins this open manual incident instead of opening another. Its
+    ///     A new staff report about the same equipment joins this open manual incident instead of opening another. Its
     ///     category, description and reporter are kept in <see cref="AttachedReports"/>. A high-hazard report escalates a
     ///     non-critical incident to CRITICAL.
     /// </summary>

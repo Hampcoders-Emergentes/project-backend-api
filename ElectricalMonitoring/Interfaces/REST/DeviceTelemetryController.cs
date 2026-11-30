@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST;
 
 /// <summary>
-///     Telemetry ingestion for ESP32 devices posting directly over HTTPS (TS01, TS03). Authenticated by X-Device-Key;
+///     Telemetry ingestion for ESP32 devices posting directly over HTTPS. Authenticated by X-Device-Key;
 ///     every reading is evaluated by the deterministic threshold rules of the linked equipment.
 /// </summary>
 [ApiController, RequireDeviceKey]
@@ -56,7 +56,7 @@ public sealed class DeviceTelemetryController(EquipmentTelemetryService telemetr
         });
     }
 
-    /// <summary>Current thresholds of the linked equipment (US18), pulled by the firmware for local evaluation.</summary>
+    /// <summary>Current thresholds of the linked equipment, pulled by the firmware for local evaluation.</summary>
     [HttpGet("thresholds")]
     [ProducesResponseType(typeof(DeviceThresholdResource), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -86,7 +86,7 @@ public sealed class DeviceTelemetryController(EquipmentTelemetryService telemetr
         catch (EquipmentConflictException e) { return Conflict(ErrorBodies.Coded(e.Message, ErrorCodes.Conflict)); }
         catch (ArgumentException e)
         {
-            // TS01 scenario 2: the measurement is discarded and the reason logged.
+            // The measurement is discarded and the reason logged.
             logger.LogInformation("[Telemetry] Reading from {DeviceId} rejected: {Reason}", device.DeviceId, e.Message);
             return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed));
         }

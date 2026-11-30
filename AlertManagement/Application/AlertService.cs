@@ -123,11 +123,11 @@ public sealed record ActiveAlertsResource(string StoreId, DateTime GeneratedAtUt
 /// <param name="HasMore">True when the page was cut at the limit: call again with LatestSequence right away.</param>
 public sealed record AlertChangesResponse(IReadOnlyList<AlertResource> Items, long LatestSequence, bool HasMore);
 
-/// <param name="ChannelConfigurationPending">TS06 S3: the store has no external destination for this alert's severity.</param>
+/// <param name="ChannelConfigurationPending">The store has no external destination for this alert's severity.</param>
 public sealed record AlertDispatchResultResource(string AlertId, string StoreId, string Severity, bool RealtimePublished,
     int ExternalDispatchesQueued, bool ChannelConfigurationPending = false);
 
-/// <param name="AttachedToExistingIncident">US09 S3: an open report already existed for the equipment; this one was attached to it.</param>
+/// <param name="AttachedToExistingIncident">An open report already existed for the equipment; this one was attached to it.</param>
 public sealed record ManualReportResult(AlertResource Alert, bool AttachedToExistingIncident, string Confirmation);
 
 public sealed record ReportEquipmentAnomalyCommand(UserId Actor, string StoreId, string AreaId, string EquipmentId, string Category,
@@ -224,7 +224,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
 
     /// <summary>
     ///     Mobile acknowledgement: a worker confirms having seen an active alert of their store. Same transition as the
-    ///     manager's (OPEN → ACKNOWLEDGED, first wins; the alert stays active per KL-06; ReceiveAlertUpdated is pushed), with the
+    ///     manager's (OPEN → ACKNOWLEDGED, first wins; the alert stays active until resolved; ReceiveAlertUpdated is pushed), with the
     ///     worker recorded as acknowledger. Alerts of another store are indistinguishable from missing ones; resolved alerts
     ///     are refused.
     /// </summary>

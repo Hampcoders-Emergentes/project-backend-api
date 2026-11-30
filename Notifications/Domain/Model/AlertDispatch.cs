@@ -12,7 +12,7 @@ public sealed class AlertDispatch
     public const string Pending = "PENDING";
     public const string Sent = "SENT";
     public const string Failed = "FAILED";
-    /// <summary>Fallback route waiting for the previous tier to fail (US17 S2).</summary>
+    /// <summary>Fallback route waiting for the previous tier to fail.</summary>
     public const string Standby = "STANDBY";
     /// <summary>No real provider is configured for the channel: the message was only logged, nothing left the server.</summary>
     public const string SkippedUnconfigured = "SKIPPED_UNCONFIGURED";

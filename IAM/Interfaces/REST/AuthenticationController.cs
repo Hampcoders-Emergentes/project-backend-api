@@ -77,7 +77,7 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
         }
         catch (Exception ex) when (ex is InvalidCredentialsException or ArgumentException or UserNotFoundException)
         {
-            // TS05: one body for every credential failure; the internal message is never echoed.
+            // One body for every credential failure; the internal message is never echoed.
             return Unauthorized(InvalidCredentials());
         }
         
@@ -177,7 +177,7 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
     }
 
     /// <summary>
-    ///     Ends a session (TS05). Body <c>{ "refreshToken": "..." }</c> revokes that session (no access token needed, so it
+    ///     Ends a session. Body <c>{ "refreshToken": "..." }</c> revokes that session (no access token needed, so it
     ///     works after the access token expired). Without a refresh token, the bearer access token is required and every
     ///     session of the account is revoked ("sign out everywhere"). Always 204 once authenticated: unknown or already
     ///     revoked tokens are ignored. Access tokens stay valid until they expire; clients must drop them.

@@ -50,7 +50,7 @@ public class UserCommandService(
         bool accepted;
         try
         {
-            // US37 S3: a locked account is refused before the password is even checked.
+            // A locked account is refused before the password is even checked.
             accepted = user.CompletePasswordSignIn(
                 !user.IsSignInLocked(now) && hashingService.VerifyPassword(command.Password, user.PasswordHash.Value), now);
         }
@@ -167,7 +167,7 @@ public class UserCommandService(
     }
 
     /// <summary>
-    ///     TS05 logout. With a refresh token, that session is revoked (possession of the token is the credential, so an
+    ///     Logout. With a refresh token, that session is revoked (possession of the token is the credential, so an
     ///     expired access token is not needed). Without one, every active session of <see cref="LogoutCommand.UserId"/> is
     ///     revoked. Unknown or already-revoked tokens are ignored: logout is idempotent and reveals nothing.
     /// </summary>
@@ -231,7 +231,7 @@ public class UserCommandService(
 
         var newHash = HashedPassword.FromHash(hashingService.HashPassword(command.NewPassword));
         user.UpdatePasswordHash(newHash);
-        // TS05: a password change ends every session (refresh token) of the account, including the caller's.
+        // A password change ends every session (refresh token) of the account, including the caller's.
         await RevokeAllSessionsAsync(user.Id, DateTime.UtcNow);
         await unitOfWork.CompleteAsync();
 

@@ -10,7 +10,7 @@ namespace Hampcoders.Electrolink.API.IoTDevices.Application;
 /// <summary>Bound from "IoT".</summary>
 public sealed class IoTDeviceSettings
 {
-    /// <summary>An online device with no heartbeat for longer than this is marked OFFLINE (US21: 30 s).</summary>
+    /// <summary>An online device with no heartbeat for longer than this is marked OFFLINE (30 s).</summary>
     public int OfflineAfterSeconds { get; set; } = 30;
     public int SweepIntervalSeconds { get; set; } = 10;
 }

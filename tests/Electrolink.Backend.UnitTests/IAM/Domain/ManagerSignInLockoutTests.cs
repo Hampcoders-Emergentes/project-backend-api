@@ -3,7 +3,7 @@ using Hampcoders.Electrolink.API.IAM.Domain.Model.Exceptions;
 
 namespace Electrolink.Backend.UnitTests.IAM.Domain;
 
-/// <summary>US37 S3: email + password sign-in locks after 5 consecutive failures for 15 minutes.</summary>
+/// <summary>Email + password sign-in locks after 5 consecutive failures for 15 minutes.</summary>
 public sealed class ManagerSignInLockoutTests
 {
     private static readonly DateTime Now = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
