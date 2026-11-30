@@ -105,6 +105,7 @@ public class ElectroLinkDbContext(DbContextOptions<ElectroLinkDbContext> options
         modelBuilder.MapTechnicians();
         modelBuilder.MapEvaluationNotices();
         modelBuilder.MapEnergyReports();
+        modelBuilder.MapReportJobs();
         modelBuilder.MapComplianceRecords();
         modelBuilder.MapComplianceSignatures();
         modelBuilder.MapAuditLog();

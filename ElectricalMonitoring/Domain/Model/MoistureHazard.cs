@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model;
@@ -8,7 +9,7 @@ namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model;
 /// </summary>
 public static class MoistureHazardPolicy
 {
-    public const string AnomalyType = "MoistureHazard";
+    public const string AnomalyType = AnomalyTypes.MoistureHazard;
     /// <summary>Relative humidity from which the environment of an electrical panel is no longer considered safe.</summary>
     public const float WarningRelativeHumidityPercent = 80f;
     /// <summary>Relative humidity from which condensation on live parts is likely.</summary>
@@ -39,7 +40,7 @@ public static class MoistureHazardPolicy
         (string Type, EAnomalySeverity Severity)? moisture)
     {
         if (electrical == null) return moisture;
-        if (moisture == null || moisture.Value.Severity <= electrical.Value.severity) return (electrical.Value.type.ToString(), electrical.Value.severity);
+        if (moisture == null || moisture.Value.Severity <= electrical.Value.severity) return (AnomalyTypes.Normalize(electrical.Value.type.ToString()), electrical.Value.severity);
         return moisture;
     }
 }
@@ -50,7 +51,7 @@ public static class MoistureHazardPolicy
 /// </summary>
 public static class EquipmentTemperaturePolicy
 {
-    public const string AnomalyType = "HighTemperature";
+    public const string AnomalyType = AnomalyTypes.HighTemperature;
 
     public static (string Type, EAnomalySeverity Severity)? Evaluate(float? temperatureCelsius, ThresholdConfig thresholds) =>
         temperatureCelsius switch

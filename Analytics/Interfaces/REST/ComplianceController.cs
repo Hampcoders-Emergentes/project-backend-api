@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Idempotency;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Concurrency;
@@ -78,9 +79,9 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
 
     /// <summary>Past inspections, newest week first. Filters: status=DRAFT|SUBMITTED, fromWeek/toWeek (yyyy-MM-dd).</summary>
     [HttpGet("compliance/checklists")]
-    public Task<ActionResult<ChecklistPageResource>> ListChecklists(string storeId, [FromQuery] string? status = null,
-        [FromQuery] DateOnly? fromWeek = null, [FromQuery] DateOnly? toWeek = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        Execute(actor => records.Handle(new ListWeeklyChecklistsQuery(actor.Id, storeId, status, fromWeek, toWeek, page, pageSize),
+    public Task<ActionResult<PagedResult<WeeklySafetyChecklistResource>>> ListChecklists(string storeId, [FromQuery] string? status = null,
+        [FromQuery] DateOnly? fromWeek = null, [FromQuery] DateOnly? toWeek = null, [FromQuery] PageRequest? paging = null) =>
+        Execute(actor => records.Handle(new ListWeeklyChecklistsQuery(actor.Id, storeId, status, fromWeek, toWeek, (paging ??= new()).Page, paging.PageSize),
             HttpContext.RequestAborted));
 
     /// <summary>Facility health score (0-100) with its weighted components.</summary>
@@ -123,7 +124,7 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
 
     /// <summary>Dossiers generated for the store, newest first.</summary>
     [HttpGet("compliance/reports")]
-    public Task<ActionResult<PagedResponse<OhsReportResource>>> ListReports(string storeId, [FromQuery] PageRequest paging) =>
+    public Task<ActionResult<PagedResult<OhsReportResource>>> ListReports(string storeId, [FromQuery] PageRequest paging) =>
         Execute(async actor => PagedResponse.From((await assessment.Handle(new ListOhsReportsQuery(actor.Id, storeId), HttpContext.RequestAborted))
             .Select(r => Resource(storeId, r)), paging));
 

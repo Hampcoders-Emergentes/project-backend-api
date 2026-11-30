@@ -158,15 +158,16 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
         return new(resource, false);
     }
 
-    public async Task<HierarchyPage<ShiftHandoverResource>> Handle(ListShiftHandoversQuery query, CancellationToken ct)
+    public async Task<PagedResult<ShiftHandoverResource>> Handle(ListShiftHandoversQuery query, CancellationToken ct)
     {
         await hierarchy.GetStore(query.Actor, query.StoreId, ct);
         if (query.Page < 1 || query.PageSize is < 1 or > 100 || (long)(query.Page - 1) * query.PageSize > int.MaxValue)
             throw new ArgumentException("page must be positive; pageSize must be between 1 and 100.");
-        var rows = await repository.ListHandovers(query.StoreId, (query.Page - 1) * query.PageSize, query.PageSize + 1, ct);
-        return new(rows.Take(query.PageSize).Select(h => Resource(h,
+        var total = await repository.CountHandovers(query.StoreId, ct);
+        var rows = await repository.ListHandovers(query.StoreId, (query.Page - 1) * query.PageSize, query.PageSize, ct);
+        return PagedResult<ShiftHandoverResource>.Of(rows.Select(h => Resource(h,
                 JsonSerializer.Deserialize<List<HandoverEquipmentSnapshot>>(h.EquipmentSnapshotsJson, Json) ?? [])).ToList(),
-            query.Page, query.PageSize, rows.Count > query.PageSize);
+            query.Page, query.PageSize, total);
     }
 
     private static StoreManagerNotice Notice(StoreResource store, ShiftHandoverResource h)

@@ -12,7 +12,8 @@ namespace Electrolink.Backend.UnitTests.IAM.Application.Internal.QueryServices;
 
 public class AuditLogQueryServiceTests
 {
-    private readonly Fake<IAuditLogRepository> _repository = new();
+    private readonly Fake<IAuditLogRepository> _repository =
+        new Fake<IAuditLogRepository>().Returns(nameof(IAuditLogRepository.ListAsync), (new List<AuditLogEntry>(), 0));
     private readonly Fake<IStoreAccessFacade> _stores = new Fake<IStoreAccessFacade>().Returns(nameof(IStoreAccessFacade.CanManage), true);
 
     private AuditLogQueryService CreateSut() => new(_repository.Object, new ExternalStoreAccessService(_stores.Object));
@@ -22,7 +23,9 @@ public class AuditLogQueryServiceTests
         new(Ids.Actor, Ids.Store, from, to, action, status, page, pageSize, operatorId, resource);
 
     private static AuditLogEntry Entry(int n) => AuditLogEntry.Record(Ids.User, Ids.Store, AuditAction.Read, "api/v1/stores", "GET",
-        "/api/v1/stores/" + n, 200, AuditStatus.Success, "127.0.0.1", DateTime.UtcNow);
+        "/api/v1/stores/" + n, 200, AuditStatus.Success, "127.0.0.1", DateTime.UtcNow,
+        new AuditDetails("RESOURCE_READ", "HTTP_READ", "Read a store", "Ana Quispe", AuditActorRoles.Manager, "Store", null, null, null,
+            AuditClientChannels.Web));
 
     [Theory]
     [InlineData(0, 10)]
@@ -135,7 +138,7 @@ public class AuditLogQueryServiceTests
     }
 
     [Fact]
-    public async Task Handle_OnSecondPage_RequestsOneExtraRowAfterOffset()
+    public async Task Handle_OnSecondPage_RequestsOnePageAfterOffset()
     {
         // Arrange
         var sut = CreateSut();
@@ -145,34 +148,35 @@ public class AuditLogQueryServiceTests
 
         // Assert
         var call = _repository.Calls.Single();
-        Assert.Equal((2, 3), (call.Arg<int>(1), call.Arg<int>(2)));
+        Assert.Equal((2, 2), (call.Arg<int>(1), call.Arg<int>(2)));
     }
 
     [Fact]
-    public async Task Handle_WhenMoreRowsThanPageSize_ReportsHasMore()
+    public async Task Handle_WhenMoreRowsThanPageSize_ReportsTotals()
     {
         // Arrange
-        _repository.Returns(nameof(IAuditLogRepository.ListAsync), new List<AuditLogEntry> { Entry(1), Entry(2), Entry(3) });
+        _repository.Returns(nameof(IAuditLogRepository.ListAsync), (new List<AuditLogEntry> { Entry(1), Entry(2) }, 3));
         var sut = CreateSut();
 
         // Act
         var result = await sut.Handle(Query(pageSize: 2), CancellationToken.None);
 
         // Assert
-        Assert.Equal((2, true), (result.Items.Count, result.HasMore));
+        Assert.Equal((2, 3L, 2), (result.Items.Count, result.TotalItems, result.TotalPages));
     }
 
     [Fact]
     public async Task Handle_WhenRowsFitPage_ReportsNoMore()
     {
         // Arrange
-        _repository.Returns(nameof(IAuditLogRepository.ListAsync), new List<AuditLogEntry> { Entry(1) });
+        _repository.Returns(nameof(IAuditLogRepository.ListAsync), (new List<AuditLogEntry> { Entry(1) }, 1));
         var sut = CreateSut();
 
         // Act
         var result = await sut.Handle(Query(pageSize: 2), CancellationToken.None);
 
         // Assert
-        Assert.Equal(("/api/v1/stores/1", false), (Assert.Single(result.Items).Path, result.HasMore));
+        var item = Assert.Single(result.Items);
+        Assert.Equal(("/api/v1/stores/1", "Ana Quispe", 1), (item.Path, item.ActorName, result.TotalPages));
     }
 }

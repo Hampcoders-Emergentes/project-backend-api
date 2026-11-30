@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.IAM.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Entities;
@@ -30,7 +31,8 @@ public sealed record WorkerSession(User Worker, string Token, string RefreshToke
 ///     (BCrypt), locked for 15 minutes after 5 wrong PINs, and issued a store-scoped token (role WORKER, claim storeId).
 /// </summary>
 public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRepository refreshTokens, ITokenService tokens,
-    IHashingService hashing, IUnitOfWork unitOfWork, ExternalStoreAccessService stores, ILogger<WorkerAccountService> logger)
+    IHashingService hashing, IUnitOfWork unitOfWork, ExternalStoreAccessService stores, ILogger<WorkerAccountService> logger,
+    IAuditTrail? audit = null)
 {
     private static string? _decoyHash;
 
@@ -47,6 +49,7 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         await users.AddAsync(worker);
         await unitOfWork.CompleteAsync();
         logger.LogInformation("[IAM] Worker {WorkerId} provisioned for store {StoreId} by {ManagerId}", worker.Id.Value, command.StoreId, command.Actor.Value);
+        Audit(AuditEventTypes.WorkerCreated, command.StoreId, worker, $"Worker account created for {worker.Worker!.FullName}");
         return Resource(worker);
     }
 
@@ -62,22 +65,30 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         WorkerCredential.ValidatePin(command.Pin);
         worker.ResetWorkerPin(hashing.HashPassword(command.Pin));
         await unitOfWork.CompleteAsync();
+        Audit(AuditEventTypes.WorkerPinReset, command.StoreId, worker, $"PIN reset for {worker.Worker!.FullName}");
         return Resource(worker);
     }
 
     public async Task<WorkerAccountResource> Handle(ChangeWorkerStatusCommand command, CancellationToken ct)
     {
         var worker = await RequireWorker(command.Actor, command.StoreId, command.WorkerId, ct);
+        var statusBefore = worker.Status.ToString();
         if (command.Active) worker.Activate(); else worker.Suspend("Deactivated by the store manager");
         await unitOfWork.CompleteAsync();
+        Audit(command.Active ? AuditEventTypes.WorkerReactivated : AuditEventTypes.WorkerDeactivated, command.StoreId, worker,
+            $"Worker account of {worker.Worker!.FullName} {(command.Active ? "reactivated" : "deactivated")}",
+            new AuditChangeSet().Add("status", statusBefore, worker.Status.ToString()));
         return Resource(worker);
     }
 
     public async Task<WorkerAccountResource> Handle(RenameWorkerCommand command, CancellationToken ct)
     {
         var worker = await RequireWorker(command.Actor, command.StoreId, command.WorkerId, ct);
+        var nameBefore = worker.Worker!.FullName;
         worker.RenameWorker(command.FullName);
         await unitOfWork.CompleteAsync();
+        Audit(AuditEventTypes.WorkerUpdated, command.StoreId, worker, $"Worker {nameBefore} renamed to {worker.Worker!.FullName}",
+            new AuditChangeSet().Add("fullName", nameBefore, worker.Worker!.FullName));
         return Resource(worker);
     }
 
@@ -90,10 +101,17 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         var worker = await RequireWorker(command.Actor, command.StoreId, command.WorkerId, ct);
         var now = DateTime.UtcNow;
         foreach (var session in await refreshTokens.ListActiveByUserAsync(worker.Id, now)) session.Revoke(now);
+        var name = worker.Worker?.FullName;
         users.Remove(worker);
         await unitOfWork.CompleteAsync();
+        audit?.Record(new AuditEvent("WORKER_DELETED", AuditCategories.Security, $"Worker account of {name} deleted", "Worker",
+            worker.Id.Value, name, null, command.StoreId));
         logger.LogInformation("[IAM] Worker {WorkerId} of store {StoreId} deleted by {ManagerId}", worker.Id.Value, command.StoreId, command.Actor.Value);
     }
+
+    private void Audit(string eventType, string storeId, User worker, string summary, AuditChangeSet? changes = null) =>
+        audit?.Record(new AuditEvent(eventType, AuditCategories.Security, summary, "Worker", worker.Id.Value, worker.Worker?.FullName,
+            changes?.ToDictionaryOrNull(), storeId));
 
     /// <summary>Unknown DNI and wrong PIN are indistinguishable (same error, comparable timing).</summary>
     public async Task<WorkerSession> Handle(WorkerSignInCommand command)

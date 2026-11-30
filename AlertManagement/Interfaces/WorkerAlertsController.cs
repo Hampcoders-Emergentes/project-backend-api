@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using System.ComponentModel.DataAnnotations;
 using Hampcoders.Electrolink.API.AlertManagement.Application;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
@@ -23,6 +25,23 @@ public sealed record WorkerAnomalyReportResource([Required, StringLength(64)] st
 [Produces("application/json")]
 public sealed class WorkerAlertsController(AlertService alerts, IStoreAccessFacade stores) : ControllerBase
 {
+    /// <summary>
+    ///     Alert history of the worker's store, newest first, in the standard pagination envelope. Filters:
+    ///     status=OPEN|ACKNOWLEDGED|ASSIGNED|RESOLVED, severity=CRITICAL|NON_CRITICAL, from/to (ISO timestamps with offset).
+    /// </summary>
+    [HttpGet("alerts")]
+    public async Task<ActionResult<PagedResult<AlertResource>>> History([FromQuery] PageRequest paging, [FromQuery] string? status = null,
+        [FromQuery] string? severity = null, [FromQuery] string? from = null, [FromQuery] string? to = null)
+    {
+        if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        try
+        {
+            return Ok(await alerts.ListStore(new StoreAlertScope(ctx.Owner, ctx.Worker.StoreId), status, severity, paging.Page, paging.PageSize,
+                HttpContext.RequestAborted, from, to));
+        }
+        catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
+    }
+
     [HttpGet("alerts/active")]
     public async Task<ActionResult<ActiveAlertsResource>> Active()
     {

@@ -41,9 +41,10 @@ public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) :
         context.Measurements.AsNoTracking().SingleOrDefaultAsync(r => r.BindingId == bindingId && r.ReadingId == readingId, ct);
     public Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct) => context.Measurements.AsNoTracking()
         .Where(r => r.BindingId == bindingId).OrderByDescending(r => r.CapturedAtUtc).ThenByDescending(r => r.ReadingId).Take(120).ToListAsync(ct);
-    public Task<List<EquipmentMeasurement>> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
-        string storeId, string areaId, string equipmentId, DateTime fromUtc, DateTime toUtc, int skip, int take, CancellationToken ct) =>
-        (from reading in context.Measurements.AsNoTracking()
+    public async Task<(List<EquipmentMeasurement> Rows, int Total)> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
+        string storeId, string areaId, string equipmentId, DateTime fromUtc, DateTime toUtc, int skip, int take, CancellationToken ct)
+    {
+        var query = from reading in context.Measurements.AsNoTracking()
          join binding in context.DeviceBindings.AsNoTracking() on reading.BindingId equals binding.Id
          join equipment in context.Equipment.AsNoTracking() on binding.EquipmentId equals equipment.Id
          join area in context.Areas.AsNoTracking() on equipment.AreaId equals area.Id
@@ -51,9 +52,12 @@ public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) :
          where store.OwnerUserId == actor && binding.OwnerUserId == actor && store.Id == storeId
              && area.Id == areaId && equipment.Id == equipmentId
              && reading.CapturedAtUtc >= fromUtc && reading.CapturedAtUtc < toUtc
-         select reading)
-        .OrderBy(r => r.CapturedAtUtc).ThenBy(r => EF.Functions.Collate(r.ReadingId, "C"))
-        .Skip(skip).Take(take).ToListAsync(ct);
+         select reading;
+        var total = await query.CountAsync(ct);
+        var rows = total <= skip ? [] : await query.OrderBy(r => r.CapturedAtUtc).ThenBy(r => EF.Functions.Collate(r.ReadingId, "C"))
+            .Skip(skip).Take(take).ToListAsync(ct);
+        return (rows, total);
+    }
     public Task<List<PowerSampleRow>> PowerSamples(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor, string storeId,
         DateTime fromUtc, DateTime toUtc, CancellationToken ct, string? equipmentId = null) =>
         (from reading in context.Measurements.AsNoTracking()

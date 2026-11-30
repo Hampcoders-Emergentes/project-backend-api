@@ -33,7 +33,8 @@ public sealed class PaymentHistoryAmountHttpTests(ElectroLinkApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, webhook);
 
         var history = await GetJsonAsync(_client, "/api/v1/subscriptions/me/payment-history", token);
-        var payment = Assert.Single(history["payments"]!.AsArray())!.AsObject();
+        var payment = Assert.Single(history["items"]!.AsArray())!.AsObject();
+        Assert.Equal(1L, history["totalItems"]!.GetValue<long>());
         Assert.Equal(invoiceId, payment.Str("stripeInvoiceId"));
         Assert.Equal(149.90m, payment["amountDecimal"]!.GetValue<decimal>());
         Assert.Equal("pen", payment.Str("currency"));

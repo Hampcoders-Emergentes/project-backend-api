@@ -33,6 +33,7 @@ public sealed class StoreHierarchyRepository(ElectroLinkDbContext context) : ISt
          select e).SingleOrDefaultAsync(ct);
     public Task<List<Store>> ListStoresAsync(UserId actor, int skip, int take, CancellationToken ct) =>
         Stores(actor).OrderBy(s => s.Id).Skip(skip).Take(take).ToListAsync(ct);
+    public Task<int> CountStoresAsync(UserId actor, CancellationToken ct) => Stores(actor).CountAsync(ct);
     public Task<List<StoreArea>> ListAreasAsync(UserId actor, string storeId, int skip, int take, CancellationToken ct) =>
         Areas(actor, storeId).OrderBy(a => a.Id).Skip(skip).Take(take).ToListAsync(ct);
     public Task<List<ElectricalEquipment>> ListEquipmentAsync(UserId actor, string storeId, string areaId, int skip, int take, CancellationToken ct) =>

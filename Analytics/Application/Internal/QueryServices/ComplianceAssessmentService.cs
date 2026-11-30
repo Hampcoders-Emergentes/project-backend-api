@@ -14,8 +14,16 @@ public sealed record GetOhsReportFileQuery(UserId Actor, string StoreId, string 
 public sealed record ListOhsReportsQuery(UserId Actor, string StoreId);
 
 public sealed record ChecklistWeekResource(DateOnly WeekStartDate, double? BestSubmittedScore);
+/// <summary>Equipment whose condition the score cannot vouch for.</summary>
+/// <param name="Reason">NO_SENSOR or SILENT (sensor linked but no recent reading).</param>
+public sealed record UnmonitoredEquipmentResource(string EquipmentId, string Name, string AreaName, string Reason);
+
+/// <param name="SensorCoveragePercent">Share of the store's equipment whose sensor currently reports (0-100).</param>
+/// <param name="CoverageWarning">Partial monitoring coverage notice; null when every equipment is supervised.</param>
 public sealed record ComplianceScoreResource(string StoreId, double Score, string Grade, IReadOnlyList<ComplianceComponent> Components,
-    IReadOnlyList<ChecklistWeekResource> ChecklistWeeks, DateTime AlarmWindowFromUtc, DateTime EvaluatedAtUtc);
+    IReadOnlyList<ChecklistWeekResource> ChecklistWeeks, DateTime AlarmWindowFromUtc, DateTime EvaluatedAtUtc,
+    double SensorCoveragePercent, int MonitoredEquipmentCount, int TotalEquipmentCount, string? CoverageWarning,
+    IReadOnlyList<UnmonitoredEquipmentResource> UnmonitoredEquipment);
 
 public sealed record OhsReportMetadata(string ReportId, string StoreId, string FileName, string ContentType, long SizeBytes, DateTime FromUtc,
     DateTime ToUtc, DateTime GeneratedAtUtc, double ComplianceScore, bool IsSigned);
@@ -23,7 +31,7 @@ public sealed record OhsReportMetadata(string ReportId, string StoreId, string F
 /// <summary>Compliance score and the official, signed OHS dossier of a store.</summary>
 public sealed class ComplianceAssessmentService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository, IComplianceAlertPort alerts,
     ICertificateStatusPort certificates, IComplianceSignaturePort signatures, IOhsReportGenerator generator,
-    IWebhookEventPublisher webhooks)
+    IWebhookEventPublisher webhooks, ISensorCoveragePort? coverage = null)
 {
     public const int ChecklistWeeksEvaluated = 4;
     public static readonly TimeSpan AlarmWindow = TimeSpan.FromDays(90);
@@ -33,7 +41,21 @@ public sealed class ComplianceAssessmentService(ComplianceStoreProfiles stores, 
         var profile = await stores.Profile(query.Actor, query.StoreId, ct);
         var now = DateTime.UtcNow;
         var (score, weeks) = await Score(profile, now, ct);
-        return new(query.StoreId, score.Score, score.Grade, score.Components, weeks, now - AlarmWindow, now);
+        var supervision = coverage == null ? [] : await coverage.Supervision(query.Actor, query.StoreId, ct);
+        var total = profile.Equipment.Count;
+        var monitored = supervision.Count(s => s.State == "MONITORED");
+        var percent = total == 0 ? 0 : Math.Round(monitored * 100.0 / total, 1);
+        var unmonitored = supervision.Where(s => s.State != "MONITORED")
+            .Select(s => new UnmonitoredEquipmentResource(s.EquipmentId, s.Name, s.AreaName, s.State)).ToList();
+        string? warning = total == 0
+            ? "No equipment is registered: the score cannot reflect any monitored installation."
+            : monitored < total
+                ? $"Partial monitoring coverage: {monitored} of {total} equipment report live sensor data " +
+                  $"({unmonitored.Count(u => u.Reason == "NO_SENSOR")} without sensor, {unmonitored.Count(u => u.Reason != "NO_SENSOR")} silent). " +
+                  "The score does not reflect the current condition of unmonitored equipment."
+                : null;
+        return new(query.StoreId, score.Score, score.Grade, score.Components, weeks, now - AlarmWindow, now, percent, monitored, total, warning,
+            unmonitored);
     }
 
     /// <summary>Builds and stores the dossier for [from, to) (at most 366 days).</summary>

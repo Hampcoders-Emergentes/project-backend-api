@@ -112,7 +112,7 @@ public sealed class ShiftOperationsController(ShiftOperationsService service) : 
 
     /// <summary>Shifts overlapping [from, to) (ISO timestamps with offset); defaults to the last 12 and next 24 hours.</summary>
     [HttpGet("assignments")]
-    public Task<ActionResult<PagedResponse<StaffShiftResource>>> List(string storeId, [FromQuery] PageRequest paging,
+    public Task<ActionResult<PagedResult<StaffShiftResource>>> List(string storeId, [FromQuery] PageRequest paging,
         [FromQuery] string? from = null, [FromQuery] string? to = null) =>
         Execute(async actor => PagedResponse.From(await service.Handle(new ListStaffShiftsQuery(actor.Id, storeId, from, to), HttpContext.RequestAborted),
             paging));
@@ -143,8 +143,8 @@ public sealed class ShiftOperationsController(ShiftOperationsService service) : 
 
     /// <summary>Handover log, newest first.</summary>
     [HttpGet("handover")]
-    public Task<ActionResult<HierarchyPage<ShiftHandoverResource>>> ListHandovers(string storeId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        Execute(actor => service.Handle(new ListShiftHandoversQuery(actor.Id, storeId, page, pageSize), HttpContext.RequestAborted));
+    public Task<ActionResult<PagedResult<ShiftHandoverResource>>> ListHandovers(string storeId, [FromQuery] PageRequest paging) =>
+        Execute(actor => service.Handle(new ListShiftHandoversQuery(actor.Id, storeId, paging.Page, paging.PageSize), HttpContext.RequestAborted));
 }
 
 /// <summary>Touchscreen sanitation pause of the store's control panel. Critical alerts override it automatically.</summary>

@@ -27,10 +27,10 @@ public sealed class StoreHierarchyService(IStoreHierarchyRepository repository, 
     public async Task<StoreResource> GetStore(UserId actor, string storeId, CancellationToken ct) =>
         Resource(await RequireStore(actor, storeId, ct));
 
-    public async Task<HierarchyPage<StoreResource>> ListStores(UserId actor, int page, int pageSize, CancellationToken ct)
+    public async Task<PagedResult<StoreResource>> ListStores(UserId actor, int page, int pageSize, CancellationToken ct)
     {
         var skip = Offset(page, pageSize);
-        return Page(await repository.ListStoresAsync(actor, skip, pageSize + 1, ct), page, pageSize, Resource);
+        return Page(await repository.ListStoresAsync(actor, skip, pageSize, ct), page, pageSize, await repository.CountStoresAsync(actor, ct), Resource);
     }
     public async Task<AreaResource> CreateArea(UserId actor, string storeId, string name, CancellationToken ct)
     {
@@ -43,11 +43,11 @@ public sealed class StoreHierarchyService(IStoreHierarchyRepository repository, 
     public async Task<AreaResource> GetArea(UserId actor, string storeId, string areaId, CancellationToken ct) =>
         Resource(await RequireArea(actor, storeId, areaId, ct));
 
-    public async Task<HierarchyPage<AreaResource>> ListAreas(UserId actor, string storeId, int page, int pageSize, CancellationToken ct)
+    public async Task<PagedResult<AreaResource>> ListAreas(UserId actor, string storeId, int page, int pageSize, CancellationToken ct)
     {
         var skip = Offset(page, pageSize);
         await RequireStore(actor, storeId, ct);
-        return Page(await repository.ListAreasAsync(actor, storeId, skip, pageSize + 1, ct), page, pageSize, Resource);
+        return Page(await repository.ListAreasAsync(actor, storeId, skip, pageSize, ct), page, pageSize, await repository.CountAreasAsync(storeId, ct), Resource);
     }
     public async Task<EquipmentResource> CreateEquipment(UserId actor, string storeId, string areaId, string name, CancellationToken ct)
     {
@@ -79,11 +79,12 @@ public sealed class StoreHierarchyService(IStoreHierarchyRepository repository, 
         return Resource(await repository.FindEquipmentInStoreAsync(actor, storeId, equipmentId, ct)
             ?? throw new HierarchyNotFoundException());
     }
-    public async Task<HierarchyPage<EquipmentResource>> ListEquipment(UserId actor, string storeId, string areaId, int page, int pageSize, CancellationToken ct)
+    public async Task<PagedResult<EquipmentResource>> ListEquipment(UserId actor, string storeId, string areaId, int page, int pageSize, CancellationToken ct)
     {
         var skip = Offset(page, pageSize);
         await RequireArea(actor, storeId, areaId, ct);
-        return Page(await repository.ListEquipmentAsync(actor, storeId, areaId, skip, pageSize + 1, ct), page, pageSize, Resource);
+        return Page(await repository.ListEquipmentAsync(actor, storeId, areaId, skip, pageSize, ct), page, pageSize,
+            await repository.CountEquipmentInAreaAsync(areaId, ct), Resource);
     }
     private async Task<Store> RequireStore(UserId actor, string id, CancellationToken ct)
     {
@@ -102,8 +103,8 @@ public sealed class StoreHierarchyService(IStoreHierarchyRepository repository, 
             throw new ArgumentException("page must be positive; pageSize must be between 1 and 100; offset must fit Int32.");
         return (page - 1) * pageSize;
     }
-    private static HierarchyPage<TResource> Page<TEntity, TResource>(List<TEntity> rows, int page, int size, Func<TEntity, TResource> map) =>
-        new(rows.Take(size).Select(map).ToArray(), page, size, rows.Count > size);
+    private static PagedResult<TResource> Page<TEntity, TResource>(List<TEntity> rows, int page, int size, int total, Func<TEntity, TResource> map) =>
+        PagedResult<TResource>.Of(rows.Select(map).ToArray(), page, size, total);
     private static StoreResource Resource(Store s) => new(s.Id, s.Name, s.Address, s.OwnerUserId.Value, s.LastEdgeSyncAtUtc);
     private static AreaResource Resource(StoreArea a) => new(a.Id, a.StoreId, a.Name);
     private static EquipmentResource Resource(ElectricalEquipment e) => new(e.Id, e.AreaId, e.Name);

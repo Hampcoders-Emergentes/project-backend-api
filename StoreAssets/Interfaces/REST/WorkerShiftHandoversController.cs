@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using System.ComponentModel.DataAnnotations;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.IAM.Interfaces.ACL;
@@ -19,6 +21,20 @@ public sealed record WorkerShiftHandoverResource([StringLength(2000)] string? No
 [Produces("application/json")]
 public sealed class WorkerShiftHandoversController(ShiftOperationsService shifts, IStoreAccessFacade stores) : ControllerBase
 {
+    /// <summary>Handovers of the worker's store (by every worker), newest first, in the standard pagination envelope.</summary>
+    [HttpGet]
+    public async Task<ActionResult<PagedResult<ShiftHandoverResource>>> History([FromQuery] PageRequest paging)
+    {
+        if (HttpContext.CurrentWorker() is not { } worker) return Unauthorized();
+        var owner = await stores.OwnerOf(worker.StoreId, HttpContext.RequestAborted);
+        if (owner == null) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        try
+        {
+            return Ok(await shifts.Handle(new ListShiftHandoversQuery(owner, worker.StoreId, paging.Page, paging.PageSize), HttpContext.RequestAborted));
+        }
+        catch (HierarchyNotFoundException) { return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound)); }
+    }
+
     /// <summary>
     ///     201 with the new handover. With an Idempotency-Key header (recommended for offline queues), a retry with the same
     ///     key returns 200 with the handover recorded the first time and Idempotent-Replayed: true, also after a server

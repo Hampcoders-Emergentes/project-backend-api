@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
@@ -25,10 +26,10 @@ public sealed class StoreAlertsController(AlertService alerts) : ControllerBase
 {
     /// <summary>Paged alert history. Filters: status=OPEN|ACKNOWLEDGED, severity=CRITICAL|NON_CRITICAL, equipmentId, from/to.</summary>
     [HttpGet]
-    public Task<ActionResult<HierarchyPage<AlertResource>>> List(string storeId,
+    public Task<ActionResult<PagedResult<AlertResource>>> List(string storeId,
         [FromQuery] string? equipmentId = null, [FromQuery] string? status = null, [FromQuery] string? severity = null,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] string? from = null, [FromQuery] string? to = null) =>
-        Execute(scope => alerts.ListStore(scope, status, severity, page, pageSize, HttpContext.RequestAborted, from, to), storeId, equipmentId);
+        [FromQuery] PageRequest? paging = null, [FromQuery] string? from = null, [FromQuery] string? to = null) =>
+        Execute(scope => alerts.ListStore(scope, status, severity, (paging ??= new()).Page, paging.PageSize, HttpContext.RequestAborted, from, to), storeId, equipmentId);
 
     /// <summary>Open operational emergencies, critical first (at most 100), with store-wide open counters.</summary>
     [HttpGet("active")]

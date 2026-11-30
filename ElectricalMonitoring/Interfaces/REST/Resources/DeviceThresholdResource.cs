@@ -9,8 +9,8 @@ public record DeviceThresholdResource(
 );
 
 public record DeviceThresholdValues(
-    [property: JsonPropertyName("normalLimit")]           float NormalLimitAmps,
-    [property: JsonPropertyName("alertLimit")]            float AlertLimitAmps,
+    [property: JsonPropertyName("normalLimitAmps")]       float NormalLimitAmps,
+    [property: JsonPropertyName("alertLimitAmps")]        float AlertLimitAmps,
     [property: JsonPropertyName("nominalVoltage")]        float NominalVoltage,
     [property: JsonPropertyName("maxConsumptionWatts")]   float MaxConsumptionWatts,
     [property: JsonPropertyName("maxCurrentAmps")]        float MaxCurrentAmps,

@@ -46,14 +46,22 @@ public sealed class ComplianceRecordsRepository(ElectroLinkDbContext context) : 
     public void Add(WeeklySafetyChecklist checklist) => context.Set<WeeklySafetyChecklist>().Add(checklist);
     public Task<WeeklySafetyChecklist?> FindChecklist(string storeId, string checklistId, CancellationToken ct) =>
         context.Set<WeeklySafetyChecklist>().SingleOrDefaultAsync(c => c.StoreId == storeId && c.Id == checklistId, ct);
-    public Task<List<WeeklySafetyChecklist>> ListChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, int skip, int take,
-        CancellationToken ct)
+    public Task<int> CountChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, CancellationToken ct) =>
+        Checklists(storeId, status, fromWeek, toWeek).CountAsync(ct);
+
+    private IQueryable<WeeklySafetyChecklist> Checklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek)
     {
         var query = context.Set<WeeklySafetyChecklist>().AsNoTracking().Where(c => c.StoreId == storeId);
         if (status != null) query = query.Where(c => c.Status == status);
         if (fromWeek != null) query = query.Where(c => c.WeekStartDate >= fromWeek.Value);
         if (toWeek != null) query = query.Where(c => c.WeekStartDate <= toWeek.Value);
-        return query.OrderByDescending(c => c.WeekStartDate).ThenByDescending(c => c.UpdatedAtUtc).ThenBy(c => c.Id).Skip(skip).Take(take).ToListAsync(ct);
+        return query;
+    }
+
+    public Task<List<WeeklySafetyChecklist>> ListChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, int skip, int take,
+        CancellationToken ct)
+    {
+        return Checklists(storeId, status, fromWeek, toWeek).OrderByDescending(c => c.WeekStartDate).ThenByDescending(c => c.UpdatedAtUtc).ThenBy(c => c.Id).Skip(skip).Take(take).ToListAsync(ct);
     }
 
 

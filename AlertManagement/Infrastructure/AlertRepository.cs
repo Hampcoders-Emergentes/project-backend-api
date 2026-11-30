@@ -44,17 +44,19 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
             && store.OwnerUserId == actor && alert.OwnerUserId == actor.Value
         select alert;
     public Task<Alert?> Find(AlertScope scope, string id, CancellationToken ct) => Scoped(scope).SingleOrDefaultAsync(a => a.Id == id, ct);
-    public Task<List<Alert>> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
+    public Task<(List<Alert> Rows, int Total)> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
         DateTime? fromUtc = null, DateTime? toUtc = null) => List(Scoped(scope), status, severity, skip, take, ct, fromUtc, toUtc);
-    public Task<List<Alert>> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
+    public Task<(List<Alert> Rows, int Total)> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
         DateTime? fromUtc = null, DateTime? toUtc = null) =>
         List(Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId), status, severity, skip, take, ct, fromUtc, toUtc);
-    private static Task<List<Alert>> List(IQueryable<Alert> scoped, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc, DateTime? toUtc)
+    private static async Task<(List<Alert> Rows, int Total)> List(IQueryable<Alert> scoped, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc, DateTime? toUtc)
     {
         var query = scoped.Where(a => (status == null || a.Status == status) && (severity == null || a.Severity == severity));
         if (fromUtc.HasValue) query = query.Where(a => a.CreatedAtUtc >= fromUtc.Value);
         if (toUtc.HasValue) query = query.Where(a => a.CreatedAtUtc < toUtc.Value);
-        return query.OrderByDescending(a => a.CreatedAtUtc).ThenBy(a => a.Id).Skip(skip).Take(take).ToListAsync(ct);
+        var total = await query.CountAsync(ct);
+        var rows = total <= skip ? [] : await query.OrderByDescending(a => a.CreatedAtUtc).ThenBy(a => a.Id).Skip(skip).Take(take).ToListAsync(ct);
+        return (rows, total);
     }
     public async Task<Dictionary<string, (int Critical, int NonCritical)>> OpenCountsByEquipment(UserId actor, string storeId, CancellationToken ct)
     {

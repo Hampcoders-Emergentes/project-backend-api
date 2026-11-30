@@ -9,7 +9,19 @@ namespace Hampcoders.Electrolink.API.EnergyMaintenance.Application;
 
 public sealed record RegisterCertificateCommand(UserId Actor, string StoreId, string EquipmentId, string TechnicianName, string CertificationNumber,
     string? WorkDescription, DateTimeOffset IssuedAt, DateTimeOffset ExpiresAt, string? DocumentFileUrl);
+/// <param name="Document">Certificate file already validated by <c>CertificateDocumentPolicy</c>.</param>
+/// <param name="Format">pdf, jpg, png or webp.</param>
+public sealed record RegisterCertificateWithDocumentCommand(RegisterCertificateCommand Certificate, Stream Document, string Format);
 public sealed record ListCertificatesQuery(UserId Actor, string StoreId, string EquipmentId);
+
+public sealed record StoredCertificateDocument(string Url, string ProviderId, string Folder);
+
+/// <summary>Outbound port: stores certificate files and returns their public URL.</summary>
+public interface ICertificateDocumentStore
+{
+    Task<StoredCertificateDocument> Save(string storeId, string equipmentId, Stream content, string format, CancellationToken ct);
+    Task Discard(StoredCertificateDocument document);
+}
 public sealed record GetCertificateExpirationsQuery(UserId Actor, string StoreId, int WithinDays);
 
 /// <param name="Urgency">VALID, EXPIRES_WITHIN_30_DAYS, EXPIRES_WITHIN_15_DAYS or EXPIRED.</param>
@@ -26,8 +38,34 @@ public sealed record CertificateExpirationsResource(string StoreId, DateTime Gen
 public sealed class CertificateConflictException(string message) : Exception(message);
 
 /// <summary>Maintenance certificates issued by technicians and their expirations.</summary>
-public sealed class MaintenanceCertificateService(IStoreAccessFacade stores, IMaintenanceCertificateRepository repository)
+public sealed class MaintenanceCertificateService(IStoreAccessFacade stores, IMaintenanceCertificateRepository repository,
+    ICertificateDocumentStore? documents = null)
 {
+    /// <summary>
+    ///     Registers a certificate together with its file: the fields are validated before anything is uploaded, and the
+    ///     stored file's URL becomes the certificate's documentFileUrl.
+    /// </summary>
+    public async Task<MaintenanceCertificateResource> Handle(RegisterCertificateWithDocumentCommand command, CancellationToken ct)
+    {
+        if (documents == null) throw new InvalidOperationException("Certificate file storage is not configured.");
+        var c = command.Certificate;
+        var equipment = await stores.RequireEquipmentInStore(c.Actor, c.StoreId, c.EquipmentId, ct);
+        var probe = EquipmentMaintenanceCertificate.Register(c.StoreId, equipment.EquipmentId, c.TechnicianName, c.CertificationNumber,
+            c.WorkDescription, c.IssuedAt.UtcDateTime, c.ExpiresAt.UtcDateTime, null, c.Actor.Value, DateTime.UtcNow);
+        if (await repository.CertificateNumberExists(equipment.EquipmentId, probe.CertificationNumber, ct))
+            throw new CertificateConflictException("This certificate number is already registered for the equipment.");
+        var stored = await documents.Save(c.StoreId, equipment.EquipmentId, command.Document, command.Format, ct);
+        try
+        {
+            return await Handle(c with { DocumentFileUrl = stored.Url }, ct);
+        }
+        catch
+        {
+            await documents.Discard(stored);
+            throw;
+        }
+    }
+
     public async Task<MaintenanceCertificateResource> Handle(RegisterCertificateCommand command, CancellationToken ct)
     {
         var equipment = await stores.RequireEquipmentInStore(command.Actor, command.StoreId, command.EquipmentId, ct);

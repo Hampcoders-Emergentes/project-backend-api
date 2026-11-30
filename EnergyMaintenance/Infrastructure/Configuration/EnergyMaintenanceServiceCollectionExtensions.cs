@@ -21,6 +21,7 @@ public static class EnergyMaintenanceServiceCollectionExtensions
         services.AddScoped<EnergyPlanningCommandService>();
         services.AddScoped<EnergyPlanningQueryService>();
         services.AddScoped<IMaintenanceCertificateRepository, MaintenanceCertificateRepository>();
+        services.AddScoped<ICertificateDocumentStore, Hampcoders.Electrolink.API.EnergyMaintenance.Infrastructure.Persistence.CertificateDocumentStore>();
         services.AddScoped<MaintenanceCertificateService>();
         services.AddScoped<CertificateExpiryNotifier>();
         services.AddScoped<IMaintenanceCertificateFacade, MaintenanceCertificateFacade>();

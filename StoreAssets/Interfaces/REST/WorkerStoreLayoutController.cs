@@ -44,7 +44,7 @@ public sealed class WorkerStoreLayoutController(StoreHierarchyService hierarchy,
         {
             var batch = await hierarchy.ListAreas(ctx.Owner, ctx.StoreId, page, AreaPageSize, ct);
             areas.AddRange(batch.Items);
-            if (!batch.HasMore) break;
+            if (page >= batch.TotalPages) break;
         }
         var equipment = (await stores.ListEquipment(ctx.Owner, ctx.StoreId, ct)).ToLookup(e => e.AreaId);
         return Ok(new WorkerStoreLayoutResource(ctx.StoreId, ctx.StoreName, areas

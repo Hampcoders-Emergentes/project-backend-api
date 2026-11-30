@@ -70,6 +70,12 @@ public class SubscriptionRepository(ElectroLinkDbContext context)
             .Take(limit)
             .ToListAsync();
 
+    public Task<int> CountPaymentHistoryAsync(string subscriptionId)
+    {
+        var id = SubscriptionId.From(subscriptionId);
+        return Context.Set<PaymentRecord>().CountAsync(p => p.SubscriptionId == id);
+    }
+
     public async Task<IEnumerable<PaymentRecord>> FindPaymentHistoryAsync(string subscriptionId, int page = 1, int pageSize = 20)
     {
         var id = SubscriptionId.From(subscriptionId);

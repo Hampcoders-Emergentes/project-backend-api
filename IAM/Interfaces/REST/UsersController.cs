@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.OpenApi;
 using System.Net.Mime;
@@ -54,13 +55,13 @@ public class UsersController(IUserQueryService userQueryService, IUserCommandSer
         Summary = "Get all users",
         Description = "Get all users with pagination",
         OperationId = "GetAllUsers")]
-    [ApiDocResponse(StatusCodes.Status200OK, "The users were found", typeof(PagedResponse<UserResource>))]
+    [ApiDocResponse(StatusCodes.Status200OK, "The users were found", typeof(PagedResult<UserResource>))]
     public async Task<IActionResult> GetAllUsers([FromQuery] PageRequest paging)
     {
         var users = await userQueryService.Handle(new GetAllUsersQuery(paging.Page, paging.PageSize));
         var total = await userQueryService.Handle(new GetUsersCountQuery());
         var userResources = users.Select(UserResourceFromEntityAssembler.ToResourceFromEntity).ToList();
-        return Ok(PagedResponse<UserResource>.Create(userResources, paging, total));
+        return Ok(PagedResponse.Create(userResources, paging, total));
     }
 
     [HttpPut("{id}/password")]

@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.AlertManagement.Interfaces.Events;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.ACL;
 using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
@@ -27,7 +28,7 @@ public sealed class PanelPauseRejectedException(string message) : Exception(mess
 ///     a critical alert ends the pause at once so the screen is usable in an emergency.
 /// </summary>
 public sealed class PanelPauseService(StoreHierarchyService hierarchy, IKitchenOperationsRepository repository,
-    IEquipmentLiveStatusFacade liveStatus, IStoreRealtimeChannel realtime, ILogger<PanelPauseService> logger)
+    IEquipmentLiveStatusFacade liveStatus, IStoreRealtimeChannel realtime, ILogger<PanelPauseService> logger, IAuditTrail? audit = null)
 {
     public const string RealtimeEvent = "PanelPauseChanged";
 
@@ -43,6 +44,9 @@ public sealed class PanelPauseService(StoreHierarchyService hierarchy, IKitchenO
         var pause = PanelPauseSession.Start(command.StoreId, command.PanelId, (command.StartedBy ?? command.Actor).Value, command.DurationSeconds, now);
         repository.Add(pause);
         await repository.Save(ct);
+        audit?.Record(new AuditEvent(AuditEventTypes.PanelPaused, AuditCategories.Operations,
+            $"Touch panel{(command.PanelId == null ? "" : " " + command.PanelId)} paused for {command.DurationSeconds} s", "Panel", command.PanelId,
+            command.PanelId, null, command.StoreId));
         return await Announce(Resource(command.StoreId, pause, now), ct);
     }
 
@@ -60,6 +64,8 @@ public sealed class PanelPauseService(StoreHierarchyService hierarchy, IKitchenO
         if (pause == null || !pause.IsActive(now)) return Resource(command.StoreId, pause, now);
         pause.End(now);
         await repository.Save(ct);
+        audit?.Record(new AuditEvent(AuditEventTypes.PanelResumed, AuditCategories.Operations, "Touch panel pause ended early", "Panel", null,
+            null, null, command.StoreId));
         return await Announce(Resource(command.StoreId, pause, now), ct);
     }
 
@@ -71,6 +77,8 @@ public sealed class PanelPauseService(StoreHierarchyService hierarchy, IKitchenO
         if (pause == null || !pause.IsActive(now)) return;
         pause.OverrideFor(alertId, now);
         await repository.Save(ct);
+        audit?.Record(new AuditEvent("PANEL_PAUSE_OVERRIDDEN", AuditCategories.Operations,
+            "Touch panel pause ended automatically by a critical alert", "Alert", alertId, null, null, storeId));
         await Announce(Resource(storeId, pause, now), ct);
     }
 

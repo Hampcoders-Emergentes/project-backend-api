@@ -9,6 +9,7 @@ public interface IStoreHierarchyRepository
     Task<ElectricalEquipment?> FindEquipmentAsync(UserId actor, string storeId, string areaId, string equipmentId, CancellationToken ct);
     Task<ElectricalEquipment?> FindEquipmentInStoreAsync(UserId actor, string storeId, string equipmentId, CancellationToken ct);
     Task<List<Store>> ListStoresAsync(UserId actor, int skip, int take, CancellationToken ct);
+    Task<int> CountStoresAsync(UserId actor, CancellationToken ct);
     Task<List<StoreArea>> ListAreasAsync(UserId actor, string storeId, int skip, int take, CancellationToken ct);
     Task<List<ElectricalEquipment>> ListEquipmentAsync(UserId actor, string storeId, string areaId, int skip, int take, CancellationToken ct);
     /// <summary>Name of the store without ownership check (internal jobs).</summary>

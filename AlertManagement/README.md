@@ -14,7 +14,7 @@ Base: `/api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}/alerts`.
 
 Todas las rutas requieren identidad humana IAM y titularidad/ascendencia del equipo. El servicio usa la comprobación de jerarquía existente y el repositorio filtra por titular actual, vínculo, equipo, área y local. Otro usuario o ascendencia incorrecta → 404; sin humano (una clave de dispositivo no sirve) → 401. No se introducen roles, membresías o permisos globales Admin.
 
-Filtros opcionales exactos `status=OPEN|ACKNOWLEDGED`, `severity=CRITICAL|NON_CRITICAL`. `page=1`, `pageSize=20` por defecto; tamaño 1–100 y offset Int32. Filtros/paginación inválidos → 400. Orden CreatedAtUtc descendente, Id ascendente como desempate; página `items,page,pageSize,hasMore`. No existe listado global sin alcance.
+Filtros opcionales exactos `status=OPEN|ACKNOWLEDGED`, `severity=CRITICAL|NON_CRITICAL`. `page=1`, `pageSize=20` por defecto; valores fuera de rango se ajustan (page ≥ 1, pageSize 1–100). Filtros inválidos → 400. Orden CreatedAtUtc descendente, Id ascendente como desempate; página `{items,page,pageSize,totalItems,totalPages}` (sobre común de toda la API). No existe listado global sin alcance.
 
 DTO: id estable `alert-<SHA256>` de la pareja de origen, bindingId, readingId, equipmentId, anomalyType, detectionSeverity, severity, capturedAtUtc, createdAtUtc, status, acknowledgedByUserId y acknowledgedAtUtc. El título del equipo/local se resuelve por sus referencias, no se copian datos de contacto o credenciales. El ID hash no acredita autorización; existe además índice único sobre la pareja original sin hash.
 
@@ -43,22 +43,22 @@ Referencias de EF utilizadas: documentación oficial incluida en XML del paquete
 
 La ruta GET del equipo conserva DTO, permisos y filtros. Añade `from`/`to` opcionales sobre **CreatedAtUtc**, fecha de generación/detección de la alerta almacenada; no filtra CapturedAtUtc ni la fecha de ACK. Se aceptan ambos valores juntos, ISO con Z o ±HH:mm, hasta 6 decimales, normalizados a UTC; intervalo [from,to), from < to, máximo técnico 31 días. Codificar + como %2B. Sin fechas conserva toda la consulta anterior paginada. MVC trata los strings vacíos como ausentes; ambos vacíos equivalen a no filtrar. Un solo límite o fechas inválidas → 400.
 
-Se combinan con status/severity; el equipo sigue seleccionado en la ruta. Ejemplo: `.../alerts?from=2026-01-01T00:00:00-05:00&to=2026-01-01T02:00:00-05:00&severity=CRITICAL&pageSize=20`. Resultado vacío: 200, items vacío y hasMore=false. No añade mensajes de UI, caché offline, resolución o notificaciones.
+Se combinan con status/severity; el equipo sigue seleccionado en la ruta. Ejemplo: `.../alerts?from=2026-01-01T00:00:00-05:00&to=2026-01-01T02:00:00-05:00&severity=CRITICAL&pageSize=20`. Resultado vacío: 200, items vacío, totalItems=0 y totalPages=0. No añade mensajes de UI, caché offline, resolución o notificaciones.
 
 Se mantiene CreatedAtUtc descendente/Id ascendente, page=1/pageSize=20, máximo 100. Los predicados se aplican en EF antes de ordenar/paginar/materializar; se reutiliza (EquipmentId,CreatedAtUtc), sin DDL. Offset no congela datos entre peticiones: inserciones o cambios de estado concurrentes pueden desplazar páginas. El parser UTC antes exclusivo de mediciones ahora es un helper puro compartido; sus reglas no cambian. [Evidencia M3.11](../tests/M3.11.md).
 
 
 ## M3.12 — historial del local
 
-`GET /api/v1/stores/{storeId}/alerts` consulta todos los equipos del local autorizado, sin recorrer sus equipos en cliente. Parámetros: equipmentId opcional; status, severity, from, to, page y pageSize con las mismas reglas de M3.11. El DTO existente ya contiene equipmentId: se conservan exactamente AlertResource (12 campos) y {items,page,pageSize,hasMore}.
+`GET /api/v1/stores/{storeId}/alerts` consulta todos los equipos del local autorizado, sin recorrer sus equipos en cliente. Parámetros: equipmentId opcional; status, severity, from, to, page y pageSize con las mismas reglas de M3.11. El DTO existente ya contiene equipmentId: AlertResource y el sobre común {items,page,pageSize,totalItems,totalPages}.
 
 ```http
 GET /api/v1/stores/{storeId}/alerts?from=2026-01-01T00:00:00-05:00&to=2026-01-01T02:00:00-05:00&status=OPEN&severity=CRITICAL&pageSize=20
 GET /api/v1/stores/{storeId}/alerts?equipmentId={equipmentId}&page=1&pageSize=20
 ```
 
-Autenticación humana IAM y titularidad del local, actor obtenido del servidor. Con equipmentId se valida su pertenencia al local a través de su área, incluso si no tiene alertas. Otro local del mismo titular también queda fuera. Local ajeno/inexistente o equipo incompatible/inexistente/mal formado/vacío → 404 {message:"Resource not found."}; un identificador de local mal formado conserva 400 de jerarquía. No se ignora el equipo inválido. Anónimo o solo clave de dispositivo → 401. Filtros/fechas/página inválidos → 400; [ApiController] puede rechazar tipos de query antes del servicio. Sin resultados → 200 con items=[], hasMore=false.
+Autenticación humana IAM y titularidad del local, actor obtenido del servidor. Con equipmentId se valida su pertenencia al local a través de su área, incluso si no tiene alertas. Otro local del mismo titular también queda fuera. Local ajeno/inexistente o equipo incompatible/inexistente/mal formado/vacío → 404 {message:"Resource not found."}; un identificador de local mal formado conserva 400 de jerarquía. No se ignora el equipo inválido. Anónimo o solo clave de dispositivo → 401. Filtros/fechas/página inválidos → 400; [ApiController] puede rechazar tipos de query antes del servicio. Sin resultados → 200 con items=[], totalItems=0.
 
-from/to filtran CreatedAtUtc en UTC [from,to), máximo técnico 31 días, ambos o ninguno. Sin fechas no restringe periodo; ambos vacíos equivalen a ausencia como M3.11. Orden CreatedAtUtc DESC, Id ASC. EF aplica joins de pertenencia y filtros antes de Skip/Take/ToListAsync; solo se recorta el elemento extra para hasMore. Sin N+1 por equipo o nuevas tablas/índices. La lectura no usa autoridad de ingesta y conserva historia tras retirada. ACK, detección e inventario no cambian. Las rutas previas de equipo/detalle/ACK conservan contrato y permisos.
+from/to filtran CreatedAtUtc en UTC [from,to), máximo técnico 31 días, ambos o ninguno. Sin fechas no restringe periodo; ambos vacíos equivalen a ausencia como M3.11. Orden CreatedAtUtc DESC, Id ASC. EF aplica joins de pertenencia y filtros antes de Skip/Take/ToListAsync; el total se obtiene con un COUNT sobre la misma consulta filtrada. Sin N+1 por equipo o nuevas tablas/índices. La lectura no usa autoridad de ingesta y conserva historia tras retirada. ACK, detección e inventario no cambian. Las rutas previas de equipo/detalle/ACK conservan contrato y permisos.
 
 Offset no garantiza snapshot frente a nuevas alertas/cambios de estado. No acredita consumidor ejecutado, caché offline o producción. [Informe y recuperación M3.12](../tests/M3.12.md).

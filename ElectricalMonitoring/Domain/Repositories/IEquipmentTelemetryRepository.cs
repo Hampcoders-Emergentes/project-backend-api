@@ -23,7 +23,7 @@ public interface IEquipmentTelemetryRepository
     Task<List<BindingSilenceRow>> ActiveBindingSilence(CancellationToken ct);
     Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct);
     Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct);
-    Task<List<EquipmentMeasurement>> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
+    Task<(List<EquipmentMeasurement> Rows, int Total)> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
         string storeId, string areaId, string equipmentId, DateTime fromUtc, DateTime toUtc, int skip, int take, CancellationToken ct);
     /// <summary>All stored samples of a store's equipment in [fromUtc, toUtc), by equipment then capture time.</summary>
     /// <param name="equipmentId">Optional: limit the samples to one equipment of the store.</param>

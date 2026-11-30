@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.AlertManagement.Interfaces.ACL;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Repositories;
@@ -30,7 +31,7 @@ public sealed class ConnectionLossMonitor(IEquipmentTelemetryRepository reposito
             var silentSince = row.LastCapturedAtUtc ?? row.LinkedAtUtc;
             if (nowUtc - silentSince <= TimeSpan.FromMinutes(row.DisconnectionThresholdMin)) continue;
             var key = $"connection-lost:{row.BindingId}:{silentSince.Ticks}";
-            if (await alerts.StageRule(new RuleAnomaly(key, row.EquipmentId, row.OwnerUserId, nameof(EAnomalyType.ConnectionLost),
+            if (await alerts.StageRule(new RuleAnomaly(key, row.EquipmentId, row.OwnerUserId, AnomalyTypes.ConnectionLost,
                     nameof(EAnomalySeverity.Medium), nowUtc, row.UsesDefaultThresholds, FoldIntoActive: false), ct))
             {
                 raised++;

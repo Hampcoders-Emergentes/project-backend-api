@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Repositories;
 using Hampcoders.Electrolink.API.Shared.Application.Paging;
@@ -40,19 +41,23 @@ public sealed record EquipmentTelemetryResource(string EquipmentId, string State
     EquipmentMeasurementResource? LastMeasurement);
 
 public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipmentTelemetryRepository repository,
-    IDeviceLinkAuthority authority, IAlertIntakeFacade alerts)
+    IDeviceLinkAuthority authority, IAlertIntakeFacade alerts, IAuditTrail? audit = null)
 {
     public async Task<DeviceBindingResource> Link(UserId actor, string storeId, string areaId, string equipmentId,
         string deviceId, CancellationToken ct)
     {
-        await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
+        var equipment = await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
         var device = await authority.Verify(actor, deviceId, ct);
         // A device registered to another store cannot monitor this store's equipment.
         if (device == null || device.StoreId != storeId) throw new EquipmentAccessException();
         if (await repository.ByEquipment(equipmentId, ct) != null || await repository.ByDevice(device.DeviceId, ct) != null)
             throw new EquipmentConflictException();
         var link = EquipmentDeviceBinding.Link(equipmentId, actor, device.DeviceId, device.SerialNumber);
-        repository.Add(link); await repository.Save(ct); return Resource(link);
+        repository.Add(link); await repository.Save(ct);
+        audit?.Record(new AuditEvent(AuditEventTypes.SensorBound, AuditCategories.Configuration,
+            $"Sensor {device.SerialNumber} linked to {equipment.Name}", "Equipment", equipmentId, equipment.Name,
+            new AuditChangeSet().Add("sensor", (string?)null, device.SerialNumber).ToDictionaryOrNull(), storeId));
+        return Resource(link);
     }
     /// <summary>
     ///     Unbinds the sensor from the equipment, whatever the sensor's state (also a decommissioned one), so it can be replaced.
@@ -60,11 +65,14 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
     /// </summary>
     public async Task Unlink(UserId actor, string storeId, string areaId, string equipmentId, CancellationToken ct)
     {
-        await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
+        var equipment = await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
         var link = await repository.TrackActiveByEquipment(equipmentId, ct)
                    ?? throw new StateConflictException("The equipment has no sensor bound.", ErrorCodes.SensorNotBound);
         link.Unlink(DateTime.UtcNow);
         await repository.Save(ct);
+        audit?.Record(new AuditEvent(AuditEventTypes.SensorUnbound, AuditCategories.Configuration,
+            $"Sensor {link.SerialNumber} unlinked from {equipment.Name}", "Equipment", equipmentId, equipment.Name,
+            new AuditChangeSet().Add("sensor", link.SerialNumber, (string?)null).ToDictionaryOrNull(), storeId));
     }
     public async Task<DeviceBindingResource> GetBinding(UserId actor, string storeId, string areaId, string equipmentId, CancellationToken ct)
     {
@@ -85,16 +93,16 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
             last.Frequency, last.Source, last.AsReading().ActivePowerKw, last.AnomalyType, last.Severity, last.LeakageCurrentAmps,
             last.RelativeHumidityPercent, last.PanelSurfaceMoistureDetected, last.TemperatureCelsius));
     }
-    public async Task<HierarchyPage<MeasurementHistoryResource>> GetHistory(UserId actor, string storeId, string areaId,
+    public async Task<PagedResult<MeasurementHistoryResource>> GetHistory(UserId actor, string storeId, string areaId,
         string equipmentId, MeasurementHistoryQuery query, CancellationToken ct)
     {
         await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
         // Stored history is authorized by equipment ancestry, independently of current ingestion eligibility.
-        var rows = await repository.History(actor, storeId, areaId, equipmentId, query.FromUtc, query.ToUtc,
-            query.Offset, query.PageSize + 1, ct);
-        return new(rows.Take(query.PageSize).Select(r => new MeasurementHistoryResource(r.ReadingId, r.CapturedAtUtc,
+        var (rows, total) = await repository.History(actor, storeId, areaId, equipmentId, query.FromUtc, query.ToUtc,
+            query.Offset, query.PageSize, ct);
+        return PagedResult<MeasurementHistoryResource>.Of(rows.Select(r => new MeasurementHistoryResource(r.ReadingId, r.CapturedAtUtc,
             r.ReceivedAtUtc, r.TimestampBasis, r.Voltage, r.Current, r.PowerFactor, r.Frequency, r.Source,
-            r.AnomalyType, r.Severity)).ToArray(), query.Page, query.PageSize, rows.Count > query.PageSize);
+            r.AnomalyType, r.Severity)).ToArray(), query.Page, query.PageSize, total);
     }
     private static bool Verified(EquipmentDeviceBinding link, AuthorizedDevice? device) =>
         device != null && device.SerialNumber == link.SerialNumber;

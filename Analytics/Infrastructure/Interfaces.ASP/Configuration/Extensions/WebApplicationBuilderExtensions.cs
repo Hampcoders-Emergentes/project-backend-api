@@ -34,9 +34,17 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<ComplianceStoreProfiles>();
         builder.Services.AddScoped<IComplianceAlertPort, AlertManagementComplianceAdapter>();
         builder.Services.AddScoped<ICertificateStatusPort, CertificateStatusAdapter>();
+        builder.Services.AddScoped<ISensorCoveragePort, SensorCoverageAdapter>();
         builder.Services.AddScoped<IComplianceSignaturePort, ComplianceSignatureAdapter>();
         builder.Services.AddSingleton<IOhsReportGenerator, OhsReportPdfGenerator>();
         builder.Services.AddScoped<SafetyChecklistService>();
         builder.Services.AddScoped<ComplianceAssessmentService>();
+
+        // Queued (asynchronous) energy and OHS report generation
+        builder.Services.AddSingleton<ReportJobSignal>();
+        builder.Services.AddScoped<IReportJobRepository, ReportJobRepository>();
+        builder.Services.AddScoped<ReportJobService>();
+        builder.Services.AddScoped<ReportJobProcessor>();
+        builder.Services.AddHostedService<ReportJobWorker>();
     }
 }

@@ -13,8 +13,8 @@ public interface IAlertRepository
     Task<Alert?> BySource(string bindingId, string readingId, CancellationToken ct);
     void Add(Alert alert);
     Task<Alert?> Find(AlertScope scope, string id, CancellationToken ct);
-    Task<List<Alert>> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
-    Task<List<Alert>> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
+    Task<(List<Alert> Rows, int Total)> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
+    Task<(List<Alert> Rows, int Total)> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
     /// <summary>
     ///     Tracked active telemetry alert of the equipment for the same anomaly type and severity, last seen within
     ///     <paramref name="cooldown"/> of <paramref name="capturedAtUtc"/> (including alerts staged in this unit of work), or null.

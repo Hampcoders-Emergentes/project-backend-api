@@ -20,6 +20,7 @@ public static class StoreAssetsServiceCollectionExtensions
         services.AddScoped<ShiftOperationsService>();
         services.AddScoped<PanelPauseService>();
         services.AddScoped<KitchenSafetyService>();
+        services.AddScoped<AreaEnvironmentService>();
         services.AddScoped<KitchenLayoutService>();
         services.AddScoped<IStaffRosterFacade, StaffRosterFacade>();
         return services;

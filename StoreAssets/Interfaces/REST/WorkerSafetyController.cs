@@ -44,8 +44,16 @@ public sealed record WorkerPanelPauseResource([Range(15, 300)] int DurationSecon
 [Route("api/v1/workers/me")]
 [Produces("application/json")]
 public sealed class WorkerSafetyController(IStoreAccessFacade stores, IEquipmentLiveStatusFacade liveStatus, KitchenSafetyService safety,
-    PanelPauseService pauses) : ControllerBase
+    PanelPauseService pauses, AreaEnvironmentService environment) : ControllerBase
 {
+    /// <summary>
+    ///     Ambient humidity and panel surface moisture of one area: HAZARD (wet surface, avoid electrical contact), WARNING,
+    ///     NORMAL, or UNMONITORED when no sensor of the area reports environmental data (advise caution).
+    /// </summary>
+    [HttpGet("areas/{areaId}/environment")]
+    public Task<ActionResult<AreaEnvironmentResource>> Environment(string areaId) =>
+        Run(ctx => environment.Handle(new GetAreaEnvironmentQuery(ctx.Owner, ctx.StoreId, areaId), Ct));
+
     /// <summary>Risk level, supervision state and do-not-operate flag of one equipment of the worker's store.</summary>
     [HttpGet("equipment/{equipmentId}/risk-level")]
     public Task<ActionResult<WorkerEquipmentRiskResource>> RiskLevel(string equipmentId) => Run(async ctx =>

@@ -21,10 +21,16 @@ public sealed record DailyCostResource(DateOnly Date, double Kwh, decimal Cost);
 public sealed record EquipmentCostShareResource(string EquipmentId, string EquipmentName, double MonthToDateKwh, decimal MonthToDateCost,
     decimal ProjectedCost);
 /// <param name="Method">MOVING_AVERAGE_7D (at least 3 complete days) or LINEAR.</param>
+/// <param name="IsPreliminary">True while fewer than 3 complete days of the month have readings: the figure is a preliminary estimate.</param>
+/// <param name="RecommendedRequeryDate">Local date from which the projection should be reliable (null when not preliminary).</param>
+/// <param name="IsStaleTariff">True when the rates used were never dated or are older than the configured review period; the
+/// estimate still uses the latest available rates.</param>
+/// <param name="TariffLastUpdatedUtc">When the rates were last reviewed; null when unknown.</param>
 public sealed record StoreCostForecastResource(string StoreId, string Currency, string TimeZone, DateTime MonthStartUtc,
     DateTime MonthEndUtc, DateTime GeneratedAtUtc, double MonthToDateKwh, decimal MonthToDateCost, double ElapsedDays,
     double DaysInMonth, string Method, double ProjectedKwh, decimal ProjectedCost, decimal LinearProjectedCost,
-    decimal? MovingAverageProjectedCost, IReadOnlyList<DailyCostResource> Daily, IReadOnlyList<EquipmentCostShareResource> Equipment);
+    decimal? MovingAverageProjectedCost, IReadOnlyList<DailyCostResource> Daily, IReadOnlyList<EquipmentCostShareResource> Equipment,
+    bool IsPreliminary, DateOnly? RecommendedRequeryDate, bool IsStaleTariff, DateTime? TariffLastUpdatedUtc);
 
 /// <summary>Energy and cost per equipment, and the end-of-month cost projection of a store.</summary>
 public sealed class EnergyCostQueryService(IStoreMeasurementPort measurements, IUtilityRateProvider rates)
@@ -67,6 +73,10 @@ public sealed class EnergyCostQueryService(IStoreMeasurementPort measurements, I
         // Days with no data still count as complete days with zero consumption (the store may have been closed).
         var completeDays = Enumerable.Range(0, today.Day - 1).Select(i => DateOnly.FromDateTime(monthStartLocal).AddDays(i))
             .Select(day => daily.FirstOrDefault(d => d.Day == day)).Select(d => (d.Kwh, d.Cost)).ToList();
+        // Preliminary until enough finished days actually carry readings (a closed day counts as zero but proves nothing).
+        var daysWithReadings = completeDays.Count(d => d.Kwh > 0);
+        var isPreliminary = daysWithReadings < CostForecaster.MinimumCompleteDays;
+        DateOnly? requery = isPreliminary ? today.AddDays(Math.Max(1, CostForecaster.MinimumCompleteDays - daysWithReadings)) : null;
         var mtdKwh = storeHourly.Sum(b => b.Kwh);
         var mtdCost = storeHourly.Sum(b => b.Cost);
         var daysInMonth = (monthEndUtc - monthStartUtc).TotalDays;
@@ -84,7 +94,8 @@ public sealed class EnergyCostQueryService(IStoreMeasurementPort measurements, I
         return new(query.StoreId, tariff.Currency, tariff.TimeZone.Id, monthStartUtc, monthEndUtc, nowUtc, Math.Round(mtdKwh, 6),
             EnergyCostCalculator.Round(mtdCost), Math.Round(forecast.ElapsedDays, 4), Math.Round(daysInMonth, 4), forecast.Method,
             Math.Round(forecast.ProjectedKwh, 4), forecast.ProjectedCost, forecast.LinearProjectedCost, forecast.MovingAverageProjectedCost,
-            daily.Select(d => new DailyCostResource(d.Day, Math.Round(d.Kwh, 6), EnergyCostCalculator.Round(d.Cost))).ToList(), equipment);
+            daily.Select(d => new DailyCostResource(d.Day, Math.Round(d.Kwh, 6), EnergyCostCalculator.Round(d.Cost))).ToList(), equipment,
+            isPreliminary, requery, tariff.IsStaleAt(nowUtc), tariff.LastUpdatedUtc);
     }
 
     private static CostResource Cost(EnergyCostBreakdown s, UtilityRateSchedule tariff) => new(s.Currency, tariff.BaseRatePerKwh,

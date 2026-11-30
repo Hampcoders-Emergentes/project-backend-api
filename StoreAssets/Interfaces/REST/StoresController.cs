@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.StoreAssets.Application;
@@ -29,8 +30,8 @@ public sealed class StoresController(StoreHierarchyService service) : Controller
         actor => service.CreateStore(actor, body.Name, body.Address, HttpContext.RequestAborted),
         item => CreatedAtAction(nameof(GetStore), new { storeId = item.Id }, item));
     [HttpGet]
-    public Task<ActionResult<HierarchyPage<StoreResource>>> ListStores([FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        Execute(actor => service.ListStores(actor, page, pageSize, HttpContext.RequestAborted));
+    public Task<ActionResult<PagedResult<StoreResource>>> ListStores([FromQuery] PageRequest paging) =>
+        Execute(actor => service.ListStores(actor, paging.Page, paging.PageSize, HttpContext.RequestAborted));
     [HttpGet("{storeId}")]
     public Task<ActionResult<StoreResource>> GetStore(string storeId) =>
         Execute(actor => service.GetStore(actor, storeId, HttpContext.RequestAborted));
@@ -39,8 +40,8 @@ public sealed class StoresController(StoreHierarchyService service) : Controller
         actor => service.CreateArea(actor, storeId, body.Name, HttpContext.RequestAborted),
         item => CreatedAtAction(nameof(GetArea), new { storeId, areaId = item.Id }, item));
     [HttpGet("{storeId}/areas")]
-    public Task<ActionResult<HierarchyPage<AreaResource>>> ListAreas(string storeId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        Execute(actor => service.ListAreas(actor, storeId, page, pageSize, HttpContext.RequestAborted));
+    public Task<ActionResult<PagedResult<AreaResource>>> ListAreas(string storeId, [FromQuery] PageRequest paging) =>
+        Execute(actor => service.ListAreas(actor, storeId, paging.Page, paging.PageSize, HttpContext.RequestAborted));
     [HttpGet("{storeId}/areas/{areaId}")]
     public Task<ActionResult<AreaResource>> GetArea(string storeId, string areaId) =>
         Execute(actor => service.GetArea(actor, storeId, areaId, HttpContext.RequestAborted));
@@ -49,8 +50,8 @@ public sealed class StoresController(StoreHierarchyService service) : Controller
         actor => service.CreateEquipment(actor, storeId, areaId, body.Name, HttpContext.RequestAborted),
         item => CreatedAtAction(nameof(GetEquipment), new { storeId, areaId, equipmentId = item.Id }, item));
     [HttpGet("{storeId}/areas/{areaId}/equipment")]
-    public Task<ActionResult<HierarchyPage<EquipmentResource>>> ListEquipment(string storeId, string areaId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
-        Execute(actor => service.ListEquipment(actor, storeId, areaId, page, pageSize, HttpContext.RequestAborted));
+    public Task<ActionResult<PagedResult<EquipmentResource>>> ListEquipment(string storeId, string areaId, [FromQuery] PageRequest paging) =>
+        Execute(actor => service.ListEquipment(actor, storeId, areaId, paging.Page, paging.PageSize, HttpContext.RequestAborted));
     [HttpGet("{storeId}/areas/{areaId}/equipment/{equipmentId}")]
     public Task<ActionResult<EquipmentResource>> GetEquipment(string storeId, string areaId, string equipmentId) =>
         Execute(actor => service.GetEquipment(actor, storeId, areaId, equipmentId, HttpContext.RequestAborted));

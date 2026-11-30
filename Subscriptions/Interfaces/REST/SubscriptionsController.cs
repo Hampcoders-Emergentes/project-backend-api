@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 ﻿using Hampcoders.Electrolink.API.IAM.Infrastructure.Tokens.Claims;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.IAM.Domain.Model.Aggregates;
@@ -53,18 +54,13 @@ public class SubscriptionsController(
 
     [HttpGet("me/payment-history")]
     [Authorize]
-    public async Task<IActionResult> GetPaymentHistory(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+    public async Task<IActionResult> GetPaymentHistory([FromQuery] PageRequest paging)
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 20;
-        if (pageSize > 100) pageSize = 100;
-
         var (profileId, denied) = await ResolveProfileAsync();
         if (denied is not null) return denied;
-        var records = await queryService.Handle(new GetPaymentHistoryQuery(profileId!, page, pageSize));
-        return Ok(PaymentHistoryResourceFromEntityAssembler.ToResource(records, page, pageSize));
+        var records = await queryService.Handle(new GetPaymentHistoryQuery(profileId!, paging.Page, paging.PageSize));
+        var total = await queryService.CountPaymentHistory(profileId!);
+        return Ok(PagedResponse.Create(PaymentHistoryResourceFromEntityAssembler.ToResources(records), paging, total));
     }
 
     [HttpGet("me/status-alert")]

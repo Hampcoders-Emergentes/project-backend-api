@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Application.Time;
 using Hampcoders.Electrolink.API.AlertManagement.Domain;
@@ -186,25 +187,25 @@ public sealed record AlertTransitionResult(string StoreId, AlertResource Alert);
 
 public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository repository, IAlertNotificationsFacade notifications,
     IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger, IWebhookEventPublisher webhooks,
-    EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians)
+    EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians, IAuditTrail? audit = null)
 {
     public const int ActiveAlertsLimit = 100;
     public const int MaxChangesPageSize = 200;
     private static readonly string[] Severities = ["CRITICAL", "NON_CRITICAL"];
 
-    public async Task<HierarchyPage<AlertResource>> List(AlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null)
+    public async Task<PagedResult<AlertResource>> List(AlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null)
     {
         await Access(scope, ct);
         var interval = ValidateFilters(ref status, ref severity, page, pageSize, from, to);
-        var rows = await repository.List(scope, status, severity, (page - 1) * pageSize, pageSize + 1, ct, interval?.FromUtc, interval?.ToUtc);
-        return Page(rows, page, pageSize);
+        var (rows, total) = await repository.List(scope, status, severity, (page - 1) * pageSize, pageSize, ct, interval?.FromUtc, interval?.ToUtc);
+        return PagedResult<AlertResource>.Of(rows.Select(Resource).ToList(), page, pageSize, total);
     }
-    public async Task<HierarchyPage<AlertResource>> ListStore(StoreAlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null)
+    public async Task<PagedResult<AlertResource>> ListStore(StoreAlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null)
     {
         await StoreAccess(scope, ct);
         var interval = ValidateFilters(ref status, ref severity, page, pageSize, from, to);
-        var rows = await repository.ListStore(scope, status, severity, (page - 1) * pageSize, pageSize + 1, ct, interval?.FromUtc, interval?.ToUtc);
-        return Page(rows, page, pageSize);
+        var (rows, total) = await repository.ListStore(scope, status, severity, (page - 1) * pageSize, pageSize, ct, interval?.FromUtc, interval?.ToUtc);
+        return PagedResult<AlertResource>.Of(rows.Select(Resource).ToList(), page, pageSize, total);
     }
 
     /// <summary>Open alerts of the store (critical first, newest first), capped at <see cref="ActiveAlertsLimit"/>.</summary>
@@ -265,6 +266,8 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         await repository.Acknowledge(scope, id, DateTime.UtcNow, ct, acknowledgedBy?.Value);
         var after = await Get(scope, id, ct);
         if (after.Sequence != before.Sequence) await AlertRealtime.PublishUpdated(realtime, logger, scope.StoreId, after, ct);
+        await AuditTransition(AuditEventTypes.AlertAcknowledged, scope.StoreId, id, before.Status, after.Status,
+            after.Sequence != before.Sequence ? "acknowledged" : "acknowledged again (no change)", ct);
         return after;
     }
 
@@ -381,6 +384,8 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         }
         var equipment = await stores.RequireEquipmentInStore(command.Actor, storeId, alert.EquipmentId, ct);
         var now = DateTime.UtcNow;
+        var statusBefore = alert.Status;
+        var technicianBefore = alert.AssignedTechnicianName;
         alert.Assign(command.Actor, technician.TechnicianId, technician.FullName, now);
         webhooks.Enqueue(WebhookEvents.MaintenanceRequested, storeId, new
         {
@@ -395,6 +400,8 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         await repository.Save(ct);
         var resource = Resource(alert);
         await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        await AuditTransition(AuditEventTypes.AlertAssigned, storeId, alert.Id, statusBefore, alert.Status,
+            $"assigned to {technician.FullName}", ct, new AuditChangeSet().Add("technician", technicianBefore, technician.FullName));
         return new(storeId, resource);
     }
 
@@ -403,6 +410,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     {
         var (alert, storeId) = await RequireForUpdate(command.Actor, command.AlertId, ct);
         var now = DateTime.UtcNow;
+        var statusBefore = alert.Status;
         alert.Resolve(command.Actor, command.Notes, now);
         webhooks.Enqueue(WebhookEvents.AlertResolved, storeId, new
         {
@@ -412,6 +420,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         await repository.Save(ct);
         var resource = Resource(alert);
         await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        await AuditTransition(AuditEventTypes.AlertResolved, storeId, alert.Id, statusBefore, alert.Status, "resolved", ct);
         return new(storeId, resource);
     }
 
@@ -441,10 +450,13 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             if (string.IsNullOrWhiteSpace(command.WorkerName)) throw new ArgumentException("workerName is required with workerCode.");
             worker = new WorkerAttribution(command.WorkerCode!.Trim(), command.WorkerName.Trim());
         }
+        var onDutyBefore = alert.OnDutyWorkerName;
         alert.AssignOnDutyWorker(command.Actor, worker, shiftId, DateTime.UtcNow);
         await repository.Save(ct);
         var resource = Resource(alert);
         await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        await AuditTransition(AuditEventTypes.OnDutyWorkerChanged, storeId, alert.Id, null, null, $"attributed to {worker.WorkerName}", ct,
+            new AuditChangeSet().Add("onDutyWorker", onDutyBefore, worker.WorkerName));
         return new(storeId, resource);
     }
 
@@ -464,14 +476,25 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             !channels.Any(c => c.Channel is not ("DASHBOARD_PUSH" or "N8N")), channels);
     }
 
+    /// <summary>Audit line of an alert transition, e.g. "CURRENT_LEAKAGE alert on Horno 1 (Cocina) resolved".</summary>
+    private async Task AuditTransition(string eventType, string storeId, string alertId, string? statusBefore, string? statusAfter, string verb,
+        CancellationToken ct, AuditChangeSet? extra = null)
+    {
+        if (audit == null) return;
+        var described = await repository.Describe(alertId, ct);
+        var anomaly = described?.Alert.AnomalyType ?? "Alert";
+        var where = described == null ? "" : $" on {described.EquipmentName} ({described.AreaName})";
+        var changes = (extra ?? new AuditChangeSet()).Add("status", statusBefore, statusAfter);
+        audit.Record(new AuditEvent(eventType, AuditCategories.Alerts, $"{anomaly} alert{where} {verb}", "Alert", alertId, anomaly,
+            changes.ToDictionaryOrNull(), storeId));
+    }
+
     private async Task<(Alert Alert, string StoreId)> RequireForUpdate(UserId actor, string alertId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(alertId) || alertId.Length > 70) throw new ArgumentException("Invalid alertId.");
         return await repository.FindForUpdate(actor, alertId, ct) ?? throw new HierarchyNotFoundException();
     }
 
-    private static HierarchyPage<AlertResource> Page(List<Alert> rows, int page, int pageSize) =>
-        new(rows.Take(pageSize).Select(Resource).ToList(), page, pageSize, rows.Count > pageSize);
     // Filters are case-insensitive for clients; stored values are upper case.
     private static ExplicitUtcInterval? ValidateFilters(ref string? status, ref string? severity, int page, int pageSize, string? from, string? to)
     {

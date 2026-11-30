@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Interfaces.REST;
@@ -13,10 +14,10 @@ namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;
 public sealed class EquipmentAlertsController(AlertService alerts) : ControllerBase
 {
     [HttpGet]
-    public Task<ActionResult<HierarchyPage<AlertResource>>> List(string storeId, string areaId, string equipmentId,
-        [FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+    public Task<ActionResult<PagedResult<AlertResource>>> List(string storeId, string areaId, string equipmentId,
+        [FromQuery] string? status = null, [FromQuery] string? severity = null, [FromQuery] PageRequest? paging = null,
         [FromQuery] string? from = null, [FromQuery] string? to = null) =>
-        Execute(storeId, areaId, equipmentId, scope => alerts.List(scope, status, severity, page, pageSize, HttpContext.RequestAborted, from, to));
+        Execute(storeId, areaId, equipmentId, scope => alerts.List(scope, status, severity, (paging ??= new()).Page, paging.PageSize, HttpContext.RequestAborted, from, to));
     [HttpGet("{alertId}")]
     public Task<ActionResult<AlertResource>> Get(string storeId, string areaId, string equipmentId, string alertId) =>
         Execute(storeId, areaId, equipmentId, scope => alerts.Get(scope, alertId, HttpContext.RequestAborted));

@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using System.Globalization;
 using Hampcoders.Electrolink.API.EnergyMaintenance.Domain.Model;
 using Hampcoders.Electrolink.API.Notifications.Interfaces.ACL;
@@ -81,7 +82,7 @@ public sealed class EnergyEvaluationService(IStoreAccessFacade stores, EnergyPla
         {
             await alerts.StageRule(new AlertManagement.Interfaces.ACL.RuleAnomaly(
                 $"unusual-consumption:{episode.EquipmentId}:{episode.StartUtc.Ticks}", episode.EquipmentId, store.OwnerUserId,
-                "UnusualConsumptionPattern", "Medium", nowUtc, UsesDefaultThresholds: false, FoldIntoActive: true), ct);
+                AnomalyTypes.UnusualConsumption, "Medium", nowUtc, UsesDefaultThresholds: false, FoldIntoActive: true), ct);
             touched = true;
         }
         return touched;

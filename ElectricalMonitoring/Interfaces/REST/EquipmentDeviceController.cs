@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Interfaces.REST.Resources;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Application;
 using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
@@ -43,10 +44,10 @@ public sealed class EquipmentDeviceController(EquipmentTelemetryService telemetr
         Execute(actor => telemetry.GetState(actor, storeId, areaId, equipmentId, HttpContext.RequestAborted));
     /// <summary>Stored samples in [from, to), ordered by capture then reading ID. Explicit offsets required.</summary>
     [HttpGet("measurements")]
-    public Task<ActionResult<HierarchyPage<MeasurementHistoryResource>>> GetHistory(string storeId, string areaId, string equipmentId,
-        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) =>
+    public Task<ActionResult<PagedResult<MeasurementHistoryResource>>> GetHistory(string storeId, string areaId, string equipmentId,
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] PageRequest? paging = null) =>
         Execute(actor => telemetry.GetHistory(actor, storeId, areaId, equipmentId,
-            MeasurementHistoryQuery.Parse(from, to, page, pageSize), HttpContext.RequestAborted));
+            MeasurementHistoryQuery.Parse(from, to, (paging ??= new()).Page, paging.PageSize), HttpContext.RequestAborted));
     private async Task<ActionResult<T>> Execute<T>(Func<UserId, Task<T>> action, Func<T, ActionResult<T>>? created = null)
     {
         if (HttpContext.Items["User"] is not User actor) return Unauthorized();

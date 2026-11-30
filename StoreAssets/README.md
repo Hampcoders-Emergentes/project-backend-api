@@ -24,7 +24,7 @@ Respuestas DTO, sin entidades EF o navegaciones:
 - StoreResource: id, name, address, ownerUserId (del usuario autenticado).
 - AreaResource: id, storeId, name.
 - EquipmentResource: id, areaId, name.
-- Página: items, page, pageSize, hasMore. Defaults page=1 y pageSize=20; pageSize de 1 a 100, offset dentro de Int32. Orden por ID ascendente, no por fecha de creación. No hay conteo global ni consulta sin titular.
+- Página: `{items,page,pageSize,totalItems,totalPages}` (sobre común de toda la API). Defaults page=1 y pageSize=20; valores fuera de rango se ajustan (page ≥ 1, pageSize 1–100). Orden por ID ascendente, no por fecha de creación. Sin consulta sin titular.
 
 Names obligatorios de máximo 120 caracteres; address obligatorio de máximo 300. El dominio recorta espacios exteriores. Los cuerpos rechazan campos desconocidos, incluido ownerUserId: no hay asignación masiva de propietario. IDs generados por servidor: store-/area-/equipment- seguidos de UUID N (32 dígitos hexadecimales); no son IDs Property o IoTDevice.
 
@@ -68,7 +68,7 @@ Se guardan voltaje V, corriente A, factor de potencia adimensional, frecuencia H
 
 CapturedAtUtc y ReceivedAtUtc son distintos. Se conserva TimestampBasis: EXPLICIT_OFFSET cuando el JSON trae zona; EDGE_UTC_ASSUMED cuando no. El puente sin zona se basa en que el router Edge genera UTC y su DateTimeField puede perder el offset al persistir. No se afirma conocer una zona distinta ni se convierte el uptime del ESP32 en fecha. Se rechazan captura futura, fecha mínima, valores no finitos/fuera de rangos existentes, ReadingId vacío o de más de 100 caracteres y origen desconocido. La política de reloj/desfase requiere validación operativa.
 
-El vínculo guarda snapshot de los ocho valores de Processing.ThresholdConfig.Default con procedencia `Processing.ThresholdConfig.Default:v1`: 220 V, 5000 W, 20 A, PF mínimo 0.85, 60 Hz, 10 minutos, normalLimit 0.20 A y alertLimit 0.60 A. El GET de umbrales vinculado entrega ese mismo snapshot. No se presenta como configuración personalizada por equipo ni se actualiza por eventos heredados de umbrales.
+El vínculo guarda snapshot de los ocho valores de Processing.ThresholdConfig.Default con procedencia `Processing.ThresholdConfig.Default:v1`: 220 V, 5000 W, 20 A, PF mínimo 0.85, 60 Hz, 10 minutos, normalLimitAmps 0.20 A y alertLimitAmps 0.60 A. El GET de umbrales vinculado entrega ese mismo snapshot. No se presenta como configuración personalizada por equipo ni se actualiza por eventos heredados de umbrales.
 
 Se reutiliza ElectricalAnomalyRules, extracción del cuerpo de detección existente sin cambios. Ventana máxima 120 muestras anteriores a la captura evaluada; no hay contador de incidentes, AlertId, reconocimiento o resolución. NORMAL significa última muestra fresca sin detección de esas reglas, no certificación eléctrica. ANOMALY incluye tipo/severidad de la detección; no es Alert Management completo. STALE se aplica cuando la captura supera DisconnectionThresholdMin del snapshot, no cuando solo llegó recientemente. Lecturas ya atrasadas se guardan sin evaluación actual. DEVICE_UNVERIFIED indica muestra guardada cuya autoridad actual no se pudo volver a acreditar; no se presenta como NORMAL. El resultado histórico de detección no confirma el estado físico actual.
 
@@ -93,7 +93,7 @@ Consulta humana aditiva: reutiliza autenticación IAM, titular exclusivo del Sto
 
 Parámetros requeridos `from` y `to`: ISO `yyyy-MM-ddTHH:mm:ss[.ffffff]Z` o con offset `±HH:mm` (máximo seis decimales, sin zona implícita). Normalizados a UTC, sobre CapturedAtUtc; inicio incluido y fin excluido. `from < to`, intervalo máximo 31 días, sin redondear límites. Codificar `+` como `%2B` en la URL. `page=1`, `pageSize=20` por defecto, page positivo y pageSize 1–100, offset dentro de Int32. Parámetros inválidos → 400 según las convenciones existentes.
 
-Página `{items,page,pageSize,hasMore}` sin total global. Orden ascendente por CapturedAtUtc y luego ReadingId con collation PostgreSQL C; el ID es único dentro del vínculo inmutable. EF ejecuta joins de pertenencia/ascendencia, filtro temporal, orden y OFFSET/LIMIT en PostgreSQL; se materializan como máximo pageSize+1 filas. Reutiliza el índice (BindingId,CapturedAtUtc) y la PK (BindingId,ReadingId), sin nuevo DDL. Alto volumen/offset requiere medición posterior.
+Página `{items,page,pageSize,totalItems,totalPages}` (sobre común). Orden ascendente por CapturedAtUtc y luego ReadingId con collation PostgreSQL C; el ID es único dentro del vínculo inmutable. EF ejecuta joins de pertenencia/ascendencia, filtro temporal, orden y OFFSET/LIMIT en PostgreSQL; se materializan como máximo pageSize filas más un COUNT de la misma consulta. Reutiliza el índice (BindingId,CapturedAtUtc) y la PK (BindingId,ReadingId), sin nuevo DDL. Alto volumen/offset requiere medición posterior.
 
 Los items solo contienen campos almacenados: readingId, capturedAtUtc, receivedAtUtc, timestampBasis, voltage (V), current (A), powerFactor (adimensional), frequency (Hz), source, detectedAnomalyType y detectedSeverity. No energía/kWh, costos, agregaciones ni ActivePowerKw derivado. Detección nula no certifica normalidad ni evaluación: puede ser muestra atrasada sin evaluación. Detección/severidad histórica no son estado actual ni ACK/resolución de la alerta.
 

@@ -84,6 +84,8 @@ public sealed class KitchenOperationsRepository(ElectroLinkDbContext context) : 
     public Task<ShiftHandoverLog?> FindHandoverByClientKey(string storeId, string workerId, string clientRequestKey, CancellationToken ct) =>
         context.Set<ShiftHandoverLog>().AsNoTracking()
             .SingleOrDefaultAsync(h => h.StoreId == storeId && h.WorkerId == workerId && h.ClientRequestKey == clientRequestKey, ct);
+    public Task<int> CountHandovers(string storeId, CancellationToken ct) =>
+        context.Set<ShiftHandoverLog>().CountAsync(h => h.StoreId == storeId, ct);
     public Task<List<ShiftHandoverLog>> ListHandovers(string storeId, int skip, int take, CancellationToken ct) =>
         context.Set<ShiftHandoverLog>().AsNoTracking().Where(h => h.StoreId == storeId)
             .OrderByDescending(h => h.RecordedAtUtc).ThenBy(h => h.Id).Skip(skip).Take(take).ToListAsync(ct);

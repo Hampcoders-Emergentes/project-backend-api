@@ -64,18 +64,17 @@ public class SubscriptionsAssemblersTests
     }
 
     [Fact]
-    public void PaymentHistory_ToResource_ConvertsCentsToDecimalAmount()
+    public void PaymentHistory_ToResources_ConvertsCentsToDecimalAmount()
     {
         // Arrange
         var record = PaymentRecord.Create(SubscriptionId.NewSubscriptionId(), StripeInvoiceId.From("in_1"), Money.Of(1990, "PEN"),
             PaymentStatus.Succeeded, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
         // Act
-        var resource = PaymentHistoryResourceFromEntityAssembler.ToResource([record], 2, 10);
+        var resources = PaymentHistoryResourceFromEntityAssembler.ToResources([record]);
 
         // Assert
-        Assert.Equal((2, 10, 19.90m, "in_1"), (resource.Page, resource.PageSize, resource.Payments.Single().AmountDecimal,
-            resource.Payments.Single().StripeInvoiceId));
+        Assert.Equal((19.90m, "in_1"), (resources.Single().AmountDecimal, resources.Single().StripeInvoiceId));
     }
 
     [Fact]

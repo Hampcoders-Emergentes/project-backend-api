@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Interfaces.ASP.Idempotency;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
@@ -68,13 +69,13 @@ public sealed class ContactRequestsController(ContactRequestCommandService servi
     [HttpGet]
     [Authorize]
     [RequireAccessRole(AccessRole.Admin, AccessRole.SuperAdmin)]
-    [ProducesResponseType(typeof(PagedResponse<ContactRequestResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PagedResponse<ContactRequestResponse>>> List([FromQuery] PageRequest paging, [FromQuery] string? status = null)
+    [ProducesResponseType(typeof(PagedResult<ContactRequestResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<ContactRequestResponse>>> List([FromQuery] PageRequest paging, [FromQuery] string? status = null)
     {
         try
         {
             var (items, total) = await queries.Handle(new ListContactRequestsQuery(status, paging.Skip, paging.PageSize), HttpContext.RequestAborted);
-            return Ok(PagedResponse<ContactRequestResponse>.Create(items.Select(ToResponse).ToList(), paging, total));
+            return Ok(PagedResponse.Create(items.Select(ToResponse).ToList(), paging, total));
         }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
     }

@@ -93,5 +93,6 @@ public sealed class EquipmentMeasurement
         && Current == other.Current && PowerFactor == other.PowerFactor && Frequency == other.Frequency && Source == other.Source
         && LeakageCurrentAmps == other.LeakageCurrentAmps && RelativeHumidityPercent == other.RelativeHumidityPercent
         && PanelSurfaceMoistureDetected == other.PanelSurfaceMoistureDetected && TemperatureCelsius == other.TemperatureCelsius;
-    public void RecordDetection(string? type, string? severity) { AnomalyType = type; Severity = severity; }
+    /// <summary>Stores the finding with its platform-wide code (e.g. CURRENT_LEAKAGE), the same one alerts use.</summary>
+    public void RecordDetection(string? type, string? severity) { AnomalyType = AnomalyTypes.NormalizeOrNull(type); Severity = severity; }
 }

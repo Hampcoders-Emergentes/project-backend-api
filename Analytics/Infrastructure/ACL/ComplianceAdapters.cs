@@ -14,6 +14,18 @@ public sealed class AlertManagementComplianceAdapter(IStoreAlertHistoryFacade al
             a.ResolvedAtUtc, a.ResolvedByUserId, a.ResolutionNotes, a.OnDutyWorkerName)).ToList();
 }
 
+/// <summary>Anti-corruption adapter over the Electrical Monitoring live status ACL.</summary>
+public sealed class SensorCoverageAdapter(Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.ACL.IEquipmentLiveStatusFacade live)
+    : ISensorCoveragePort
+{
+    public async Task<IReadOnlyList<EquipmentSupervision>> Supervision(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
+        string storeId, CancellationToken ct) =>
+        (await live.StoreStatus(actor, storeId, ct)).Equipment.Select(e => new EquipmentSupervision(e.EquipmentId, e.Name, e.AreaName,
+            !e.HasSensor ? "NO_SENSOR"
+            : e.OperationalState is "NORMAL" or "ANOMALY" ? "MONITORED"
+            : "SILENT")).ToList();
+}
+
 /// <summary>Anti-corruption adapter over the Energy &amp; Maintenance certificate ACL.</summary>
 public sealed class CertificateStatusAdapter(IMaintenanceCertificateFacade certificates) : ICertificateStatusPort
 {

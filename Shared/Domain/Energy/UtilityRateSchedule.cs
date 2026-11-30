@@ -14,6 +14,14 @@ public sealed record UtilityRateSchedule
     public int? PeakStartHour { get; }
     public int? PeakEndHour { get; }
     public TimeZoneInfo TimeZone { get; }
+    /// <summary>When the rates were last reviewed; null when unknown (the tariff is then treated as outdated).</summary>
+    public DateTime? LastUpdatedUtc { get; init; }
+    /// <summary>Age after which the rates are flagged as outdated.</summary>
+    public int StaleAfterDays { get; init; } = DefaultStaleAfterDays;
+    public const int DefaultStaleAfterDays = 90;
+
+    /// <summary>True when the rates were never dated or were last reviewed more than <see cref="StaleAfterDays"/> ago.</summary>
+    public bool IsStaleAt(DateTime nowUtc) => LastUpdatedUtc == null || nowUtc - LastUpdatedUtc.Value > TimeSpan.FromDays(StaleAfterDays);
 
     private UtilityRateSchedule(string currency, decimal baseRate, decimal peakFactor, decimal offPeakFactor, int? peakStart,
         int? peakEnd, TimeZoneInfo timeZone)

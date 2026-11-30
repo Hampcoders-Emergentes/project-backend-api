@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.StoreAssets.Domain.Repositories;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
@@ -23,7 +24,8 @@ public sealed record UpdateEquipmentThresholdsCommand(UserId Actor, string Store
     EquipmentThresholdsInput Thresholds);
 
 /// <summary>View and change the operating limits of one piece of equipment owned by the actor.</summary>
-public sealed class EquipmentThresholdService(StoreHierarchyService hierarchy, IStoreHierarchyRepository repository)
+public sealed class EquipmentThresholdService(StoreHierarchyService hierarchy, IStoreHierarchyRepository repository,
+    IAuditTrail? audit = null)
 {
     public async Task<EquipmentThresholdsResource> Handle(GetEquipmentThresholdsQuery query, CancellationToken ct)
     {
@@ -46,7 +48,39 @@ public sealed class EquipmentThresholdService(StoreHierarchyService hierarchy, I
             DateTime.UtcNow);
         repository.Update(equipment);
         await repository.SaveAsync(ct);
+        RecordChange(command.StoreId, equipment, current);
         return Resource(equipment);
+    }
+
+    private static readonly IReadOnlyDictionary<string, (string Label, string Unit)> Labels = new Dictionary<string, (string, string)>
+    {
+        ["normalLimitAmps"] = ("leakage normal", "A"), ["alertLimitAmps"] = ("leakage max", "A"),
+        ["nominalVoltage"] = ("nominal voltage", "V"), ["maxConsumptionWatts"] = ("max consumption", "W"),
+        ["maxCurrentAmps"] = ("max current", "A"), ["minPowerFactor"] = ("min power factor", ""),
+        ["nominalFrequency"] = ("nominal frequency", "Hz"), ["disconnectionThresholdMin"] = ("disconnection", " min"),
+        ["warningTemperatureCelsius"] = ("warning temperature", "°C"), ["maxTemperatureCelsius"] = ("max temperature", "°C"),
+    };
+
+    private void RecordChange(string storeId, Domain.Model.ElectricalEquipment equipment, ThresholdConfig before)
+    {
+        if (audit == null) return;
+        var after = equipment.Thresholds;
+        var changes = new AuditChangeSet()
+            .Add("normalLimitAmps", before.NormalLimitAmps, after.NormalLimitAmps)
+            .Add("alertLimitAmps", before.AlertLimitAmps, after.AlertLimitAmps)
+            .Add("nominalVoltage", before.NominalVoltage, after.NominalVoltage)
+            .Add("maxConsumptionWatts", before.MaxConsumptionWatts, after.MaxConsumptionWatts)
+            .Add("maxCurrentAmps", before.MaxCurrentAmps, after.MaxCurrentAmps)
+            .Add("minPowerFactor", before.MinPowerFactor, after.MinPowerFactor)
+            .Add("nominalFrequency", before.NominalFrequency, after.NominalFrequency)
+            .Add("disconnectionThresholdMin", before.DisconnectionThresholdMin, after.DisconnectionThresholdMin)
+            .Add("warningTemperatureCelsius", before.WarningTemperatureCelsius, after.WarningTemperatureCelsius)
+            .Add("maxTemperatureCelsius", before.MaxTemperatureCelsius, after.MaxTemperatureCelsius);
+        var summary = changes.Count == 0
+            ? $"Thresholds saved on {equipment.Name} (no value changed)"
+            : $"Thresholds updated on {equipment.Name} ({changes.Describe(Labels)})";
+        audit.Record(new AuditEvent(AuditEventTypes.ThresholdUpdated, AuditCategories.Configuration, summary, "Equipment", equipment.Id,
+            equipment.Name, changes.ToDictionaryOrNull(), storeId));
     }
 
     private static EquipmentThresholdsResource Resource(Domain.Model.ElectricalEquipment e)

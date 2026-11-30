@@ -34,6 +34,9 @@ public static class WebApplicationBuilderExtensions
         // Audit trail: middleware -> in-memory queue -> batched background writer.
         builder.Services.AddSingleton<Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogQueue>();
         builder.Services.AddHostedService<Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogWriter>();
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditActorDirectory>();
+        builder.Services.AddScoped<Hampcoders.Electrolink.API.Shared.Application.Auditing.IAuditTrail, Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.HttpAuditTrail>();
         builder.Services.AddScoped<IAuditLogRepository, Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogRepository>();
         builder.Services.AddScoped<ExternalStoreAccessService>();
         builder.Services.AddScoped<AuditLogQueryService>();

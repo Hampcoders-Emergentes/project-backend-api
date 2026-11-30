@@ -1,3 +1,5 @@
+using Hampcoders.Electrolink.API.Shared.Application.Auditing;
+using Hampcoders.Electrolink.API.Shared.Application.Paging;
 using Hampcoders.Electrolink.API.Profiles.Domain.Model.Aggregates;
 using Hampcoders.Electrolink.API.Analytics.Application.Internal.OutboundServices;
 using Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance;
@@ -18,14 +20,14 @@ public sealed record ListWeeklyChecklistsQuery(UserId Actor, string StoreId, str
 public sealed record WeeklySafetyChecklistResource(string Id, string StoreId, string InspectorStaffId, string InspectorName, DateOnly WeekStartDate,
     string Week, string Status, double Score, string? Observations, IReadOnlyList<ChecklistItem> Items, DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc, DateTime? SubmittedAtUtc, IReadOnlyList<string> MissingFields, bool SubmissionRequested = false);
-public sealed record ChecklistPageResource(IReadOnlyList<WeeklySafetyChecklistResource> Items, int Page, int PageSize, bool HasMore);
 public sealed record ChecklistTemplateResource(IReadOnlyList<ChecklistItemDefinition> Items, IReadOnlyList<string> Results);
 
 /// <summary>The record conflicts with an existing one (submitted checklist).</summary>
 public sealed class ComplianceConflictException(string message) : Exception(message);
 
 /// <summary>Weekly electrical safety checklists of a store.</summary>
-public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository)
+public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository,
+    IAuditTrail? audit = null)
 {
     public static ChecklistTemplateResource Template() => new(SafetyChecklistCatalog.Items, ChecklistItemResult.All);
 
@@ -49,19 +51,27 @@ public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComp
             catch (ChecklistLockedException e) { throw new ComplianceConflictException(e.Message); }
         }
         await repository.Save(ct);
+        var submitted = checklist.Status == ChecklistStatus.Submitted;
+        audit?.Record(new AuditEvent(submitted ? AuditEventTypes.ComplianceSubmitted : AuditEventTypes.ChecklistDraftSaved,
+            AuditCategories.Compliance,
+            submitted
+                ? $"Safety checklist {checklist.WeekLabel} submitted by {checklist.InspectorName} (score {checklist.Score:0.#})"
+                : $"Safety checklist {checklist.WeekLabel} saved as draft ({checklist.MissingFields.Count} missing fields)",
+            "Checklist", checklist.Id, checklist.WeekLabel, null, command.StoreId));
         return Resource(checklist) with { SubmissionRequested = command.Submit };
     }
 
-    public async Task<ChecklistPageResource> Handle(ListWeeklyChecklistsQuery query, CancellationToken ct)
+    public async Task<PagedResult<WeeklySafetyChecklistResource>> Handle(ListWeeklyChecklistsQuery query, CancellationToken ct)
     {
         await stores.Profile(query.Actor, query.StoreId, ct);
         var status = query.Status?.Trim().ToUpperInvariant();
         if (status != null && !ChecklistStatus.All.Contains(status)) throw new ArgumentException("status must be DRAFT or SUBMITTED.");
         if (query.Page < 1 || query.PageSize is < 1 or > 100 || (long)(query.Page - 1) * query.PageSize > int.MaxValue)
             throw new ArgumentException("page must be positive; pageSize must be between 1 and 100.");
+        var total = await repository.CountChecklists(query.StoreId, status, query.FromWeek, query.ToWeek, ct);
         var rows = await repository.ListChecklists(query.StoreId, status, query.FromWeek, query.ToWeek, (query.Page - 1) * query.PageSize,
-            query.PageSize + 1, ct);
-        return new(rows.Take(query.PageSize).Select(Resource).ToList(), query.Page, query.PageSize, rows.Count > query.PageSize);
+            query.PageSize, ct);
+        return PagedResult<WeeklySafetyChecklistResource>.Of(rows.Select(Resource).ToList(), query.Page, query.PageSize, total);
     }
 
     internal static WeeklySafetyChecklistResource Resource(WeeklySafetyChecklist c) => new(c.Id, c.StoreId, c.InspectorStaffId, c.InspectorName,

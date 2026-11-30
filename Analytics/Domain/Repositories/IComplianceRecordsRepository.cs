@@ -8,6 +8,7 @@ public interface IComplianceRecordsRepository
     void Add(WeeklySafetyChecklist checklist);
     Task<WeeklySafetyChecklist?> FindChecklist(string storeId, string checklistId, CancellationToken ct);
     /// <summary>Newest week first; optional filters.</summary>
+    Task<int> CountChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, CancellationToken ct);
     Task<List<WeeklySafetyChecklist>> ListChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, int skip, int take, CancellationToken ct);
 
     void Add(OhsReport report);

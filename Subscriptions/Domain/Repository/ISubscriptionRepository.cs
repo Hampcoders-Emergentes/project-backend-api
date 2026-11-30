@@ -51,4 +51,5 @@ Task<Subscription> FindByProfileIdOrFailAsync(string profileId);
     Task<bool> ExistsByProfileIdAsync(ProfileId profileId);
     Task<IEnumerable<Subscription>> FindAllInGracePeriodExpiredAsync(DateTime asOf, int limit = 100, int offset = 0);
     Task<IEnumerable<PaymentRecord>> FindPaymentHistoryAsync(string subscriptionId, int page = 1, int pageSize = 20);
+    Task<int> CountPaymentHistoryAsync(string subscriptionId);
 }

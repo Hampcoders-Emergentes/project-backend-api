@@ -23,6 +23,16 @@ public sealed class ComplianceStoreProfiles(IStoreAccessFacade stores)
     }
 }
 
+/// <summary>Live supervision of one equipment: whether its sensor currently reports.</summary>
+/// <param name="State">MONITORED, NO_SENSOR or SILENT (stale or missing telemetry).</param>
+public sealed record EquipmentSupervision(string EquipmentId, string Name, string AreaName, string State);
+
+/// <summary>Outbound port to Electrical Monitoring: which equipment of a store is actually supervised right now.</summary>
+public interface ISensorCoveragePort
+{
+    Task<IReadOnlyList<EquipmentSupervision>> Supervision(UserId actor, string storeId, CancellationToken ct);
+}
+
 /// <summary>Safety alert of a store as recorded by AlertManagement.</summary>
 public sealed record SafetyAlertRecord(string AlertId, string EquipmentId, string EquipmentName, string AreaName, string AnomalyType,
     string Severity, string Status, DateTime CreatedAtUtc, DateTime? AcknowledgedAtUtc, DateTime? AssignedAtUtc, string? AssignedTechnicianName,

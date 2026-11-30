@@ -20,6 +20,12 @@ public class SubscriptionQueryService(
             subscription.SubscriptionId.Value, query.Page, query.PageSize);
     }
 
+    public async Task<int> CountPaymentHistory(string profileId)
+    {
+        var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(profileId);
+        return await subscriptionRepository.CountPaymentHistoryAsync(subscription.SubscriptionId.Value);
+    }
+
     public async Task<Subscription?> Handle(GetSubscriptionStatusAlertQuery query)
     {
         var subscription = await subscriptionRepository.FindByProfileIdOrFailAsync(query.ProfileId);
