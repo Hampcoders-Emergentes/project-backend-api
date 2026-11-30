@@ -11,3 +11,12 @@ public sealed class WorkerAccountLockedException(DateTime lockedUntilUtc) : Exce
 }
 
 public sealed class WorkerNotFoundException() : Exception("Worker not found.");
+
+/// <summary>
+///     US37 S3: too many wrong passwords on a manager (email + password) account; sign-in is refused until
+///     <see cref="LockedUntilUtc"/>, even with the right password.
+/// </summary>
+public sealed class AccountLockedException(DateTime lockedUntilUtc) : Exception("Too many failed attempts. Try again later.")
+{
+    public DateTime LockedUntilUtc { get; } = lockedUntilUtc;
+}

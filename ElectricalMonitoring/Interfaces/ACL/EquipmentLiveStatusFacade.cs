@@ -16,7 +16,8 @@ public sealed record ElectricalReadingResource(DateTime CapturedAtUtc, float Vol
 /// <param name="OperationalState">UNMONITORED, UNKNOWN, STALE, NORMAL or ANOMALY.</param>
 public sealed record EquipmentLiveStatus(string EquipmentId, string Name, string AreaId, string AreaName, bool HasSensor,
     string RiskLevel, string OperationalState, int OpenCriticalAlerts, int OpenNonCriticalAlerts,
-    ElectricalReadingResource? LastReading, EquipmentElectricalSnapshot? Last, ThresholdConfig Thresholds);
+    ElectricalReadingResource? LastReading, EquipmentElectricalSnapshot? Last, ThresholdConfig Thresholds,
+    IReadOnlyList<string>? RiskReasons = null);
 
 /// <param name="GridStatus">NORMAL, WARNING, CRITICAL or NO_DATA.</param>
 /// <param name="Equipment">Worst risk first, then by area and name.</param>
@@ -45,9 +46,10 @@ public sealed class EquipmentLiveStatusFacade(IStoreDashboardReadRepository read
         var equipment = rows.Select(r =>
         {
             alerts.TryGetValue(r.EquipmentId, out var counts);
+            var risk = StoreOperationsService.Assess(r, counts, now);
             return new EquipmentLiveStatus(r.EquipmentId, r.Name, r.AreaId, r.AreaName, r.Sensor != null,
-                StoreOperationsService.Assess(r, counts, now).Level, StoreOperationsService.State(r, now),
-                counts?.Critical ?? 0, counts?.NonCritical ?? 0, StoreOperationsService.Reading(r.Last), r.Last, r.Thresholds);
+                risk.Level, StoreOperationsService.State(r, now),
+                counts?.Critical ?? 0, counts?.NonCritical ?? 0, StoreOperationsService.Reading(r.Last), r.Last, r.Thresholds, risk.Reasons);
         }).OrderByDescending(e => EquipmentRiskLevel.Rank(e.RiskLevel)).ThenBy(e => e.AreaName, StringComparer.Ordinal)
             .ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
         return new(storeId, StoreOperationsService.GridStatusOf(equipment.Select(e => e.RiskLevel).ToList()), equipment);

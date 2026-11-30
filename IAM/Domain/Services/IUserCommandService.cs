@@ -53,4 +53,5 @@ public interface IUserCommandService
     Task Handle(ActivateUserAccountCommand command);
     Task Handle(RequestPasswordResetCommand command);
     Task Handle(ResetPasswordCommand command);
+    Task<int> Handle(LogoutCommand command);
 }

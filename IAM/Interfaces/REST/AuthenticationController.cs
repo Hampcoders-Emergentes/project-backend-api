@@ -23,8 +23,23 @@ namespace Hampcoders.Electrolink.API.IAM.Interfaces.REST;
 [Route("api/v1/auth")]
 [Produces(MediaTypeNames.Application.Json)]
 [ApiDocTag("Available Authentication endpoints")]
-public class AuthenticationController(IUserCommandService userCommandService, ILogger<AuthenticationController> logger) : ControllerBase
+public class AuthenticationController(IUserCommandService userCommandService, ILogger<AuthenticationController> logger,
+    Application.Internal.OutboundServices.ITokenService tokenService) : ControllerBase
 {
+    /// <summary>The only 401 body of sign-in: never says whether the email exists or what failed internally.</summary>
+    private static object InvalidCredentials() => ErrorBodies.Coded("Invalid email or password.", ErrorCodes.Unauthenticated);
+
+    /// <summary>423 ACCOUNT_LOCKED with the unlock time and a Retry-After header (same contract as the worker PIN sign-in).</summary>
+    private ObjectResult Locked(DateTime lockedUntilUtc, string message)
+    {
+        Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling((lockedUntilUtc - DateTime.UtcNow).TotalSeconds)).ToString();
+        return StatusCode(StatusCodes.Status423Locked, new
+        {
+            message, errorCode = ErrorCodes.AccountLocked, lockedUntilUtc,
+            recovery = "/api/v1/auth/forgot-password"
+        });
+    }
+
     /**
      * <summary>
      *     Sign in endpoint. It allows authenticating a user
@@ -39,6 +54,8 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
         Description = "Sign in a user",
         OperationId = "SignIn")] 
     [ApiDocResponse(StatusCodes.Status200OK, "The user was authenticated", typeof(AuthenticatedUserResource))]
+    [ApiDocResponse(StatusCodes.Status401Unauthorized, "Invalid email or password (UNAUTHENTICATED)")]
+    [ApiDocResponse(StatusCodes.Status423Locked, "5 consecutive failures: locked for 15 minutes (ACCOUNT_LOCKED, Retry-After)")]
     public async Task<IActionResult> SignIn([FromBody] SignInResource signInResource)
     {
         try
@@ -54,14 +71,15 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
         {
             return StatusCode(StatusCodes.Status403Forbidden, ErrorBodies.AccountNotActive());
         }
-        catch (Exception ex)
+        catch (AccountLockedException ex)
         {
-            return Unauthorized(new
-            {
-                message = "An error occurred while sign-in in",
-                error = ex.Message
-            });
-        } 
+            return Locked(ex.LockedUntilUtc, ex.Message);
+        }
+        catch (Exception ex) when (ex is InvalidCredentialsException or ArgumentException or UserNotFoundException)
+        {
+            // TS05: one body for every credential failure; the internal message is never echoed.
+            return Unauthorized(InvalidCredentials());
+        }
         
     }
 
@@ -151,14 +169,42 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
         {
             return StatusCode(StatusCodes.Status403Forbidden, ErrorBodies.AccountNotActive());
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Unauthorized(new
-            {
-                message = "Could not refresh claims",
-                error = ex.Message
-            });
+            logger.LogWarning(ex, "[IAM] refresh-claims failed");
+            return Unauthorized(ErrorBodies.Coded("Could not refresh claims.", ErrorCodes.Unauthenticated));
         }
+    }
+
+    /// <summary>
+    ///     Ends a session (TS05). Body <c>{ "refreshToken": "..." }</c> revokes that session (no access token needed, so it
+    ///     works after the access token expired). Without a refresh token, the bearer access token is required and every
+    ///     session of the account is revoked ("sign out everywhere"). Always 204 once authenticated: unknown or already
+    ///     revoked tokens are ignored. Access tokens stay valid until they expire; clients must drop them.
+    ///     Usable by manager and worker accounts.
+    /// </summary>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [ApiDocOperation(Summary = "Log out", Description = "Revokes the given refresh token, or every refresh token of the caller.", OperationId = "Logout")]
+    [ApiDocResponse(StatusCodes.Status204NoContent, "Session(s) revoked")]
+    [ApiDocResponse(StatusCodes.Status401Unauthorized, "Neither a refresh token nor a valid access token was presented")]
+    public async Task<IActionResult> Logout([FromBody] LogoutResource? resource)
+    {
+        var refreshToken = string.IsNullOrWhiteSpace(resource?.RefreshToken) ? null : resource!.RefreshToken;
+        Shared.Domain.Model.ValueObjects.UserId? caller = null;
+        var bearer = Request.Headers.Authorization.FirstOrDefault();
+        if (bearer != null && bearer.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            var userId = await tokenService.ValidateToken(bearer["Bearer ".Length..].Trim());
+            if (!string.IsNullOrEmpty(userId)) caller = Shared.Domain.Model.ValueObjects.UserId.From(userId);
+            else if (refreshToken == null)
+                return Unauthorized(ErrorBodies.Coded("The access token is invalid or has expired.", ErrorCodes.Unauthenticated));
+        }
+        if (refreshToken == null && caller == null)
+            return Unauthorized(ErrorBodies.Coded("A refresh token or a valid access token is required.", ErrorCodes.Unauthenticated));
+
+        await userCommandService.Handle(new LogoutCommand(refreshToken, caller));
+        return NoContent();
     }
 
     [HttpPost("forgot-password")]
@@ -214,5 +260,6 @@ public class AuthenticationController(IUserCommandService userCommandService, IL
 /// <summary>Backward-compatible alias of <see cref="AuthenticationController"/> under /api/v1/authentication. Do not use in new clients.</summary>
 [Route("api/v1/authentication")]
 [ApiExplorerSettings(IgnoreApi = true)]
-public sealed class LegacyAuthenticationController(IUserCommandService userCommandService, ILogger<AuthenticationController> logger)
-    : AuthenticationController(userCommandService, logger);
+public sealed class LegacyAuthenticationController(IUserCommandService userCommandService, ILogger<AuthenticationController> logger,
+    Application.Internal.OutboundServices.ITokenService tokenService)
+    : AuthenticationController(userCommandService, logger, tokenService);

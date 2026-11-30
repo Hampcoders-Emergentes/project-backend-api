@@ -270,7 +270,25 @@ public class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task Handle_RefreshWithRevokedToken_RevokesEveryActiveSession()
+    public async Task Handle_RefreshWithRotatedToken_RevokesEveryActiveSession()
+    {
+        // Arrange
+        var user = GivenUserById();
+        GivenStoredRefreshToken(user).Revoke(DateTime.UtcNow, "h(newer)");
+        var otherSession = RefreshToken.Issue(user.Id, "h(other)", TimeSpan.FromDays(7), DateTime.UtcNow);
+        _refreshTokens.Returns(nameof(IRefreshTokenRepository.ListActiveByUserAsync), new[] { otherSession });
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.Handle(new RefreshTokenCommand("old"));
+
+        // Assert
+        await Assert.ThrowsAsync<InvalidRefreshTokenException>(act);
+        Assert.True(otherSession.IsRevoked);
+    }
+
+    [Fact]
+    public async Task Handle_RefreshWithLoggedOutToken_KeepsOtherSessions()
     {
         // Arrange
         var user = GivenUserById();
@@ -284,7 +302,7 @@ public class UserCommandServiceTests
 
         // Assert
         await Assert.ThrowsAsync<InvalidRefreshTokenException>(act);
-        Assert.True(otherSession.IsRevoked);
+        Assert.False(otherSession.IsRevoked);
     }
 
     [Fact]

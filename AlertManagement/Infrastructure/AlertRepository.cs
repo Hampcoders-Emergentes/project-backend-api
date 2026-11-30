@@ -86,8 +86,9 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
          join store in context.Stores.AsNoTracking() on area.StoreId equals store.Id
          where alert.Id == id
          select new AlertDescription(alert, store.Name, area.Name, equipment.Name)).SingleOrDefaultAsync(ct);
-    public async Task Acknowledge(AlertScope scope, string id, DateTime now, CancellationToken ct)
+    public async Task Acknowledge(AlertScope scope, string id, DateTime now, CancellationToken ct, string? acknowledgedBy = null)
     {
+        var by = acknowledgedBy ?? scope.Actor.Value;
         now = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerMicrosecond, DateTimeKind.Utc);
         // The bulk update bypasses SaveChanges, so the change sequence is allocated here, in the same transaction.
         var own = context.Database.CurrentTransaction == null ? await context.Database.BeginTransactionAsync(ct) : null;
@@ -96,7 +97,7 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
             var sequence = await AlertSequencer.Allocate(context.Database, scope.StoreId, 1, ct);
             // Single conditional SQL statement: first acknowledgement wins, including concurrent requests.
             var updated = await Scoped(scope).Where(a => a.Id == id && a.Status == AlertStatus.Open).ExecuteUpdateAsync(setters => setters
-                .SetProperty(a => a.Status, AlertStatus.Acknowledged).SetProperty(a => a.AcknowledgedByUserId, scope.Actor.Value)
+                .SetProperty(a => a.Status, AlertStatus.Acknowledged).SetProperty(a => a.AcknowledgedByUserId, by)
                 .SetProperty(a => a.AcknowledgedAtUtc, (DateTime?)now).SetProperty(a => a.Sequence, sequence), ct);
             if (own == null) return;
             // Nothing changed (already acknowledged): give the sequence back instead of leaving a gap.

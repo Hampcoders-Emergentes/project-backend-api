@@ -14,7 +14,11 @@ public sealed record WorkerEquipmentItemResource(string EquipmentId, string Name
 public sealed record WorkerAreaResource(string AreaId, string Name, IReadOnlyList<WorkerEquipmentItemResource> Equipment);
 /// <summary>Areas of the worker's store, each with its equipment (empty areas included), ordered by name.</summary>
 public sealed record WorkerStoreLayoutResource(string StoreId, string StoreName, IReadOnlyList<WorkerAreaResource> Areas);
-public sealed record WorkerEquipmentResource(string EquipmentId, string Name, string AreaId, string AreaName);
+/// <param name="RiskLevel">US08: SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN.</param>
+/// <param name="OperationalState">US08: NORMAL, ANOMALY or UNKNOWN (no sensor, no telemetry yet or stale telemetry).</param>
+/// <param name="DoNotOperate">True when RiskLevel is CRITICAL_RISK.</param>
+public sealed record WorkerEquipmentResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel = "UNKNOWN",
+    string OperationalState = "UNKNOWN", bool IsSupervised = false, bool DoNotOperate = false, string? Recommendation = null);
 /// <summary>Every equipment of the worker's store with its area, ordered by area name then equipment name.</summary>
 public sealed record WorkerEquipmentListResource(string StoreId, string StoreName, IReadOnlyList<WorkerEquipmentResource> Items);
 
@@ -25,7 +29,8 @@ public sealed record WorkerEquipmentListResource(string StoreId, string StoreNam
 [ApiController, HumanAuthorize, WorkerAccess]
 [Route("api/v1/workers/me")]
 [Produces("application/json")]
-public sealed class WorkerStoreLayoutController(StoreHierarchyService hierarchy, IStoreAccessFacade stores) : ControllerBase
+public sealed class WorkerStoreLayoutController(StoreHierarchyService hierarchy, IStoreAccessFacade stores,
+    ElectricalMonitoring.Interfaces.ACL.IEquipmentLiveStatusFacade liveStatus) : ControllerBase
 {
     private const int AreaPageSize = 100;
 
@@ -54,10 +59,18 @@ public sealed class WorkerStoreLayoutController(StoreHierarchyService hierarchy,
     public async Task<ActionResult<WorkerEquipmentListResource>> Equipment()
     {
         if (await Context() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        var live = (await liveStatus.StoreStatus(ctx.Owner, ctx.StoreId, HttpContext.RequestAborted)).Equipment
+            .ToDictionary(e => e.EquipmentId, StringComparer.Ordinal);
+        var now = DateTime.UtcNow;
         var items = (await stores.ListEquipment(ctx.Owner, ctx.StoreId, HttpContext.RequestAborted))
             .OrderBy(e => e.AreaName, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(e => e.EquipmentId, StringComparer.Ordinal)
-            .Select(e => new WorkerEquipmentResource(e.EquipmentId, e.Name, e.AreaId, e.AreaName)).ToList();
+            .Select(e =>
+            {
+                var risk = WorkerRisk.Resource(e, live.GetValueOrDefault(e.EquipmentId), now);
+                return new WorkerEquipmentResource(e.EquipmentId, e.Name, e.AreaId, e.AreaName, risk.RiskLevel, risk.OperationalState,
+                    risk.IsSupervised, risk.DoNotOperate, risk.Recommendation);
+            }).ToList();
         return Ok(new WorkerEquipmentListResource(ctx.StoreId, ctx.StoreName, items));
     }
 

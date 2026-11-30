@@ -10,6 +10,14 @@ public sealed record GetShutdownProtocolQuery(UserId Actor, string StoreId, stri
 public sealed record UpdateShutdownProtocolCommand(UserId Actor, string StoreId, string AreaId, string EquipmentId,
     IReadOnlyList<string> ShutdownSteps, IReadOnlyList<string> EmergencyIsolationSteps, SafeToCleanRuleResource Rule);
 public sealed record GetElectricalIncidentGuideQuery(UserId Actor, string StoreId);
+public sealed record GetAreaSafetyStatusQuery(UserId Actor, string StoreId, string AreaId);
+
+public sealed record AreaEquipmentSafetyResource(string EquipmentId, string Name, string Status, bool IsSafeToClean, IReadOnlyList<string> Reasons);
+
+/// <param name="Status">SAFE, UNSAFE or UNVERIFIED (US11).</param>
+/// <param name="Equipment">Per-equipment detail (status SAFE_TO_CLEAN, ENERGIZED, HAZARD or UNVERIFIED).</param>
+public sealed record AreaSafetyStatusResource(string StoreId, string AreaId, string AreaName, string Status, bool IsSafeToClean,
+    IReadOnlyList<string> Reasons, string Recommendation, IReadOnlyList<AreaEquipmentSafetyResource> Equipment, DateTime EvaluatedAtUtc);
 
 public sealed record SafeToCleanRuleResource(float MaxDeEnergizedCurrentAmps, int MaxReadingAgeMinutes, bool RequireNoActiveCriticalAlerts);
 
@@ -40,6 +48,26 @@ public sealed class KitchenSafetyService(StoreHierarchyService hierarchy, IKitch
         var assessment = SafeToCleanPolicy.Evaluate(protocol.IsSafeToCleanRule, row.HasSensor, row.Last, row.Thresholds, critical, now);
         return new(row.EquipmentId, row.Name, assessment.Status, assessment.IsDeEnergized, assessment.IsSafeToClean, assessment.Reasons,
             critical, row.LastReading, Rule(protocol.IsSafeToCleanRule), now);
+    }
+
+    /// <summary>US11: aggregates the safe-to-clean check of every equipment of the area.</summary>
+    public async Task<AreaSafetyStatusResource> Handle(GetAreaSafetyStatusQuery query, CancellationToken ct)
+    {
+        var area = await hierarchy.GetArea(query.Actor, query.StoreId, query.AreaId, ct);
+        var rows = (await liveStatus.StoreStatus(query.Actor, query.StoreId, ct)).Equipment.Where(e => e.AreaId == area.Id)
+            .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.EquipmentId, StringComparer.Ordinal).ToList();
+        var now = DateTime.UtcNow;
+        var assessments = new List<EquipmentCleaningAssessment>(rows.Count);
+        foreach (var row in rows)
+        {
+            var protocol = await repository.FindProtocol(row.EquipmentId, ct) ?? EquipmentProtocol.Default(row.EquipmentId);
+            assessments.Add(new(row.EquipmentId, row.Name, SafeToCleanPolicy.Evaluate(protocol.IsSafeToCleanRule, row.HasSensor, row.Last,
+                row.Thresholds, row.OpenCriticalAlerts, now)));
+        }
+        var result = AreaSafeToCleanPolicy.Evaluate(assessments);
+        return new(query.StoreId, area.Id, area.Name, result.Status, result.IsSafeToClean, result.Reasons, result.Recommendation,
+            assessments.Select(a => new AreaEquipmentSafetyResource(a.EquipmentId, a.Name, a.Assessment.Status, a.Assessment.IsSafeToClean,
+                a.Assessment.Reasons)).ToList(), now);
     }
 
     public async Task<ShutdownProtocolResource> Handle(GetShutdownProtocolQuery query, CancellationToken ct)

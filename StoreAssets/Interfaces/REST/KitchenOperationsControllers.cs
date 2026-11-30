@@ -62,7 +62,7 @@ public abstract class KitchenControllerBase : ControllerBase
         if (HttpContext.Items["User"] is not User actor) return Unauthorized();
         try { var value = await action(actor); return created != null ? created(value) : Ok(value); }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
-        catch (PanelPauseRejectedException e) { return Conflict(new { message = e.Message }); }
+        catch (PanelPauseRejectedException e) { return Conflict(ErrorBodies.Coded(e.Message, ErrorCodes.ActiveCriticalAlerts)); }
         catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
     }
 }

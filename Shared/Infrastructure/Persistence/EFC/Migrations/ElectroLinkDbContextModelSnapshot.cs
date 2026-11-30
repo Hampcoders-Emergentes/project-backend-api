@@ -760,6 +760,10 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int>("FailedSignInAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_sign_in_attempts");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text")
@@ -768,6 +772,10 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<int>("Role")
                         .HasColumnType("integer")
                         .HasColumnName("role");
+
+                    b.Property<DateTime?>("SignInLockedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sign_in_locked_until_utc");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

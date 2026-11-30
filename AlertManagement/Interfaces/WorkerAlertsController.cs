@@ -30,6 +30,27 @@ public sealed class WorkerAlertsController(AlertService alerts, IStoreAccessFaca
         return Ok(await alerts.ListActive(new StoreAlertScope(ctx.Owner, ctx.Worker.StoreId), HttpContext.RequestAborted));
     }
 
+    /// <summary>
+    ///     Confirms the worker has seen an active alert of their store (OPEN → ACKNOWLEDGED; already acknowledged or assigned
+    ///     alerts are returned unchanged). The alert stays active until the manager resolves it. 404 for alerts of another
+    ///     store; 409 ALERT_ALREADY_RESOLVED for resolved ones.
+    /// </summary>
+    [HttpPost("alerts/{alertId}/acknowledge")]
+    public async Task<ActionResult<AlertResource>> Acknowledge(string alertId)
+    {
+        if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        try
+        {
+            return Ok(await alerts.AcknowledgeForWorker(ctx.Owner, ctx.Worker.StoreId, ctx.Worker.UserId, alertId, HttpContext.RequestAborted));
+        }
+        catch (HierarchyNotFoundException) { return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.ResourceNotFound)); }
+        catch (AlertAlreadyResolvedException e)
+        {
+            return Conflict(new { message = e.Message, errorCode = "ALERT_ALREADY_RESOLVED", alertId = e.AlertId, status = AlertStatus.Resolved,
+                resolvedAtUtc = e.ResolvedAtUtc });
+        }
+    }
+
     [HttpPost("anomaly-reports")]
     public async Task<ActionResult<ManualReportResult>> Report(WorkerAnomalyReportResource body)
     {

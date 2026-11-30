@@ -28,6 +28,9 @@ public static class ModelBuilderExtensions
             .HasColumnName("PasswordHash")
             .IsRequired();
 
+        builder.Entity<User>().Property(u => u.FailedSignInAttempts).HasColumnName("failed_sign_in_attempts");
+        builder.Entity<User>().Property(u => u.SignInLockedUntilUtc).HasColumnName("sign_in_locked_until_utc");
+
         builder.Entity<User>()
             .OwnsOne(u => u.Email, e =>
             {

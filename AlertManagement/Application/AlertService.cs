@@ -213,13 +213,30 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         await Access(scope, ct);
         return Resource(await repository.Find(scope, id, ct) ?? throw new HierarchyNotFoundException());
     }
-    public async Task<AlertResource> Acknowledge(AlertScope scope, string id, CancellationToken ct)
+    public async Task<AlertResource> Acknowledge(AlertScope scope, string id, CancellationToken ct, UserId? acknowledgedBy = null)
     {
         var before = await Get(scope, id, ct);
-        await repository.Acknowledge(scope, id, DateTime.UtcNow, ct);
+        await repository.Acknowledge(scope, id, DateTime.UtcNow, ct, acknowledgedBy?.Value);
         var after = await Get(scope, id, ct);
         if (after.Sequence != before.Sequence) await AlertRealtime.PublishUpdated(realtime, logger, scope.StoreId, after, ct);
         return after;
+    }
+
+    /// <summary>
+    ///     Mobile acknowledgement: a worker confirms having seen an active alert of their store. Same transition as the
+    ///     manager's (OPEN → ACKNOWLEDGED, first wins; the alert stays active per KL-06; ReceiveAlertUpdated is pushed), with the
+    ///     worker recorded as acknowledger. Alerts of another store are indistinguishable from missing ones; resolved alerts
+    ///     are refused.
+    /// </summary>
+    /// <param name="owner">Owner of the worker's store (authorizes the store).</param>
+    public async Task<AlertResource> AcknowledgeForWorker(UserId owner, string storeId, UserId worker, string alertId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(alertId) || alertId.Length > 70) throw new HierarchyNotFoundException();
+        var alert = await repository.FindById(alertId, ct) ?? throw new HierarchyNotFoundException();
+        if (await repository.StoreIdOfEquipment(alert.EquipmentId, ct) != storeId) throw new HierarchyNotFoundException();
+        if (alert.Status == AlertStatus.Resolved) throw new AlertAlreadyResolvedException(alert.Id, alert.ResolvedAtUtc);
+        var equipment = await stores.RequireEquipmentInStore(owner, storeId, alert.EquipmentId, ct);
+        return await Acknowledge(new AlertScope(owner, storeId, equipment.AreaId, equipment.EquipmentId), alertId, ct, worker);
     }
 
     /// <summary>

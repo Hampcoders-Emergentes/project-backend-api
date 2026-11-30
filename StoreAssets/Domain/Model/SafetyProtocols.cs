@@ -39,6 +39,21 @@ public sealed class EquipmentProtocol
 
     public bool IsDefault => UpdatedAtUtc == null;
 
+    /// <summary>
+    ///     US12 S2: what a worker is told when the equipment has no protocol of its own. The generic shutdown steps are meant
+    ///     for whoever configures the equipment; kitchen staff must not manipulate an unknown unit.
+    /// </summary>
+    public const string NoProtocolInstruction =
+        "This equipment has no shutdown protocol of its own. Do not manipulate the unit: notify the Manager and wait for a technician.";
+
+    public static readonly IReadOnlyList<string> DoNotManipulateSteps =
+    [
+        "Do not touch, unplug or open the equipment.",
+        "Keep people and water away from the unit.",
+        "Notify the Manager right away (report the anomaly in the app if something is wrong).",
+        "Wait for a technician; only switch off the breaker in an emergency, following the emergency isolation steps."
+    ];
+
     public static EquipmentProtocol Default(string equipmentId) => new()
     {
         EquipmentId = equipmentId,
@@ -121,6 +136,49 @@ public static class SafeToCleanPolicy
             ? new(CleaningSafetyStatus.Hazard, true, false, hazards)
             : new(CleaningSafetyStatus.SafeToClean, true, true, ["The circuit is de-energized; the equipment may be cleaned."]);
     }
+}
+
+public static class AreaSafetyStatus
+{
+    /// <summary>Every equipment of the area is de-energized and free of hazards.</summary>
+    public const string Safe = "SAFE";
+    /// <summary>At least one equipment is energized or shows a hazard (leakage, moisture, critical alert).</summary>
+    public const string Unsafe = "UNSAFE";
+    /// <summary>At least one equipment cannot be verified (no sensor, no recent telemetry) or the area has no equipment.</summary>
+    public const string Unverified = "UNVERIFIED";
+}
+
+public sealed record EquipmentCleaningAssessment(string EquipmentId, string Name, CleaningSafetyAssessment Assessment);
+
+public sealed record AreaCleaningAssessment(string Status, bool IsSafeToClean, IReadOnlyList<string> Reasons, string Recommendation);
+
+/// <summary>
+///     Domain service (US11): the area is only as safe as its least safe equipment. UNSAFE wins over UNVERIFIED, which wins
+///     over SAFE; an area without equipment cannot be verified remotely.
+/// </summary>
+public static class AreaSafeToCleanPolicy
+{
+    public static AreaCleaningAssessment Evaluate(IReadOnlyList<EquipmentCleaningAssessment> equipment)
+    {
+        if (equipment.Count == 0)
+            return new(AreaSafetyStatus.Unverified, false, ["No equipment is registered in this area: its circuits cannot be verified remotely."],
+                "Do not clean until the circuits are checked. Notify the Manager.");
+
+        var unsafeRows = equipment.Where(e => e.Assessment.Status is CleaningSafetyStatus.Energized or CleaningSafetyStatus.Hazard).ToList();
+        if (unsafeRows.Count > 0)
+            return new(AreaSafetyStatus.Unsafe, false, Reasons(unsafeRows), "Do not clean this area. Notify the Manager.");
+
+        var unverified = equipment.Where(e => e.Assessment.Status == CleaningSafetyStatus.Unverified).ToList();
+        if (unverified.Count > 0)
+            return new(AreaSafetyStatus.Unverified, false, Reasons(unverified),
+                "The area could not be verified: refrain from cleaning and notify the Manager.");
+
+        return new(AreaSafetyStatus.Safe, true, ["Every circuit in the area is de-energized; the area may be cleaned."],
+            "The area may be cleaned.");
+    }
+
+    private static IReadOnlyList<string> Reasons(IEnumerable<EquipmentCleaningAssessment> rows) =>
+        rows.SelectMany(r => r.Assessment.Reasons.Select(reason => $"{r.Name}: {reason}")).ToList();
 }
 
 /// <summary>Step of the electrical incident quick guide.</summary>

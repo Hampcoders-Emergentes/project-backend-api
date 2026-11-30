@@ -46,9 +46,25 @@ public class UserCommandService(
         // Workers authenticate only with DNI + PIN (POST /api/v1/auth/worker/sign-in).
         if (user.Worker != null) throw new InvalidCredentialsException("Invalid username or password");
 
-        if (!hashingService.VerifyPassword(command.Password, user.PasswordHash.Value))
+        var now = DateTime.UtcNow;
+        bool accepted;
+        try
         {
-            logger.LogWarning("[IAM BC] Intento de inicio de sesión fallido para {Email}: contraseña inválida.", command.Email);
+            // US37 S3: a locked account is refused before the password is even checked.
+            accepted = user.CompletePasswordSignIn(
+                !user.IsSignInLocked(now) && hashingService.VerifyPassword(command.Password, user.PasswordHash.Value), now);
+        }
+        catch (AccountLockedException)
+        {
+            await unitOfWork.CompleteAsync();
+            logger.LogWarning("[IAM BC] Sign-in refused for user {UserId}: account locked after repeated failures.", user.Id.Value);
+            throw;
+        }
+        if (!accepted)
+        {
+            await unitOfWork.CompleteAsync();
+            logger.LogWarning("[IAM BC] Failed sign-in for user {UserId}: invalid password ({Attempts} consecutive).",
+                user.Id.Value, user.FailedSignInAttempts);
             throw new InvalidCredentialsException("Invalid username or password");
         }
         // Checked after the password, so the account status is only revealed with valid credentials (M3.28).
@@ -121,6 +137,10 @@ public class UserCommandService(
         var presentedHash = tokenService.HashRefreshToken(command.RefreshToken);
         var stored = await refreshTokenRepository.FindByHashAsync(presentedHash) ?? throw new InvalidRefreshTokenException();
 
+        // A token ended by logout or a password change is simply dead; only a token that was already rotated (replaced by
+        // a newer one) signals theft/replay.
+        if (stored.IsRevoked && stored.ReplacedByTokenHash == null) throw new InvalidRefreshTokenException("Refresh token revoked");
+
         if (stored.IsRevoked)
         {
             foreach (var active in await refreshTokenRepository.ListActiveByUserAsync(stored.UserId, now))
@@ -144,6 +164,47 @@ public class UserCommandService(
         var accessToken = tokenService.GenerateToken(user, profileClaims);
         await unitOfWork.CompleteAsync();
         return (user, accessToken, newRaw);
+    }
+
+    /// <summary>
+    ///     TS05 logout. With a refresh token, that session is revoked (possession of the token is the credential, so an
+    ///     expired access token is not needed). Without one, every active session of <see cref="LogoutCommand.UserId"/> is
+    ///     revoked. Unknown or already-revoked tokens are ignored: logout is idempotent and reveals nothing.
+    /// </summary>
+    /// <returns>Number of sessions revoked.</returns>
+    public async Task<int> Handle(LogoutCommand command)
+    {
+        var now = DateTime.UtcNow;
+        var revoked = 0;
+        if (!string.IsNullOrWhiteSpace(command.RefreshToken))
+        {
+            if (command.RefreshToken.Length > 512) return 0;
+            var stored = await refreshTokenRepository.FindByHashAsync(tokenService.HashRefreshToken(command.RefreshToken));
+            // A token of another account presented with a bearer token is ignored rather than revoked.
+            if (stored != null && stored.IsActive(now) && (command.UserId == null || stored.UserId == command.UserId))
+            {
+                stored.Revoke(now);
+                revoked = 1;
+            }
+        }
+        else if (command.UserId != null)
+        {
+            revoked = await RevokeAllSessionsAsync(command.UserId, now);
+        }
+        else
+        {
+            throw new InvalidRefreshTokenException("A refresh token or an access token is required.");
+        }
+        await unitOfWork.CompleteAsync();
+        logger.LogInformation("[IAM] Logout: {Count} session(s) revoked", revoked);
+        return revoked;
+    }
+
+    private async Task<int> RevokeAllSessionsAsync(UserId userId, DateTime nowUtc)
+    {
+        var active = await refreshTokenRepository.ListActiveByUserAsync(userId, nowUtc);
+        foreach (var session in active) session.Revoke(nowUtc);
+        return active.Count;
     }
 
     private async Task<string> IssueRefreshTokenAsync(UserId userId)
@@ -170,6 +231,8 @@ public class UserCommandService(
 
         var newHash = HashedPassword.FromHash(hashingService.HashPassword(command.NewPassword));
         user.UpdatePasswordHash(newHash);
+        // TS05: a password change ends every session (refresh token) of the account, including the caller's.
+        await RevokeAllSessionsAsync(user.Id, DateTime.UtcNow);
         await unitOfWork.CompleteAsync();
 
 
@@ -256,9 +319,7 @@ public class UserCommandService(
         user.ResetPassword(command.ResetToken, newHash);
         userRepository.Update(user);
         // A password reset ends every existing session.
-        var resetNow = DateTime.UtcNow;
-        foreach (var active in await refreshTokenRepository.ListActiveByUserAsync(user.Id, resetNow))
-            active.Revoke(resetNow);
+        await RevokeAllSessionsAsync(user.Id, DateTime.UtcNow);
         await unitOfWork.CompleteAsync();
 
 

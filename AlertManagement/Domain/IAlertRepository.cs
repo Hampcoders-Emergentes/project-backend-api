@@ -25,7 +25,8 @@ public interface IAlertRepository
     Task<Dictionary<string, (int Critical, int NonCritical)>> OpenCountsByEquipment(UserId actor, string storeId, CancellationToken ct);
     /// <summary>Store that contains the equipment (alert routing key), or null.</summary>
     Task<string?> StoreIdOfEquipment(string equipmentId, CancellationToken ct);
-    Task Acknowledge(AlertScope scope, string id, DateTime now, CancellationToken ct);
+    /// <param name="acknowledgedBy">Recorded acknowledger; defaults to the scope actor (a worker acknowledges in its owner's scope).</param>
+    Task Acknowledge(AlertScope scope, string id, DateTime now, CancellationToken ct, string? acknowledgedBy = null);
     /// <summary>Active alerts of the store, critical first, newest first.</summary>
     Task<List<Alert>> ListOpen(StoreAlertScope scope, int take, CancellationToken ct);
     /// <summary>Unscoped lookup for trusted internal callers (machine dispatch).</summary>

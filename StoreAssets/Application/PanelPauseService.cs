@@ -8,7 +8,9 @@ using MediatR;
 
 namespace Hampcoders.Electrolink.API.StoreAssets.Application;
 
-public sealed record StartPanelPauseCommand(UserId Actor, string StoreId, int DurationSeconds, string? PanelId);
+/// <param name="Actor">Authorizes the store (its owner, also for worker requests).</param>
+/// <param name="StartedBy">Who is recorded as starting the pause; defaults to <paramref name="Actor"/> (a worker for US42).</param>
+public sealed record StartPanelPauseCommand(UserId Actor, string StoreId, int DurationSeconds, string? PanelId, UserId? StartedBy = null);
 public sealed record GetPanelPauseQuery(UserId Actor, string StoreId);
 public sealed record EndPanelPauseCommand(UserId Actor, string StoreId);
 
@@ -38,7 +40,7 @@ public sealed class PanelPauseService(StoreHierarchyService hierarchy, IKitchenO
         var now = DateTime.UtcNow;
         var previous = await repository.LatestPause(command.StoreId, ct);
         previous?.End(now);
-        var pause = PanelPauseSession.Start(command.StoreId, command.PanelId, command.Actor.Value, command.DurationSeconds, now);
+        var pause = PanelPauseSession.Start(command.StoreId, command.PanelId, (command.StartedBy ?? command.Actor).Value, command.DurationSeconds, now);
         repository.Add(pause);
         await repository.Save(ct);
         return await Announce(Resource(command.StoreId, pause, now), ct);

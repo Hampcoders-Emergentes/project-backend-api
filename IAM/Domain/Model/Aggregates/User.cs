@@ -15,6 +15,14 @@ public class User : BaseAggregateRoot
     public PasswordResetToken? PasswordResetToken { get; private set; }
     /// <summary>Set only for workers (role WORKER): their DNI + PIN credential and store.</summary>
     public WorkerCredential? Worker { get; private set; }
+    /// <summary>Consecutive wrong passwords on the email + password sign-in (US37 S3). Workers use their PIN counter instead.</summary>
+    public int FailedSignInAttempts { get; private set; }
+    /// <summary>While in the future, email + password sign-in is refused (423), even with the right password.</summary>
+    public DateTime? SignInLockedUntilUtc { get; private set; }
+
+    /// <summary>Same policy as the worker PIN: 5 consecutive failures lock the account for 15 minutes.</summary>
+    public const int MaxFailedSignInAttempts = WorkerCredential.MaxFailedAttempts;
+    public static readonly TimeSpan SignInLockoutDuration = WorkerCredential.LockoutDuration;
     private User() { }
 
     public static User Create(Email email, HashedPassword passwordHash, AccessRole role)
@@ -44,6 +52,30 @@ public class User : BaseAggregateRoot
         RaiseDomainEvent(new UserSignedInEvent(Id.Value, DateTime.UtcNow));
     }
 
+    public bool IsSignInLocked(DateTime nowUtc) => SignInLockedUntilUtc != null && SignInLockedUntilUtc > nowUtc;
+
+    /// <summary>
+    ///     Applies the outcome of a password check (US37): success resets the counter; the 5th consecutive failure locks
+    ///     sign-in for 15 minutes. A locked account is refused before the password matters.
+    /// </summary>
+    /// <exception cref="Exceptions.AccountLockedException">The account is (or just became) locked.</exception>
+    public bool CompletePasswordSignIn(bool passwordMatches, DateTime nowUtc)
+    {
+        if (IsSignInLocked(nowUtc)) throw new Exceptions.AccountLockedException(SignInLockedUntilUtc!.Value);
+        if (!passwordMatches)
+        {
+            FailedSignInAttempts++;
+            if (FailedSignInAttempts < MaxFailedSignInAttempts) return false;
+            FailedSignInAttempts = 0;
+            SignInLockedUntilUtc = nowUtc + SignInLockoutDuration;
+            throw new Exceptions.AccountLockedException(SignInLockedUntilUtc.Value);
+        }
+        ClearSignInLockout();
+        return true;
+    }
+
+    private void ClearSignInLockout() { FailedSignInAttempts = 0; SignInLockedUntilUtc = null; }
+
     public void Suspend(string reason)
     {
         if (Status == EUserStatus.Suspended) return;
@@ -58,6 +90,7 @@ public class User : BaseAggregateRoot
     public void Activate()
     {
         Worker?.ClearLockout();
+        ClearSignInLockout();
         if (Status == EUserStatus.Active) return;
         Status = EUserStatus.Active;
         RaiseDomainEvent(new UserAccountActivatedEvent(Id.Value, DateTime.UtcNow));
@@ -83,6 +116,8 @@ public class User : BaseAggregateRoot
 
         PasswordHash = HashedPassword.FromHash(newPasswordHash);
         PasswordResetToken = null;
+        // The recovery path of US37 S3: proving control of the mailbox ends the lockout.
+        ClearSignInLockout();
         RaiseDomainEvent(new PasswordResetEvent(Id.Value, DateTime.UtcNow));
     }
 
