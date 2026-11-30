@@ -4,8 +4,18 @@ using System.Text;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.AlertManagement.Domain;
 
+/// <param name="UsesDefaultThresholds">The equipment was evaluated with the system default thresholds.</param>
 public sealed record DetectedMeasurement(string BindingId, string ReadingId, string EquipmentId, UserId OwnerUserId,
-    string AnomalyType, string DetectionSeverity, DateTime CapturedAtUtc, DateTime DetectedAtUtc);
+    string AnomalyType, string DetectionSeverity, DateTime CapturedAtUtc, DateTime DetectedAtUtc, bool UsesDefaultThresholds = false);
+
+/// <summary>
+///     A condition found by a scheduled rule rather than by one reading (sensor silent too long, consumption outside opening
+///     hours). <paramref name="RuleKey"/> identifies the occurrence: the same key never opens a second alert.
+/// </summary>
+/// <param name="FoldIntoActive">When an active alert of the same type already exists for the equipment, count the occurrence
+/// as a repeat detection of it (true) or ignore it (false).</param>
+public sealed record RuleDetection(string RuleKey, string EquipmentId, UserId OwnerUserId, string AnomalyType, string DetectionSeverity,
+    DateTime DetectedAtUtc, bool UsesDefaultThresholds, bool FoldIntoActive);
 
 /// <summary>
 ///     Lifecycle of an alert. Every status except RESOLVED is <see cref="Active"/>: acknowledging an alert only says that
@@ -89,6 +99,13 @@ public sealed class Alert
     public List<AttachedReport> AttachedReports { get; private set; } = [];
     public string? OnDutyWorkerCode { get; private set; }
     public string? OnDutyWorkerName { get; private set; }
+    /// <summary>Shift the on-duty worker was taken from, when a manager attributed it from the roster.</summary>
+    public string? OnDutyShiftId { get; private set; }
+    /// <summary>Manager who completed or corrected the on-duty attribution; null when it was automatic.</summary>
+    public string? OnDutyAssignedByUserId { get; private set; }
+    public DateTime? OnDutyAssignedAtUtc { get; private set; }
+    /// <summary>The triggering equipment still used the system default thresholds when the alert was raised.</summary>
+    public bool UsesDefaultThresholds { get; private set; }
     public string? AcknowledgedByUserId { get; private set; }
     public DateTime? AcknowledgedAtUtc { get; private set; }
     public string? AssignedTechnicianId { get; private set; }
@@ -131,7 +148,26 @@ public sealed class Alert
             BindingId = source.BindingId, ReadingId = source.ReadingId, EquipmentId = source.EquipmentId,
             OwnerUserId = source.OwnerUserId.Value, Source = AlertSource.Telemetry,
             AnomalyType = AlertAnomalyType.FromDetection(source.AnomalyType), DetectionSeverity = source.DetectionSeverity,
-            Severity = severity, CapturedAtUtc = source.CapturedAtUtc, CreatedAtUtc = source.DetectedAtUtc };
+            Severity = severity, CapturedAtUtc = source.CapturedAtUtc, CreatedAtUtc = source.DetectedAtUtc,
+            UsesDefaultThresholds = source.UsesDefaultThresholds };
+    }
+
+    /// <summary>Deterministic id of the alert a rule occurrence opens (so the occurrence can only open one alert).</summary>
+    public static string RuleAlertId(string ruleKey) =>
+        "alert-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("rule:" + ruleKey))).ToLowerInvariant();
+
+    /// <summary>Telemetry alert raised by a scheduled rule; it has no triggering reading.</summary>
+    public static Alert OpenFromRule(RuleDetection source)
+    {
+        if (string.IsNullOrWhiteSpace(source.RuleKey) || string.IsNullOrWhiteSpace(source.EquipmentId))
+            throw new ArgumentException("A rule key and an equipment are required.");
+        var severity = source.DetectionSeverity switch { "Critical" => "CRITICAL", "Low" or "Medium" or "High" => "NON_CRITICAL",
+            _ => throw new ArgumentException("Unknown detection severity.") };
+        var at = Truncate(RequireUtc(source.DetectedAtUtc));
+        return new() { Id = RuleAlertId(source.RuleKey), EquipmentId = source.EquipmentId, OwnerUserId = source.OwnerUserId.Value,
+            Source = AlertSource.Telemetry, AnomalyType = AlertAnomalyType.FromDetection(source.AnomalyType),
+            DetectionSeverity = source.DetectionSeverity, Severity = severity, CapturedAtUtc = at, CreatedAtUtc = at,
+            UsesDefaultThresholds = source.UsesDefaultThresholds };
     }
 
     /// <summary>
@@ -219,6 +255,25 @@ public sealed class Alert
     {
         OnDutyWorkerCode = worker?.WorkerCode;
         OnDutyWorkerName = worker?.WorkerName;
+    }
+
+    /// <summary>
+    ///     A manager completes (or corrects) the on-duty attribution when the roster had nobody for the alert's time. Allowed
+    ///     in any status, resolved included, because it serves accountability after the fact.
+    /// </summary>
+    public void AssignOnDutyWorker(UserId actor, WorkerAttribution worker, string? shiftId, DateTime nowUtc)
+    {
+        RequireOwner(actor);
+        ArgumentNullException.ThrowIfNull(worker);
+        if (string.IsNullOrWhiteSpace(worker.WorkerCode) || worker.WorkerCode.Trim().Length > 60)
+            throw new ArgumentException("workerCode is required and must contain at most 60 characters.");
+        if (string.IsNullOrWhiteSpace(worker.WorkerName) || worker.WorkerName.Trim().Length > 120)
+            throw new ArgumentException("workerName is required and must contain at most 120 characters.");
+        OnDutyWorkerCode = worker.WorkerCode.Trim();
+        OnDutyWorkerName = worker.WorkerName.Trim();
+        OnDutyShiftId = shiftId;
+        OnDutyAssignedByUserId = actor.Value;
+        OnDutyAssignedAtUtc = Truncate(RequireUtc(nowUtc));
     }
 
     public void Acknowledge(UserId actor, DateTime now)

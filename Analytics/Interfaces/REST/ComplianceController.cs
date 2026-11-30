@@ -20,7 +20,8 @@ public sealed record ChecklistItemInputResource([Required, StringLength(40)] str
     [StringLength(500)] string? Notes);
 
 /// <param name="ChecklistId">Draft to revise; omit to start a new checklist.</param>
-/// <param name="Status">DRAFT (default) saves progress; SUBMITTED finalizes the inspection.</param>
+/// <param name="Status">DRAFT (default) saves progress; SUBMITTED finalizes the inspection when every item is answered (failed
+/// items with notes), otherwise the checklist is kept as DRAFT and the response lists missingFields.</param>
 /// <param name="WeekOf">Any date of the inspected week (defaults to today).</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveChecklistResource(
@@ -59,7 +60,10 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
     [HttpGet("compliance/checklists/template")]
     public ActionResult<ChecklistTemplateResource> Template(string storeId) => Ok(SafetyChecklistService.Template());
 
-    /// <summary>Saves a draft or submits the weekly inspection (a submitted checklist must answer every item).</summary>
+    /// <summary>
+    ///     Saves a draft or submits the weekly inspection. An incomplete submission is not rejected: it is saved as DRAFT and
+    ///     the response lists missingFields. Send checklistId to continue a draft. Always 200 with the saved checklist.
+    /// </summary>
     [HttpPost("compliance/checklists")]
     [IdempotentEndpoint]
     public Task<ActionResult<WeeklySafetyChecklistResource>> SaveChecklist(string storeId, SaveChecklistResource body) =>

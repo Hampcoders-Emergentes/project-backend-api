@@ -78,6 +78,17 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
     public Task<Alert?> OpenManualReport(string equipmentId, CancellationToken ct) => context.Alerts
         .Where(a => a.EquipmentId == equipmentId && a.Source == AlertSource.ManualReport && a.Status != AlertStatus.Resolved)
         .OrderByDescending(a => a.CreatedAtUtc).FirstOrDefaultAsync(ct);
+    public Task<Alert?> ActiveOfType(string equipmentId, string anomalyType, CancellationToken ct)
+    {
+        var active = AlertStatus.Active.ToArray();
+        var staged = context.Alerts.Local.Where(a => a.EquipmentId == equipmentId && a.AnomalyType == anomalyType
+            && a.Source == AlertSource.Telemetry && active.Contains(a.Status)).OrderByDescending(a => a.CreatedAtUtc).FirstOrDefault();
+        return staged != null ? Task.FromResult<Alert?>(staged) : context.Alerts
+            .Where(a => a.EquipmentId == equipmentId && a.AnomalyType == anomalyType && a.Source == AlertSource.Telemetry && active.Contains(a.Status))
+            .OrderByDescending(a => a.CreatedAtUtc).FirstOrDefaultAsync(ct);
+    }
+    public Task<Alert?> FindInStore(UserId actor, string storeId, string alertId, CancellationToken ct) =>
+        Scoped(actor, storeId, null, null).SingleOrDefaultAsync(a => a.Id == alertId, ct);
     public Task<Alert?> FindById(string id, CancellationToken ct) => context.Alerts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
     public Task<AlertDescription?> Describe(string id, CancellationToken ct) =>
         (from alert in context.Alerts.AsNoTracking()

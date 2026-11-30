@@ -20,6 +20,9 @@ public static class ElectricalMonitoringServiceCollectionExtensions
         services.AddScoped<StoreOperationsService>();
         services.AddScoped<IStoreMeasurementFacade, StoreMeasurementFacade>();
         services.AddScoped<IEquipmentLiveStatusFacade, EquipmentLiveStatusFacade>();
+        services.AddOptions<ConnectionLossSettings>().BindConfiguration("Alerts:ConnectionLoss");
+        services.AddScoped<ConnectionLossMonitor>();
+        services.AddHostedService<ConnectionLossJob>();
         return services;
     }
 }

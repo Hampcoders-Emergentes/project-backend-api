@@ -3,6 +3,10 @@ using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Repositories;
 
+/// <summary>An active binding and how long its sensor has been silent (for the connection-loss rule).</summary>
+public sealed record BindingSilenceRow(string BindingId, string EquipmentId, UserId OwnerUserId, DateTime LinkedAtUtc,
+    DateTime? LastCapturedAtUtc, int DisconnectionThresholdMin, bool UsesDefaultThresholds);
+
 public sealed record PowerSampleRow(string EquipmentId, DateTime CapturedAtUtc, float Voltage, float Current, float PowerFactor);
 
 public interface IEquipmentTelemetryRepository
@@ -13,6 +17,10 @@ public interface IEquipmentTelemetryRepository
     Task<EquipmentDeviceBinding?> TrackActiveByEquipment(string equipmentId, CancellationToken ct);
     /// <summary>Persisted thresholds of the equipment (the single source for anomaly evaluation).</summary>
     Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct);
+    /// <summary>True while the equipment's thresholds are the system defaults (never saved by a manager).</summary>
+    Task<bool> UsesDefaultThresholds(string equipmentId, CancellationToken ct);
+    /// <summary>Every active sensor binding with the capture time of its latest reading and its disconnection window.</summary>
+    Task<List<BindingSilenceRow>> ActiveBindingSilence(CancellationToken ct);
     Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct);
     Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct);
     Task<List<EquipmentMeasurement>> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,

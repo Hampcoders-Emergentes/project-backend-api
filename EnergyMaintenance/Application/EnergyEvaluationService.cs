@@ -15,6 +15,10 @@ public sealed class EnergyEvaluationSettings
     /// <summary>Off-hours consumption of the last 24 h below this is not reported.</summary>
     public double MinimumOffHoursKwh { get; set; } = 0.5;
     public int MaintenanceLookbackDays { get; set; } = 14;
+    /// <summary>Recent window scanned for consumption outside opening hours that raises UNUSUAL_CONSUMPTION alerts.</summary>
+    public int UnusualConsumptionLookbackMinutes { get; set; } = 120;
+    /// <summary>Readings an off-hours episode needs before it raises an alert (filters single spikes).</summary>
+    public int UnusualConsumptionMinSamples { get; set; } = 2;
 }
 
 /// <summary>
@@ -24,7 +28,8 @@ public sealed class EnergyEvaluationSettings
 /// </summary>
 public sealed class EnergyEvaluationService(IStoreAccessFacade stores, EnergyPlanningQueryService queries,
     Domain.Repositories.IEnergyPlanningRepository planning, IEvaluationNoticeRepository notices, IWebhookEventPublisher webhooks,
-    IOptions<EnergyEvaluationSettings> settings, ILogger<EnergyEvaluationService> logger)
+    IOptions<EnergyEvaluationSettings> settings, ILogger<EnergyEvaluationService> logger,
+    AlertManagement.Interfaces.ACL.IAlertIntakeFacade? alerts = null)
 {
     private const int PageSize = 200;
 
@@ -52,8 +57,34 @@ public sealed class EnergyEvaluationService(IStoreAccessFacade stores, EnergyPla
         emitted += await Budget(store, nowUtc, ct);
         emitted += await OffHours(store, nowUtc, ct);
         emitted += await Maintenance(store, nowUtc, ct);
-        if (emitted > 0) await notices.Save(ct);
+        var unusual = await UnusualConsumption(store, nowUtc, ct);
+        if (emitted > 0 || unusual) await notices.Save(ct);
+        if (unusual && alerts != null) await alerts.PublishCommitted(ct);
         return emitted;
+    }
+
+    /// <summary>
+    ///     Equipment drawing more than the standby power outside the store's opening hours (recent window) gets an
+    ///     UNUSUAL_CONSUMPTION alert (non-critical). One episode opens one alert; while that alert is active, later episodes are
+    ///     counted as repeat detections of it. Stores without opening hours are skipped.
+    /// </summary>
+    /// <returns>True when alerts were staged or updated (the caller saves and publishes).</returns>
+    public async Task<bool> UnusualConsumption(StoreOwnership store, DateTime nowUtc, CancellationToken ct)
+    {
+        if (alerts == null || (await planning.OpeningHours(store.StoreId, ct)).Count == 0) return false;
+        var from = nowUtc.AddMinutes(-Math.Clamp(settings.Value.UnusualConsumptionLookbackMinutes, 10, 24 * 60));
+        var report = await queries.Handle(new GetOffHoursConsumptionQuery(store.OwnerUserId, store.StoreId, from, nowUtc,
+            settings.Value.StandbyThresholdKw), ct);
+        var touched = false;
+        foreach (var episode in report.Episodes.Where(e => e.SampleCount >= Math.Max(1, settings.Value.UnusualConsumptionMinSamples))
+                     .OrderBy(e => e.StartUtc))
+        {
+            await alerts.StageRule(new AlertManagement.Interfaces.ACL.RuleAnomaly(
+                $"unusual-consumption:{episode.EquipmentId}:{episode.StartUtc.Ticks}", episode.EquipmentId, store.OwnerUserId,
+                "UnusualConsumptionPattern", "Medium", nowUtc, UsesDefaultThresholds: false, FoldIntoActive: true), ct);
+            touched = true;
+        }
+        return touched;
     }
 
     private async Task<int> Budget(StoreOwnership store, DateTime nowUtc, CancellationToken ct)

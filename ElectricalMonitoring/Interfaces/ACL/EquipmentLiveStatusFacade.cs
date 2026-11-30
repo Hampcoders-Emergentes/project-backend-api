@@ -9,7 +9,7 @@ namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.ACL;
 
 public sealed record ElectricalReadingResource(DateTime CapturedAtUtc, float Voltage, float Current, float PowerFactor,
     float Frequency, double ActivePowerKw, float? LeakageCurrentAmps, string? DetectedAnomalyType, string? DetectedSeverity,
-    float? RelativeHumidityPercent = null, bool? PanelSurfaceMoistureDetected = null);
+    float? RelativeHumidityPercent = null, bool? PanelSurfaceMoistureDetected = null, float? TemperatureCelsius = null);
 
 /// <summary>Live electrical state of one equipment, as published to other contexts.</summary>
 /// <param name="RiskLevel">SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN.</param>

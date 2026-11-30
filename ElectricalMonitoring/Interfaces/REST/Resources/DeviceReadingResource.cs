@@ -11,6 +11,7 @@ namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.REST.Resour
 /// <param name="LeakageCurrentAmps">Residual (earth leakage) current, when the device has a differential sensor.</param>
 /// <param name="RelativeHumidityPercent">Relative humidity next to the distribution board, when the device has a hygrometer.</param>
 /// <param name="PanelSurfaceMoistureDetected">Water detected on the panel surface, when the device has a moisture probe.</param>
+/// <param name="TemperatureCelsius">Equipment temperature in °C, when the device has a temperature probe. Optional: payloads without it keep working.</param>
 public sealed record DeviceReadingResource(
     [Required, StringLength(100, MinimumLength = 1)] string ReadingId,
     [Required] DateTime? Timestamp,
@@ -22,7 +23,8 @@ public sealed record DeviceReadingResource(
     [StringLength(36)] string? DeviceId = null,
     [Range(0, 1000)] float? LeakageCurrentAmps = null,
     [Range(0, 100)] float? RelativeHumidityPercent = null,
-    bool? PanelSurfaceMoistureDetected = null);
+    bool? PanelSurfaceMoistureDetected = null,
+    [Range(-50, 400)] float? TemperatureCelsius = null);
 
 /// <summary>Readings buffered by the device during a connection loss, replayed after reconnection.</summary>
 public sealed record DeviceReadingsBatchResource(

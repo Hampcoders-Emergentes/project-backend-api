@@ -12,9 +12,12 @@ public sealed record SaveWeeklyChecklistCommand(UserId Actor, string StoreId, st
     DateOnly? WeekOf, IReadOnlyList<ChecklistItemInput> Items, string? Observations, bool Submit);
 public sealed record ListWeeklyChecklistsQuery(UserId Actor, string StoreId, string? Status, DateOnly? FromWeek, DateOnly? ToWeek, int Page, int PageSize);
 
+/// <param name="Status">DRAFT or SUBMITTED. A submission with missing fields is saved as DRAFT.</param>
+/// <param name="MissingFields">Unanswered item codes and "CODE.notes" for failed items without notes; empty when complete.</param>
+/// <param name="SubmissionRequested">The request asked to submit; with Status DRAFT it means the submission was incomplete.</param>
 public sealed record WeeklySafetyChecklistResource(string Id, string StoreId, string InspectorStaffId, string InspectorName, DateOnly WeekStartDate,
     string Week, string Status, double Score, string? Observations, IReadOnlyList<ChecklistItem> Items, DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc, DateTime? SubmittedAtUtc);
+    DateTime UpdatedAtUtc, DateTime? SubmittedAtUtc, IReadOnlyList<string> MissingFields, bool SubmissionRequested = false);
 public sealed record ChecklistPageResource(IReadOnlyList<WeeklySafetyChecklistResource> Items, int Page, int PageSize, bool HasMore);
 public sealed record ChecklistTemplateResource(IReadOnlyList<ChecklistItemDefinition> Items, IReadOnlyList<string> Results);
 
@@ -46,7 +49,7 @@ public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComp
             catch (ChecklistLockedException e) { throw new ComplianceConflictException(e.Message); }
         }
         await repository.Save(ct);
-        return Resource(checklist);
+        return Resource(checklist) with { SubmissionRequested = command.Submit };
     }
 
     public async Task<ChecklistPageResource> Handle(ListWeeklyChecklistsQuery query, CancellationToken ct)
@@ -62,5 +65,6 @@ public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComp
     }
 
     internal static WeeklySafetyChecklistResource Resource(WeeklySafetyChecklist c) => new(c.Id, c.StoreId, c.InspectorStaffId, c.InspectorName,
-        c.WeekStartDate, c.WeekLabel, c.Status, c.Score, c.Observations, c.Items, c.CreatedAtUtc, c.UpdatedAtUtc, c.SubmittedAtUtc);
+        c.WeekStartDate, c.WeekLabel, c.Status, c.Score, c.Observations, c.Items, c.CreatedAtUtc, c.UpdatedAtUtc, c.SubmittedAtUtc,
+        c.Status == ChecklistStatus.Submitted ? [] : c.MissingFields);
 }

@@ -89,6 +89,17 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<DateTime?>("LastReportedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("OnDutyAssignedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OnDutyAssignedByUserId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("OnDutyShiftId")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("OnDutyWorkerCode")
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
@@ -155,6 +166,11 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("UsesDefaultThresholds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 
@@ -453,6 +469,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<float?>("TemperatureCelsius")
+                        .HasColumnType("real");
 
                     b.Property<string>("TimestampBasis")
                         .IsRequired()
@@ -1069,7 +1088,13 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("SubjectId")
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("SubjectId");
 
                     b.HasIndex("Status", "NextAttemptAtUtc");
 
@@ -1261,6 +1286,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime?>("ThresholdsCustomizedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<double?>("Width")
                         .HasColumnType("double precision");
@@ -2292,6 +2320,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                             b1.Property<float>("MaxCurrentAmps")
                                 .HasColumnType("real");
 
+                            b1.Property<float>("MaxTemperatureCelsius")
+                                .HasColumnType("real");
+
                             b1.Property<float>("MinPowerFactor")
                                 .HasColumnType("real");
 
@@ -2302,6 +2333,9 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                                 .HasColumnType("real");
 
                             b1.Property<float>("NormalLimitAmps")
+                                .HasColumnType("real");
+
+                            b1.Property<float>("WarningTemperatureCelsius")
                                 .HasColumnType("real");
 
                             b1.HasKey("ElectricalEquipmentId");

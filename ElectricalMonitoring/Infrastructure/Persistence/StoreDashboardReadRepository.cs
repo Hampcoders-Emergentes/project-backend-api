@@ -28,6 +28,7 @@ public sealed class StoreDashboardReadRepository(ElectroLinkDbContext context) :
                                    e.Thresholds.NominalVoltage, e.Thresholds.MaxConsumptionWatts, e.Thresholds.MaxCurrentAmps,
                                    e.Thresholds.MinPowerFactor, e.Thresholds.NominalFrequency, e.Thresholds.DisconnectionThresholdMin,
                                    e.Thresholds.NormalLimitAmps, e.Thresholds.AlertLimitAmps,
+                                   e.Thresholds.WarningTemperatureCelsius, e.Thresholds.MaxTemperatureCelsius,
                                    BindingId = b == null ? null : b.Id, DeviceId = b == null ? null : b.DeviceId,
                                    SerialNumber = b == null ? null : b.SerialNumber,
                                    LinkedAtUtc = b == null ? (DateTime?)null : b.LinkedAtUtc,
@@ -50,13 +51,14 @@ public sealed class StoreDashboardReadRepository(ElectroLinkDbContext context) :
         {
             var last = e.BindingId != null && byBinding.TryGetValue(e.BindingId, out var m) ? m : null;
             var thresholds = ThresholdConfig.Create(e.NominalVoltage, e.MaxConsumptionWatts, e.MaxCurrentAmps, e.MinPowerFactor,
-                e.NominalFrequency, e.DisconnectionThresholdMin, e.NormalLimitAmps, e.AlertLimitAmps);
+                e.NominalFrequency, e.DisconnectionThresholdMin, e.NormalLimitAmps, e.AlertLimitAmps,
+                e.WarningTemperatureCelsius, e.MaxTemperatureCelsius);
             return new EquipmentLiveRow(e.Id, e.Name, e.AreaId, e.AreaName, thresholds,
                 e.BindingId == null ? null : new SensorBindingRow(e.BindingId, e.DeviceId!, e.SerialNumber!, e.LinkedAtUtc!.Value,
                     e.DeviceConnectionState ?? Hampcoders.Electrolink.API.IoTDevices.Domain.Model.DeviceConnectionState.NeverSeen, e.DeviceLastSeenAtUtc),
                 last == null ? null : new EquipmentElectricalSnapshot(last.CapturedAtUtc, last.Voltage, last.Current, last.PowerFactor,
                     last.Frequency, last.LeakageCurrentAmps, last.AnomalyType, last.Severity, last.RelativeHumidityPercent,
-                    last.PanelSurfaceMoistureDetected),
+                    last.PanelSurfaceMoistureDetected, last.TemperatureCelsius),
                 e.BindingId != null && receivedBy.TryGetValue(e.BindingId, out var at) ? at : null);
         }).ToList();
     }

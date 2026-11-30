@@ -46,7 +46,9 @@ public static class SafetyChecklistCatalog
 public sealed record ChecklistItem(string Code, string Label, string Result, string? Notes);
 
 /// <summary>
-///     Weekly electrical network inspection of a store. Drafts can be revised; a submitted checklist is final.
+///     Weekly electrical network inspection of a store. Drafts can be revised; a submitted checklist is final. Asking to submit
+///     an incomplete checklist does not lose the work: it is saved as a DRAFT and <see cref="MissingFields"/> lists what is
+///     still required (unanswered item codes, and "CODE.notes" for failed items without notes).
 ///     Score = PASS / (PASS + FAIL) x 100 (items marked NOT_APPLICABLE do not count).
 /// </summary>
 public sealed class WeeklySafetyChecklist
@@ -70,6 +72,14 @@ public sealed class WeeklySafetyChecklist
     private WeeklySafetyChecklist() { }
 
     public IReadOnlyList<ChecklistItem> Items => JsonSerializer.Deserialize<List<ChecklistItem>>(ItemsJson, Json) ?? [];
+
+    /// <summary>What still prevents submission: unanswered item codes, then "CODE.notes" for failed items without notes.</summary>
+    public IReadOnlyList<string> MissingFields => MissingFieldsOf(Items);
+
+    public static IReadOnlyList<string> MissingFieldsOf(IReadOnlyCollection<ChecklistItem> items) =>
+        SafetyChecklistCatalog.Items.Select(i => i.Code).Except(items.Select(i => i.Code))
+            .Concat(items.Where(i => i.Result == ChecklistItemResult.Fail && i.Notes == null).Select(i => i.Code + ".notes"))
+            .ToList();
 
     public static WeeklySafetyChecklist Start(string storeId, string inspectorStaffId, string inspectorName, DateOnly weekOf,
         IEnumerable<ChecklistItem> items, string? observations, bool submit, string actor, DateTime nowUtc)
@@ -107,16 +117,9 @@ public sealed class WeeklySafetyChecklist
             if (!ChecklistItemResult.All.Contains(result)) throw new ArgumentException($"Item {code}: result must be PASS, FAIL or NOT_APPLICABLE.");
             var notes = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
             if (notes is { Length: > 500 }) throw new ArgumentException($"Item {code}: notes must contain at most 500 characters.");
-            if (submit && result == ChecklistItemResult.Fail && notes == null)
-                throw new ArgumentException($"Item {code}: a failed item needs notes describing the finding.");
             normalized.Add(new ChecklistItem(code, label, result, notes));
         }
         if (normalized.GroupBy(i => i.Code).Any(g => g.Count() > 1)) throw new ArgumentException("Each checklist item may appear only once.");
-        if (submit)
-        {
-            var missing = SafetyChecklistCatalog.Items.Select(i => i.Code).Except(normalized.Select(i => i.Code)).ToList();
-            if (missing.Count > 0) throw new ArgumentException("A submitted checklist must answer every item. Missing: " + string.Join(", ", missing) + ".");
-        }
 
         var order = SafetyChecklistCatalog.Items.Select((d, i) => (d.Code, i)).ToDictionary(x => x.Code, x => x.i);
         normalized = normalized.OrderBy(i => order[i.Code]).ToList();
@@ -125,7 +128,8 @@ public sealed class WeeklySafetyChecklist
         ItemsJson = JsonSerializer.Serialize(normalized, Json);
         Score = pass + fail == 0 ? (normalized.Count > 0 ? 100 : 0) : Math.Round(pass * 100.0 / (pass + fail), 2);
         UpdatedAtUtc = nowUtc;
-        if (submit) { Status = ChecklistStatus.Submitted; SubmittedAtUtc = nowUtc; }
+        // Incomplete: kept as a draft with its missing fields instead of being rejected.
+        if (submit && MissingFieldsOf(normalized).Count == 0) { Status = ChecklistStatus.Submitted; SubmittedAtUtc = nowUtc; }
     }
 
     private static string Text(string value, int max, string field)

@@ -19,8 +19,9 @@ public sealed record EquipmentRiskResource(string EquipmentId, string Name, stri
     string OperationalState, IReadOnlyList<string> Reasons, int OpenCriticalAlerts, int OpenNonCriticalAlerts,
     ElectricalReadingResource? LastReading, DateTime EvaluatedAtUtc);
 
+/// <param name="TemperatureCelsius">Equipment temperature of the latest fresh reading; null without a temperature probe or fresh data.</param>
 public sealed record GridEquipmentResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel,
-    string OperationalState, ElectricalReadingResource? LastReading);
+    string OperationalState, ElectricalReadingResource? LastReading, float? TemperatureCelsius = null);
 
 /// <param name="Status">NORMAL, WARNING, CRITICAL or NO_DATA, derived from the worst equipment risk.</param>
 /// <param name="TotalActivePowerKw">Sum over equipment reporting fresh data.</param>
@@ -83,7 +84,8 @@ public sealed class StoreOperationsService(IStoreAccessFacade access, IStoreDash
             equipment.OrderByDescending(e => EquipmentRiskLevel.Rank(e.Risk)).ThenBy(e => e.Row.AreaName, StringComparer.Ordinal)
                 .ThenBy(e => e.Row.Name, StringComparer.Ordinal)
                 .Select(e => new GridEquipmentResource(e.Row.EquipmentId, e.Row.Name, e.Row.AreaId, e.Row.AreaName, e.Risk,
-                    State(e.Row, now), Reading(e.Row.Last))).ToList());
+                    State(e.Row, now), Reading(e.Row.Last),
+                    e.Risk == EquipmentRiskLevel.Disconnected ? null : e.Row.Last?.TemperatureCelsius)).ToList());
     }
 
     public async Task<StoreSensorsConnectivityResource> Handle(GetSensorsConnectivityQuery query, CancellationToken ct)
@@ -137,5 +139,5 @@ public sealed class StoreOperationsService(IStoreAccessFacade access, IStoreDash
 
     internal static ElectricalReadingResource? Reading(EquipmentElectricalSnapshot? s) => s == null ? null
         : new(s.CapturedAtUtc, s.Voltage, s.Current, s.PowerFactor, s.Frequency, Math.Round(ActiveKw(s), 4), s.LeakageCurrentAmps,
-            s.AnomalyType, s.AnomalySeverity, s.RelativeHumidityPercent, s.PanelSurfaceMoistureDetected);
+            s.AnomalyType, s.AnomalySeverity, s.RelativeHumidityPercent, s.PanelSurfaceMoistureDetected, s.TemperatureCelsius);
 }

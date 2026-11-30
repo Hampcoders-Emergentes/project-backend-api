@@ -20,6 +20,23 @@ public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) :
         context.DeviceBindings.SingleOrDefaultAsync(b => b.EquipmentId == id && b.UnlinkedAtUtc == null, ct);
     public async Task<ThresholdConfig> ThresholdsOf(string equipmentId, CancellationToken ct) =>
         (await context.Equipment.AsNoTracking().SingleOrDefaultAsync(e => e.Id == equipmentId, ct) ?? throw new HierarchyNotFoundException()).Thresholds;
+    public async Task<bool> UsesDefaultThresholds(string equipmentId, CancellationToken ct) =>
+        await context.Equipment.AsNoTracking().Where(e => e.Id == equipmentId).Select(e => e.ThresholdsCustomizedAtUtc == null)
+            .SingleOrDefaultAsync(ct);
+    public async Task<List<BindingSilenceRow>> ActiveBindingSilence(CancellationToken ct)
+    {
+        var rows = await (from b in context.DeviceBindings.AsNoTracking()
+                          join e in context.Equipment.AsNoTracking() on b.EquipmentId equals e.Id
+                          where b.UnlinkedAtUtc == null
+                          select new
+                          {
+                              b.Id, b.EquipmentId, b.OwnerUserId, b.LinkedAtUtc, e.Thresholds.DisconnectionThresholdMin,
+                              Default = e.ThresholdsCustomizedAtUtc == null,
+                              Last = context.Measurements.Where(m => m.BindingId == b.Id).Max(m => (DateTime?)m.CapturedAtUtc)
+                          }).ToListAsync(ct);
+        return rows.Select(r => new BindingSilenceRow(r.Id, r.EquipmentId, r.OwnerUserId, r.LinkedAtUtc, r.Last,
+            r.DisconnectionThresholdMin, r.Default)).ToList();
+    }
     public Task<EquipmentMeasurement?> FindReading(string bindingId, string readingId, CancellationToken ct) =>
         context.Measurements.AsNoTracking().SingleOrDefaultAsync(r => r.BindingId == bindingId && r.ReadingId == readingId, ct);
     public Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct) => context.Measurements.AsNoTracking()

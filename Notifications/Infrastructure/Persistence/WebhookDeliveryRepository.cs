@@ -12,5 +12,8 @@ public sealed class WebhookDeliveryRepository(ElectroLinkDbContext context) : IW
         .Where(d => d.Status == WebhookDelivery.Pending && d.NextAttemptAtUtc <= nowUtc)
         .OrderBy(d => d.NextAttemptAtUtc).Take(take).ToListAsync(ct);
 
+    public Task<List<WebhookDelivery>> ForSubject(string subjectId, CancellationToken ct) => context.Set<WebhookDelivery>().AsNoTracking()
+        .Where(d => d.SubjectId == subjectId).OrderBy(d => d.CreatedAtUtc).ToListAsync(ct);
+
     public Task Save(CancellationToken ct) => context.SaveChangesAsync(ct);
 }

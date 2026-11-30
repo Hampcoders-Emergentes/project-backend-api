@@ -42,5 +42,9 @@ public interface IAlertRepository
     Task<List<Alert>> ChangesSince(StoreAlertScope scope, long afterSequence, long upToSequence, int take, CancellationToken ct);
     /// <summary>Tracked open (not resolved) manual report of the equipment, newest first, or null.</summary>
     Task<Alert?> OpenManualReport(string equipmentId, CancellationToken ct);
+    /// <summary>Tracked active telemetry alert of the equipment with this anomaly type (any severity), newest first, or null.</summary>
+    Task<Alert?> ActiveOfType(string equipmentId, string anomalyType, CancellationToken ct);
+    /// <summary>Alert of a store the actor owns (no tracking), or null.</summary>
+    Task<Alert?> FindInStore(UserId actor, string storeId, string alertId, CancellationToken ct);
     Task Save(CancellationToken ct);
 }

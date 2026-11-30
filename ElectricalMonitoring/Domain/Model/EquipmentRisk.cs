@@ -21,7 +21,7 @@ public static class EquipmentRiskLevel
 /// <summary>Latest electrical values of the equipment, as stored from telemetry.</summary>
 public sealed record EquipmentElectricalSnapshot(DateTime CapturedAtUtc, float Voltage, float Current, float PowerFactor,
     float Frequency, float? LeakageCurrentAmps, string? AnomalyType, string? AnomalySeverity,
-    float? RelativeHumidityPercent = null, bool? PanelSurfaceMoistureDetected = null);
+    float? RelativeHumidityPercent = null, bool? PanelSurfaceMoistureDetected = null, float? TemperatureCelsius = null);
 
 /// <summary>Everything the risk policy needs; no persistence or framework types.</summary>
 public sealed record EquipmentRiskInput(bool HasSensor, ThresholdConfig Thresholds, EquipmentElectricalSnapshot? Last,
@@ -54,6 +54,8 @@ public static class EquipmentRiskPolicy
         if (last.Current > t.MaxCurrentAmps && last.PowerFactor < 0.7f)
             critical.Add("Overcurrent with a very low power factor (short-circuit risk).");
         if (last.PanelSurfaceMoistureDetected == true) critical.Add("Moisture detected on the electrical panel surface.");
+        if (last.TemperatureCelsius is { } hot && hot >= t.MaxTemperatureCelsius)
+            critical.Add($"Temperature {hot:0.#} °C reaches the max limit of {t.MaxTemperatureCelsius:0.#} °C.");
         if (critical.Count > 0) return new(EquipmentRiskLevel.CriticalRisk, critical);
 
         var warnings = new List<string>();
@@ -67,6 +69,8 @@ public static class EquipmentRiskPolicy
         if (last.PowerFactor < t.MinPowerFactor) warnings.Add($"Power factor {last.PowerFactor:0.##} is below {t.MinPowerFactor:0.##}.");
         if (last.RelativeHumidityPercent is { } humidity && humidity >= MoistureHazardPolicy.WarningRelativeHumidityPercent)
             warnings.Add($"Relative humidity {humidity:0.#}% near the panel is at or above {MoistureHazardPolicy.WarningRelativeHumidityPercent:0}%.");
+        if (last.TemperatureCelsius is { } warm && warm >= t.WarningTemperatureCelsius && warm < t.MaxTemperatureCelsius)
+            warnings.Add($"Temperature {warm:0.#} °C is at or above the warning limit of {t.WarningTemperatureCelsius:0.#} °C.");
         return warnings.Count > 0
             ? new(EquipmentRiskLevel.Warning, warnings)
             : new(EquipmentRiskLevel.Safe, ["Operating within configured limits."]);

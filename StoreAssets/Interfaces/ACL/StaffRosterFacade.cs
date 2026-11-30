@@ -7,6 +7,8 @@ public sealed record OnDutyWorker(string WorkerCode, string WorkerName, string R
 public interface IStaffRosterFacade
 {
     Task<OnDutyWorker?> OnDutyAt(string storeId, DateTime atUtc, CancellationToken ct);
+    /// <summary>Worker of one shift of the store, or null when the shift does not belong to the store.</summary>
+    Task<OnDutyWorker?> OfShift(string storeId, string shiftId, CancellationToken ct);
 }
 
 public sealed class StaffRosterFacade(ShiftOperationsService shifts) : IStaffRosterFacade
@@ -14,6 +16,12 @@ public sealed class StaffRosterFacade(ShiftOperationsService shifts) : IStaffRos
     public async Task<OnDutyWorker?> OnDutyAt(string storeId, DateTime atUtc, CancellationToken ct)
     {
         var shift = await shifts.AccountableAt(storeId, atUtc, ct);
+        return shift == null ? null : new(shift.WorkerCode, shift.WorkerName, shift.Role);
+    }
+
+    public async Task<OnDutyWorker?> OfShift(string storeId, string shiftId, CancellationToken ct)
+    {
+        var shift = await shifts.ShiftOf(storeId, shiftId, ct);
         return shift == null ? null : new(shift.WorkerCode, shift.WorkerName, shift.Role);
     }
 }

@@ -18,6 +18,8 @@ public static class AlertMapping
         a.Property(x => x.ReportCategory).HasMaxLength(30); a.Property(x => x.Description).HasMaxLength(1000);
         a.Property(x => x.ReportedByWorkerCode).HasMaxLength(60); a.Property(x => x.ReportedByWorkerName).HasMaxLength(120);
         a.Property(x => x.OnDutyWorkerCode).HasMaxLength(60); a.Property(x => x.OnDutyWorkerName).HasMaxLength(120);
+        a.Property(x => x.OnDutyShiftId).HasMaxLength(60); a.Property(x => x.OnDutyAssignedByUserId).HasMaxLength(100);
+        a.Property(x => x.UsesDefaultThresholds).HasDefaultValue(false);
         a.Property(x => x.AssignedTechnicianId).HasMaxLength(100); a.Property(x => x.AssignedTechnicianName).HasMaxLength(120);
         a.Property(x => x.AssignedByUserId).HasMaxLength(100); a.Property(x => x.ResolvedByUserId).HasMaxLength(100);
         a.Property(x => x.ResolutionNotes).HasMaxLength(1000);

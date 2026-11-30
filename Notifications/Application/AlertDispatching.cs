@@ -50,7 +50,8 @@ public interface IExternalAlertChannel
 }
 
 public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispatchRepository dispatches, IChannelOrderPort channelOrder,
-    Microsoft.Extensions.Options.IOptions<CriticalEscalationSettings> escalation, ILogger<AlertDispatcher> logger) : IAlertNotificationsFacade
+    Microsoft.Extensions.Options.IOptions<CriticalEscalationSettings> escalation, ILogger<AlertDispatcher> logger,
+    IWebhookDeliveryRepository? webhookDeliveries = null) : IAlertNotificationsFacade
 {
     public const string DashboardPush = "DASHBOARD_PUSH";
     public const string Webhook = "WEBHOOK";
@@ -88,6 +89,28 @@ public sealed class AlertDispatcher(IAlertRoutingPolicyPort routing, IAlertDispa
             staged++;
         }
         return staged;
+    }
+
+    public async Task<IReadOnlyList<AlertChannelDelivery>> Deliveries(string alertId, CancellationToken ct)
+    {
+        var rows = (await dispatches.OfAlert(alertId, ct)).OrderBy(d => d.Tier).ThenBy(d => d.CreatedAtUtc)
+            .Select(d => new AlertChannelDelivery(d.Channel, d.Status, Mask(d.Channel, d.Destination), d.Tier, d.Attempts, d.CreatedAtUtc,
+                d.SentAtUtc, d.LastError, d.RerouteReason, null)).ToList();
+        if (webhookDeliveries != null)
+            rows.AddRange((await webhookDeliveries.ForSubject(alertId, ct)).Select(w => new AlertChannelDelivery(N8n, w.Status, null, null,
+                w.Attempts, w.CreatedAtUtc, w.SentAtUtc, w.LastError, null, w.EventName)));
+        return rows;
+    }
+
+    public const string N8n = "N8N";
+
+    /// <summary>Keeps enough of a destination to recognise it without exposing it in full.</summary>
+    public static string Mask(string channel, string destination)
+    {
+        if (channel == Webhook && Uri.TryCreate(destination, UriKind.Absolute, out var uri)) return uri.Scheme + "://" + uri.Host + "/…";
+        var at = destination.IndexOf('@');
+        if (at > 0) return destination[..1] + "***" + destination[at..];
+        return destination.Length <= 4 ? "****" : new string('*', destination.Length - 4) + destination[^4..];
     }
 
     public async Task<bool> HasExternalRoute(string storeId, string severity, CancellationToken ct) =>

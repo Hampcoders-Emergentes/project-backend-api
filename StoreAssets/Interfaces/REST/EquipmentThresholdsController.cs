@@ -17,8 +17,14 @@ public sealed record UpdateEquipmentThresholdsResource(
     [Range(1, 1000)] float NominalFrequency,
     [Range(1, 1440)] int DisconnectionThresholdMin,
     [Range(0.0001, 10_000)] float NormalLimitAmps,
-    [Range(0.0001, 10_000)] float AlertLimitAmps);
+    [Range(0.0001, 10_000)] float AlertLimitAmps,
+    [Range(-40, 300)] float? WarningTemperatureCelsius = null,
+    [Range(-40, 300)] float? MaxTemperatureCelsius = null);
 
+/// <summary>
+///     Operating limits of one equipment: electrical limits, disconnection window and temperature limits. GET says whether the
+///     values are still the system defaults (isDefault). PUT replaces them; temperature limits are optional and kept when omitted.
+/// </summary>
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}/areas/{areaId}/equipment/{equipmentId}/thresholds")]
 [Produces("application/json")]
@@ -31,8 +37,9 @@ public sealed class EquipmentThresholdsController(EquipmentThresholdService serv
     [HttpPut]
     public Task<ActionResult<EquipmentThresholdsResource>> Put(string storeId, string areaId, string equipmentId, UpdateEquipmentThresholdsResource body) =>
         Execute(actor => service.Handle(new UpdateEquipmentThresholdsCommand(actor.Id, storeId, areaId, equipmentId,
-            new EquipmentThresholdsResource(body.NominalVoltage, body.MaxConsumptionWatts, body.MaxCurrentAmps, body.MinPowerFactor,
-                body.NominalFrequency, body.DisconnectionThresholdMin, body.NormalLimitAmps, body.AlertLimitAmps)), HttpContext.RequestAborted));
+            new EquipmentThresholdsInput(body.NominalVoltage, body.MaxConsumptionWatts, body.MaxCurrentAmps, body.MinPowerFactor,
+                body.NominalFrequency, body.DisconnectionThresholdMin, body.NormalLimitAmps, body.AlertLimitAmps,
+                body.WarningTemperatureCelsius, body.MaxTemperatureCelsius)), HttpContext.RequestAborted));
 
     private async Task<ActionResult<T>> Execute<T>(Func<User, Task<T>> action)
     {

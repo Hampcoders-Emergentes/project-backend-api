@@ -41,6 +41,8 @@ public sealed class ElectroLinkApiFactory : WebApplicationFactory<Program>, IAsy
         builder.UseSetting("ExternalProviders:Payment", "disabled");
         builder.UseSetting("ExternalProviders:FileStorage", "disabled");
         builder.UseSetting("RateLimiting:Enabled", "false");
+        // Tests run the connection-loss sweep themselves (ConnectionLossMonitor.Run) so it cannot fire in unrelated tests.
+        builder.UseSetting("Alerts:ConnectionLoss:Enabled", "false");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("N8n:BaseUrl", "http://localhost:9");
         builder.UseSetting("N8n:SigningSecret", "integration-tests-n8n-signing-secret-0123456789");

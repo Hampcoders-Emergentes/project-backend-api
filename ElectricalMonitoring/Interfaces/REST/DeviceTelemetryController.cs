@@ -70,7 +70,7 @@ public sealed class DeviceTelemetryController(EquipmentTelemetryService telemetr
 
     private static DeviceReadingInput Input(DeviceReadingResource r, string defaultSource) => new(r.ReadingId, r.Timestamp!.Value,
         r.Voltage, r.Current, r.PowerFactor, r.Frequency, r.Source ?? defaultSource, r.LeakageCurrentAmps, r.RelativeHumidityPercent,
-        r.PanelSurfaceMoistureDetected);
+        r.PanelSurfaceMoistureDetected, r.TemperatureCelsius);
 
     private BadRequestObjectResult DeviceMismatch(AuthenticatedDevice device)
     {

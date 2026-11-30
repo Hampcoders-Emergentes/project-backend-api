@@ -58,8 +58,37 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
         repository.Add(alert);
         if (!live || storeId == null) return;
         await notifications.QueueExternal(AlertService.NotificationRequest(alert, storeId), ct);
-        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, storeId, AlertService.Raised(alert, storeId));
+        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, storeId, AlertService.Raised(alert, storeId), alert.Id);
         _staged.Add((storeId, alert));
+    }
+
+    /// <summary>
+    ///     Stages the alert of a scheduled-rule occurrence (connection lost, unusual consumption). An occurrence opens at most one
+    ///     alert (deterministic id). While an active alert of the same type exists for the equipment, the occurrence is folded
+    ///     into it as a repeat detection or ignored, depending on <see cref="RuleDetection.FoldIntoActive"/>.
+    /// </summary>
+    /// <returns>True when a new alert was staged.</returns>
+    public async Task<bool> StageRule(RuleDetection detection, CancellationToken ct)
+    {
+        var id = Alert.RuleAlertId(detection.RuleKey);
+        if (_staged.Any(s => s.Alert.Id == id) || await repository.FindById(id, ct) != null) return false;
+        var anomalyType = AlertAnomalyType.FromDetection(detection.AnomalyType);
+        if (await repository.ActiveOfType(detection.EquipmentId, anomalyType, ct) is { } ongoing)
+        {
+            if (!detection.FoldIntoActive) return false;
+            ongoing.RegisterRepeatDetection(detection.DetectedAtUtc);
+            if (await repository.StoreIdOfEquipment(ongoing.EquipmentId, ct) is { } ongoingStore) _updated[ongoing.Id] = (ongoingStore, ongoing);
+            return false;
+        }
+        var storeId = await repository.StoreIdOfEquipment(detection.EquipmentId, ct);
+        if (storeId == null) return false;
+        var alert = Alert.OpenFromRule(detection);
+        alert.AttributeOnDutyWorker(await roster.OnDutyAt(storeId, alert.CapturedAtUtc, ct));
+        repository.Add(alert);
+        await notifications.QueueExternal(AlertService.NotificationRequest(alert, storeId), ct);
+        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, storeId, AlertService.Raised(alert, storeId), alert.Id);
+        _staged.Add((storeId, alert));
+        return true;
     }
 
     /// <summary>Call after the unit of work committed. Never throws.</summary>
@@ -90,9 +119,22 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
 public interface IOnDutyWorkerPort
 {
     Task<WorkerAttribution?> OnDutyAt(string storeId, DateTime atUtc, CancellationToken ct);
+    /// <summary>Worker of one shift of the store's roster, or null when the shift does not exist in that store.</summary>
+    Task<WorkerAttribution?> OfShift(string storeId, string shiftId, CancellationToken ct);
+    /// <summary>Worker account (mobile) of the store, as code (DNI) and full name, or null.</summary>
+    Task<WorkerAttribution?> OfWorkerAccount(string storeId, string workerId, CancellationToken ct);
 }
 
 public sealed record WorkerResource(string WorkerCode, string WorkerName);
+
+/// <summary>Manager completes the on-duty attribution of an alert. Exactly one of WorkerId, ShiftId or WorkerCode (+ WorkerName).</summary>
+public sealed record AssignOnDutyWorkerCommand(UserId Actor, string StoreId, string AlertId, string? WorkerId, string? ShiftId,
+    string? WorkerCode, string? WorkerName);
+
+/// <param name="NoExternalRoute">True when only the in-app feed (and n8n) carried the alert: no email, SMS or webhook route existed.</param>
+/// <param name="Channels">One row per channel delivery, DASHBOARD_PUSH first, then external routes by tier, then n8n events.</param>
+public sealed record AlertDeliveriesResource(string AlertId, string StoreId, string Severity, bool UsesDefaultThresholds,
+    bool NoExternalRoute, IReadOnlyList<AlertChannelDelivery> Channels);
 
 /// <param name="IsCriticalLeakage">True for a critical CURRENT_LEAKAGE alert: clients should sound the local alarm.</param>
 /// <param name="Source">TELEMETRY (sensor reading) or MANUAL_REPORT (reported by staff).</param>
@@ -100,13 +142,17 @@ public sealed record WorkerResource(string WorkerCode, string WorkerName);
 /// <param name="RepeatCount">Later detections of the same condition folded into this alert during the cooldown.</param>
 /// <param name="LastDetectedAtUtc">Capture time of the latest folded detection; null when there has been none.</param>
 /// <param name="AttachedReports">Further staff reports attached to a manual incident, oldest first (empty otherwise).</param>
+/// <param name="UsesDefaultThresholds">The equipment still used the system default thresholds when the alert was raised.</param>
+/// <param name="OnDutyShiftId">Roster shift a manager took the on-duty worker from; null otherwise.</param>
+/// <param name="OnDutyAssignedByUserId">Manager who completed the on-duty attribution; null when it was automatic.</param>
 public sealed record AlertResource(string Id, string? BindingId, string? ReadingId, string EquipmentId, string AnomalyType,
     string DetectionSeverity, string Severity, DateTime CapturedAtUtc, DateTime CreatedAtUtc, string Status,
     string? AcknowledgedByUserId, DateTime? AcknowledgedAtUtc, bool IsCriticalLeakage, string Source, string? ReportCategory,
     string? Description, WorkerResource? ReportedBy, WorkerResource? OnDutyWorker, string? AssignedTechnicianId,
     string? AssignedTechnicianName, string? AssignedByUserId, DateTime? AssignedAtUtc, string? ResolvedByUserId,
     DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence, int RepeatCount = 0, DateTime? LastDetectedAtUtc = null,
-    IReadOnlyList<AttachedReportResource>? AttachedReports = null);
+    IReadOnlyList<AttachedReportResource>? AttachedReports = null, bool UsesDefaultThresholds = false, string? OnDutyShiftId = null,
+    string? OnDutyAssignedByUserId = null, DateTime? OnDutyAssignedAtUtc = null);
 
 /// <summary>A further staff report attached to an open manual incident.</summary>
 public sealed record AttachedReportResource(string Category, string Description, WorkerResource? ReportedBy, DateTime ReportedAtUtc);
@@ -267,7 +313,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         repository.Add(alert);
         await notifications.QueueExternal(NotificationRequest(alert, command.StoreId), ct);
         EnqueueManualReported(alert, command.StoreId, alert.ReportCategory!, alert.Description!, alert.ReportedByWorkerCode, alert.ReportedByWorkerName);
-        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(alert, command.StoreId));
+        if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(alert, command.StoreId), alert.Id);
         await repository.Save(ct);
         var resource = Resource(alert);
         try
@@ -295,7 +341,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         {
             // Now critical: page the critical routes and tell n8n, as for a new critical alert.
             await notifications.QueueExternal(NotificationRequest(existing, command.StoreId), ct);
-            webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(existing, command.StoreId));
+            webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(existing, command.StoreId), existing.Id);
         }
         await repository.Save(ct);
         var resource = Resource(existing);
@@ -318,7 +364,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         {
             alert = Raised(alert, storeId), category, description, reportedByWorkerCode = workerCode, reportedByWorkerName = workerName,
             attachedToExistingIncident = alert.AttachedReportCount > 0, attachedReportCount = alert.AttachedReportCount
-        });
+        }, alert.Id);
 
     /// <summary>Assigns an unresolved alert of one of the actor's stores to a technician (status ASSIGNED).</summary>
     public async Task<AlertTransitionResult> Handle(AssignAlertCommand command, CancellationToken ct)
@@ -345,7 +391,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             targetResolutionByUtc = now + ResolutionWindow.For(alert.IsCritical),
             technician = new { technician.TechnicianId, technician.FullName, technician.Specialty, technician.Phone, technician.Email, technician.Company },
             requestedByUserId = command.Actor.Value, requestedAtUtc = now
-        });
+        }, alert.Id);
         await repository.Save(ct);
         var resource = Resource(alert);
         await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
@@ -362,11 +408,60 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         {
             alertId = alert.Id, storeId, equipmentId = alert.EquipmentId, severity = alert.Severity, notes = command.Notes,
             resolvedByUserId = command.Actor.Value, resolvedAtUtc = now
-        });
+        }, alert.Id);
         await repository.Save(ct);
         var resource = Resource(alert);
         await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
         return new(storeId, resource);
+    }
+
+    /// <summary>
+    ///     Completes or corrects who was on duty for an alert of the actor's store. Exactly one source: a worker account of the
+    ///     store (<c>WorkerId</c>), a shift of the store's roster (<c>ShiftId</c>), or a free code and name (roster workers need
+    ///     no account). The change is pushed as ReceiveAlertUpdated.
+    /// </summary>
+    public async Task<AlertTransitionResult> Handle(AssignOnDutyWorkerCommand command, CancellationToken ct)
+    {
+        var (alert, storeId) = await RequireForUpdate(command.Actor, command.AlertId, ct);
+        if (storeId != command.StoreId) throw new HierarchyNotFoundException();
+        var sources = new[] { command.WorkerId, command.ShiftId, command.WorkerCode }.Count(v => !string.IsNullOrWhiteSpace(v));
+        if (sources != 1) throw new ArgumentException("Send exactly one of workerId, shiftId or workerCode (with workerName).");
+        WorkerAttribution worker;
+        string? shiftId = null;
+        if (!string.IsNullOrWhiteSpace(command.WorkerId))
+            worker = await roster.OfWorkerAccount(storeId, command.WorkerId.Trim(), ct)
+                     ?? throw new ArgumentException("workerId does not match a worker account of this store.");
+        else if (!string.IsNullOrWhiteSpace(command.ShiftId))
+        {
+            shiftId = command.ShiftId.Trim();
+            worker = await roster.OfShift(storeId, shiftId, ct) ?? throw new ArgumentException("shiftId does not match a shift of this store.");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(command.WorkerName)) throw new ArgumentException("workerName is required with workerCode.");
+            worker = new WorkerAttribution(command.WorkerCode!.Trim(), command.WorkerName.Trim());
+        }
+        alert.AssignOnDutyWorker(command.Actor, worker, shiftId, DateTime.UtcNow);
+        await repository.Save(ct);
+        var resource = Resource(alert);
+        await AlertRealtime.PublishUpdated(realtime, logger, storeId, resource, ct);
+        return new(storeId, resource);
+    }
+
+    /// <summary>Per-channel delivery status of an alert of the actor's store (in-app feed, external routes, n8n events).</summary>
+    public async Task<AlertDeliveriesResource> Deliveries(UserId actor, string storeId, string alertId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(alertId) || alertId.Length > 70) throw new HierarchyNotFoundException();
+        await stores.RequireStore(actor, storeId, ct);
+        var alert = await repository.FindInStore(actor, storeId, alertId, ct) ?? throw new HierarchyNotFoundException();
+        var channels = new List<AlertChannelDelivery>
+        {
+            // The in-app feed is published to the store's hub group when the alert is raised; there is no client receipt.
+            new("DASHBOARD_PUSH", "SENT", null, null, 1, alert.CreatedAtUtc, alert.CreatedAtUtc, null, null, null)
+        };
+        channels.AddRange(await notifications.Deliveries(alert.Id, ct));
+        return new(alert.Id, storeId, alert.Severity, alert.UsesDefaultThresholds,
+            !channels.Any(c => c.Channel is not ("DASHBOARD_PUSH" or "N8N")), channels);
     }
 
     private async Task<(Alert Alert, string StoreId)> RequireForUpdate(UserId actor, string alertId, CancellationToken ct)
@@ -404,5 +499,5 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         a.ResolutionNotes, a.Sequence, a.RepeatCount, a.LastDetectedAtUtc,
         (a.AttachedReports ?? []).Select(r => new AttachedReportResource(r.Category, r.Description,
             r.ReportedByWorkerCode == null ? null : new WorkerResource(r.ReportedByWorkerCode, r.ReportedByWorkerName ?? r.ReportedByWorkerCode),
-            r.ReportedAtUtc)).ToList());
+            r.ReportedAtUtc)).ToList(), a.UsesDefaultThresholds, a.OnDutyShiftId, a.OnDutyAssignedByUserId, a.OnDutyAssignedAtUtc);
 }

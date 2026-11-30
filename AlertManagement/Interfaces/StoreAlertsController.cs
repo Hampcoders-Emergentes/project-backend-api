@@ -8,6 +8,16 @@ using Microsoft.AspNetCore.Mvc;
 using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Middleware.Attributes.AuthorizeAttribute;
 namespace Hampcoders.Electrolink.API.AlertManagement.Interfaces;
 
+/// <param name="WorkerId">Worker account id of the store (GET /stores/{storeId}/workers).</param>
+/// <param name="ShiftId">Shift of the store's roster (GET /stores/{storeId}/shifts/assignments).</param>
+/// <param name="WorkerCode">Free employee code, with <paramref name="WorkerName"/>, for roster workers without an account.</param>
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow)]
+public sealed record AssignOnDutyWorkerResource(
+    [System.ComponentModel.DataAnnotations.StringLength(64)] string? WorkerId,
+    [System.ComponentModel.DataAnnotations.StringLength(60)] string? ShiftId,
+    [System.ComponentModel.DataAnnotations.StringLength(60)] string? WorkerCode,
+    [System.ComponentModel.DataAnnotations.StringLength(120)] string? WorkerName);
+
 [ApiController, HumanAuthorize]
 [Route("api/v1/stores/{storeId}/alerts")]
 [Produces("application/json")]
@@ -35,6 +45,33 @@ public sealed class StoreAlertsController(AlertService alerts) : ControllerBase
     public Task<ActionResult<AlertChangesResponse>> Changes(string storeId, [FromQuery] long afterSequence = 0,
         [FromQuery] int limit = 100, [FromQuery] string? equipmentId = null) =>
         Execute(scope => alerts.Changes(scope, afterSequence, limit, HttpContext.RequestAborted), storeId, equipmentId);
+
+    /// <summary>
+    ///     Completes (or corrects) who was on duty when the alert happened, when the roster gave no automatic attribution.
+    ///     Send exactly one of workerId, shiftId or workerCode + workerName. Pushed as ReceiveAlertUpdated.
+    /// </summary>
+    [HttpPut("{alertId}/on-duty-worker")]
+    public async Task<ActionResult<AlertResource>> AssignOnDutyWorker(string storeId, string alertId, AssignOnDutyWorkerResource body)
+    {
+        if (HttpContext.Items["User"] is not User actor) return Unauthorized();
+        try
+        {
+            var result = await alerts.Handle(new AssignOnDutyWorkerCommand(actor.Id, storeId, alertId, body.WorkerId, body.ShiftId,
+                body.WorkerCode, body.WorkerName), HttpContext.RequestAborted);
+            return Ok(result.Alert);
+        }
+        catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
+        catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
+    }
+
+    /// <summary>Per-channel delivery status of the alert: in-app feed, email/SMS/webhook routes (with fallbacks) and n8n events.</summary>
+    [HttpGet("{alertId}/deliveries")]
+    public async Task<ActionResult<AlertDeliveriesResource>> Deliveries(string storeId, string alertId)
+    {
+        if (HttpContext.Items["User"] is not User actor) return Unauthorized();
+        try { return Ok(await alerts.Deliveries(actor.Id, storeId, alertId, HttpContext.RequestAborted)); }
+        catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
+    }
 
     private async Task<ActionResult<T>> Execute<T>(Func<StoreAlertScope, Task<T>> action, string storeId, string? equipmentId)
     {

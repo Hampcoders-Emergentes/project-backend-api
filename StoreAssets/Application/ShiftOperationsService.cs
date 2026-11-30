@@ -93,6 +93,10 @@ public sealed class ShiftOperationsService(StoreHierarchyService hierarchy, IKit
     }
 
     /// <summary>Worker accountable at an instant (no authorization: internal callers only).</summary>
+    /// <summary>One shift of the store (internal callers; no authorization), or null.</summary>
+    public async Task<StaffShiftAssignment?> ShiftOf(string storeId, string shiftId, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(shiftId) || shiftId.Length > 60 ? null : await repository.FindShift(storeId, shiftId, ct);
+
     public async Task<StaffShiftAssignment?> AccountableAt(string storeId, DateTime atUtc, CancellationToken ct) =>
         StaffShiftAssignment.Accountable(await repository.ShiftsOverlapping(storeId, atUtc, atUtc.AddTicks(1), ct), atUtc);
 

@@ -18,6 +18,8 @@ public static class AlertAnomalyType
     public const string UnusualConsumption = "UNUSUAL_CONSUMPTION";
     /// <summary>High humidity or water detected near an electrical panel.</summary>
     public const string MoistureHazard = "MOISTURE_HAZARD";
+    /// <summary>Equipment temperature at or above its warning (non-critical) or max (critical) limit.</summary>
+    public const string HighTemperature = "HIGH_TEMPERATURE";
     /// <summary>Anomaly reported by a person (noise, sparks, smell...), not by a sensor.</summary>
     public const string ManualReport = "MANUAL_REPORT";
 
@@ -35,6 +37,7 @@ public static class AlertAnomalyType
         "ConnectionLost" or ConnectionLost => ConnectionLost,
         "UnusualConsumptionPattern" or UnusualConsumption => UnusualConsumption,
         "MoistureHazard" or MoistureHazard => MoistureHazard,
+        "HighTemperature" or HighTemperature => HighTemperature,
         _ => throw new ArgumentException("Unknown anomaly type.")
     };
 }

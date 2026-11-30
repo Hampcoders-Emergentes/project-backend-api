@@ -16,5 +16,7 @@ public record DeviceThresholdValues(
     [property: JsonPropertyName("maxCurrentAmps")]        float MaxCurrentAmps,
     [property: JsonPropertyName("minPowerFactor")]        float MinPowerFactor,
     [property: JsonPropertyName("nominalFrequency")]      float NominalFrequency,
-    [property: JsonPropertyName("disconnectionThresholdMin")] int DisconnectionThresholdMin
+    [property: JsonPropertyName("disconnectionThresholdMin")] int DisconnectionThresholdMin,
+    [property: JsonPropertyName("warningTemperatureCelsius")] float WarningTemperatureCelsius,
+    [property: JsonPropertyName("maxTemperatureCelsius")] float MaxTemperatureCelsius
 );

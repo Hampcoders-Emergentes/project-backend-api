@@ -52,13 +52,18 @@ public sealed class EquipmentMeasurement
     public float? RelativeHumidityPercent { get; private set; }
     /// <summary>Water detected on the panel surface by a moisture probe; null when the panel has no probe.</summary>
     public bool? PanelSurfaceMoistureDetected { get; private set; }
+    /// <summary>Equipment temperature in °C; null when the device has no temperature probe.</summary>
+    public float? TemperatureCelsius { get; private set; }
     /// <summary>How far a capture time may be ahead of the server clock before the reading is rejected.</summary>
     public static readonly TimeSpan MaxFutureClockSkew = TimeSpan.FromSeconds(10);
     private EquipmentMeasurement() { }
     public static EquipmentMeasurement Capture(EquipmentDeviceBinding binding, string readingId, DateTime capturedAt,
         float voltage, float current, float powerFactor, float frequency, string source, DateTime receivedAt,
-        float? leakageCurrentAmps = null, float? relativeHumidityPercent = null, bool? panelSurfaceMoistureDetected = null)
+        float? leakageCurrentAmps = null, float? relativeHumidityPercent = null, bool? panelSurfaceMoistureDetected = null,
+        float? temperatureCelsius = null)
     {
+        if (temperatureCelsius is { } temperature && (!float.IsFinite(temperature) || temperature < -50 || temperature > 400))
+            throw new ArgumentException("Temperature must be between -50 and 400 °C.");
         if (relativeHumidityPercent is { } humidity && (!float.IsFinite(humidity) || humidity < 0 || humidity > 100))
             throw new ArgumentException("Relative humidity must be between 0 and 100 percent.");
         if (!float.IsFinite(voltage) || !float.IsFinite(current) || !float.IsFinite(powerFactor) || !float.IsFinite(frequency))
@@ -80,13 +85,13 @@ public sealed class EquipmentMeasurement
             ReceivedAtUtc = receivedAt, TimestampBasis = capturedAt.Kind == DateTimeKind.Unspecified ? "EDGE_UTC_ASSUMED" : "EXPLICIT_OFFSET",
             Voltage = voltage, Current = current, PowerFactor = powerFactor, Frequency = frequency, Source = source,
             LeakageCurrentAmps = leakageCurrentAmps, RelativeHumidityPercent = relativeHumidityPercent,
-            PanelSurfaceMoistureDetected = panelSurfaceMoistureDetected };
+            PanelSurfaceMoistureDetected = panelSurfaceMoistureDetected, TemperatureCelsius = temperatureCelsius };
     }
     public Reading AsReading() => Reading.Create(ElectricalMonitoring.Domain.Model.ValueObjects.ReadingId.From(ReadingId),
         StreamId.From(BindingId), CapturedAtUtc, Voltage, Current, PowerFactor, Frequency, Enum.Parse<EReadingSource>(Source));
     public bool SamePayload(EquipmentMeasurement other) => CapturedAtUtc == other.CapturedAtUtc && Voltage == other.Voltage
         && Current == other.Current && PowerFactor == other.PowerFactor && Frequency == other.Frequency && Source == other.Source
         && LeakageCurrentAmps == other.LeakageCurrentAmps && RelativeHumidityPercent == other.RelativeHumidityPercent
-        && PanelSurfaceMoistureDetected == other.PanelSurfaceMoistureDetected;
+        && PanelSurfaceMoistureDetected == other.PanelSurfaceMoistureDetected && TemperatureCelsius == other.TemperatureCelsius;
     public void RecordDetection(string? type, string? severity) { AnomalyType = type; Severity = severity; }
 }

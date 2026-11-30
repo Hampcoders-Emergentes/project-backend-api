@@ -4,8 +4,15 @@ using Hampcoders.Electrolink.API.IAM.Domain.Services;
 
 namespace Hampcoders.Electrolink.API.IAM.Interfaces.ACL.Services;
 
-public class IamContextFacade(IUserQueryService userQueryService) : IIamContextFacade
+public class IamContextFacade(IUserQueryService userQueryService, Domain.Repositories.IUserRepository? users = null) : IIamContextFacade
 {
+    public async Task<(string Dni, string FullName)?> StoreWorker(string storeId, string workerId)
+    {
+        if (users == null || string.IsNullOrWhiteSpace(workerId) || workerId.Length > 64) return null;
+        var user = await users.FindByIdAsync(Shared.Domain.Model.ValueObjects.UserId.From(workerId));
+        return user?.Worker is { } w && w.StoreId == storeId ? (w.Dni, w.FullName) : null;
+    }
+
     public async Task<string> FetchUserIdByEmail(string email)
     {
         var getUserByEmailQuery = new GetUserByEmailQuery(email);

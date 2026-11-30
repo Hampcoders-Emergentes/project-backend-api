@@ -42,6 +42,8 @@ public static class NotificationsMapping
         w.Property(x => x.Id).HasMaxLength(40);
         w.Property(x => x.EventName).HasMaxLength(64).IsRequired();
         w.Property(x => x.StoreId).HasMaxLength(64);
+        w.Property(x => x.SubjectId).HasMaxLength(70);
+        w.HasIndex(x => x.SubjectId);
         w.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
         w.Property(x => x.Status).HasMaxLength(16).IsRequired();
         w.Property(x => x.LastError).HasMaxLength(500);

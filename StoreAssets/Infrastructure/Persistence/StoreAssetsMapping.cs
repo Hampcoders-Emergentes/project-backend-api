@@ -42,6 +42,7 @@ public static class StoreAssetsMapping
             t.Property(x => x.MaxCurrentAmps); t.Property(x => x.MinPowerFactor);
             t.Property(x => x.NominalFrequency); t.Property(x => x.DisconnectionThresholdMin);
             t.Property(x => x.NormalLimitAmps); t.Property(x => x.AlertLimitAmps);
+            t.Property(x => x.WarningTemperatureCelsius); t.Property(x => x.MaxTemperatureCelsius);
         });
         equipment.Navigation(e => e.Thresholds).IsRequired();
         equipment.Ignore(e => e.Placement);

@@ -64,6 +64,9 @@ public sealed class ElectricalEquipment
     public string Name { get; private set; } = null!;
     /// <summary>Operating limits used by anomaly evaluation and disconnection detection for this equipment.</summary>
     public ThresholdConfig Thresholds { get; private set; } = ThresholdConfig.Default();
+    /// <summary>When a manager last configured <see cref="Thresholds"/>; null while the system defaults apply.</summary>
+    public DateTime? ThresholdsCustomizedAtUtc { get; private set; }
+    public bool UsesDefaultThresholds => ThresholdsCustomizedAtUtc == null;
     /// <summary>Footprint on the kitchen floor plan; all null while the equipment has not been placed.</summary>
     public double? CoordinateX { get; private set; }
     public double? CoordinateY { get; private set; }
@@ -89,8 +92,11 @@ public sealed class ElectricalEquipment
         Name = HierarchyValue.Text(name, 120, nameof(name)),
         Thresholds = ThresholdConfig.Default()
     };
-    public void UpdateThresholds(ThresholdConfig thresholds) =>
+    public void UpdateThresholds(ThresholdConfig thresholds, DateTime? customizedAtUtc = null)
+    {
         Thresholds = thresholds ?? throw new ArgumentNullException(nameof(thresholds));
+        ThresholdsCustomizedAtUtc = customizedAtUtc ?? DateTime.UtcNow;
+    }
 }
 
 internal static class HierarchyValue

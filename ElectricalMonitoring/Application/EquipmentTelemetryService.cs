@@ -14,11 +14,11 @@ public sealed record DeviceBindingResource(string Id, string EquipmentId, string
 public sealed record EquipmentMeasurementResource(string ReadingId, DateTime CapturedAtUtc, DateTime ReceivedAtUtc,
     string TimestampBasis, float Voltage, float Current, float PowerFactor, float Frequency, string Source,
     float ActivePowerKw, string? DetectedAnomalyType, string? DetectedSeverity, float? LeakageCurrentAmps,
-    float? RelativeHumidityPercent, bool? PanelSurfaceMoistureDetected);
+    float? RelativeHumidityPercent, bool? PanelSurfaceMoistureDetected, float? TemperatureCelsius = null);
 /// <summary>One reading sent by an authenticated device (live, or replayed after a connection loss).</summary>
 public sealed record DeviceReadingInput(string ReadingId, DateTime Timestamp, float Voltage, float Current,
     float PowerFactor, float Frequency, string Source, float? LeakageCurrentAmps, float? RelativeHumidityPercent = null,
-    bool? PanelSurfaceMoistureDetected = null);
+    bool? PanelSurfaceMoistureDetected = null, float? TemperatureCelsius = null);
 
 /// <summary>Reading source names stored with each measurement.</summary>
 public static class ReadingSources
@@ -83,7 +83,7 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         return new(equipmentId, state, link == null ? null : Resource(link), last == null ? null : new(last.ReadingId,
             last.CapturedAtUtc, last.ReceivedAtUtc, last.TimestampBasis, last.Voltage, last.Current, last.PowerFactor,
             last.Frequency, last.Source, last.AsReading().ActivePowerKw, last.AnomalyType, last.Severity, last.LeakageCurrentAmps,
-            last.RelativeHumidityPercent, last.PanelSurfaceMoistureDetected));
+            last.RelativeHumidityPercent, last.PanelSurfaceMoistureDetected, last.TemperatureCelsius));
     }
     public async Task<HierarchyPage<MeasurementHistoryResource>> GetHistory(UserId actor, string storeId, string areaId,
         string equipmentId, MeasurementHistoryQuery query, CancellationToken ct)
@@ -112,20 +112,20 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         var thresholds = await repository.ThresholdsOf(link.EquipmentId, ct);
         var reading = EquipmentMeasurement.Capture(link, input.ReadingId, input.Timestamp, input.Voltage, input.Current,
             input.PowerFactor, input.Frequency, input.Source, DateTime.UtcNow, input.LeakageCurrentAmps, input.RelativeHumidityPercent,
-            input.PanelSurfaceMoistureDetected);
+            input.PanelSurfaceMoistureDetected, input.TemperatureCelsius);
         var existing = await repository.FindReading(link.Id, input.ReadingId, ct);
         if (existing != null) { if (!existing.SamePayload(reading)) throw new EquipmentConflictException(); return ReadingOutcome.Duplicate; }
         if (DateTime.UtcNow - reading.CapturedAtUtc <= TimeSpan.FromMinutes(thresholds.DisconnectionThresholdMin))
         {
             var window = (await repository.Recent(link.Id, ct)).Where(r => r.CapturedAtUtc <= reading.CapturedAtUtc)
                 .Take(119).Select(r => r.AsReading()).Append(reading.AsReading()).ToArray();
-            var detection = MoistureHazardPolicy.MostSevere(
-                ElectricalAnomalyRules.Detect(reading.AsReading(), window, thresholds, reading.LeakageCurrentAmps),
-                MoistureHazardPolicy.Evaluate(reading.RelativeHumidityPercent, reading.PanelSurfaceMoistureDetected));
+            var detection = Evaluate(ElectricalAnomalyRules.Detect(reading.AsReading(), window, thresholds, reading.LeakageCurrentAmps),
+                reading, thresholds);
             reading.RecordDetection(detection?.Type, detection?.Severity.ToString());
             if (detection != null)
                 await alerts.Stage(new(link.Id, reading.ReadingId, link.EquipmentId, link.OwnerUserId,
-                    reading.AnomalyType!, reading.Severity!, reading.CapturedAtUtc, reading.ReceivedAtUtc), ct);
+                    reading.AnomalyType!, reading.Severity!, reading.CapturedAtUtc, reading.ReceivedAtUtc,
+                    await repository.UsesDefaultThresholds(link.EquipmentId, ct)), ct);
         }
         repository.Add(reading); await repository.Save(ct);
         // The measurement and its alert are committed; only now may subscribers be told about the alert.
@@ -151,6 +151,7 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         var window = (await repository.Recent(link.Id, ct)).Select(r => r.AsReading()).ToList();
         var accepted = new Dictionary<string, EquipmentMeasurement>(StringComparer.Ordinal);
         var synchronized = false;
+        bool? usesDefault = null;
         // Chronological order so window-based rules see the same history they would have seen live.
         foreach (var (input, index) in indexed.OrderBy(x => x.input.Timestamp).ThenBy(x => x.input.ReadingId, StringComparer.Ordinal))
         {
@@ -159,7 +160,7 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
             {
                 reading = EquipmentMeasurement.Capture(link, input.ReadingId, input.Timestamp, input.Voltage, input.Current,
                     input.PowerFactor, input.Frequency, input.Source, now, input.LeakageCurrentAmps, input.RelativeHumidityPercent,
-                    input.PanelSurfaceMoistureDetected);
+                    input.PanelSurfaceMoistureDetected, input.TemperatureCelsius);
             }
             catch (ArgumentException e) { outcomes[index] = new(input.ReadingId, ReadingOutcome.Rejected, e.Message); continue; }
             var previous = stored.GetValueOrDefault(reading.ReadingId) ?? accepted.GetValueOrDefault(reading.ReadingId);
@@ -179,12 +180,12 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
                     .OrderByDescending(r => r.Timestamp).Take(119).Append(current).ToArray(), thresholds, reading.LeakageCurrentAmps)
                 // Historical readings: only rules that do not depend on the current time are meaningful.
                 : ElectricalAnomalyRules.DetectInstantaneous(current, thresholds, reading.LeakageCurrentAmps);
-            var detection = MoistureHazardPolicy.MostSevere(electrical,
-                MoistureHazardPolicy.Evaluate(reading.RelativeHumidityPercent, reading.PanelSurfaceMoistureDetected));
+            var detection = Evaluate(electrical, reading, thresholds);
             reading.RecordDetection(detection?.Type, detection?.Severity.ToString());
             if (detection != null)
                 await alerts.Stage(new(link.Id, reading.ReadingId, link.EquipmentId, link.OwnerUserId,
-                    reading.AnomalyType!, reading.Severity!, reading.CapturedAtUtc, reading.ReceivedAtUtc), ct, live);
+                    reading.AnomalyType!, reading.Severity!, reading.CapturedAtUtc, reading.ReceivedAtUtc,
+                    usesDefault ??= await repository.UsesDefaultThresholds(link.EquipmentId, ct)), ct, live);
             repository.Add(reading);
             accepted[reading.ReadingId] = reading;
             window.Add(current);
@@ -201,8 +202,16 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         var link = await MachineLink(deviceId, ct);
         var t = await repository.ThresholdsOf(link.EquipmentId, ct);
         return new(deviceId, new(t.NormalLimitAmps, t.AlertLimitAmps, t.NominalVoltage, t.MaxConsumptionWatts,
-            t.MaxCurrentAmps, t.MinPowerFactor, t.NominalFrequency, t.DisconnectionThresholdMin));
+            t.MaxCurrentAmps, t.MinPowerFactor, t.NominalFrequency, t.DisconnectionThresholdMin, t.WarningTemperatureCelsius,
+            t.MaxTemperatureCelsius));
     }
+
+    /// <summary>Most severe of the electrical, moisture and temperature findings of one reading (electrical wins ties).</summary>
+    private static (string Type, EAnomalySeverity Severity)? Evaluate((EAnomalyType type, EAnomalySeverity severity)? electrical,
+        EquipmentMeasurement reading, ThresholdConfig thresholds) =>
+        MoistureHazardPolicy.MostSevere(
+            MoistureHazardPolicy.MostSevere(electrical, MoistureHazardPolicy.Evaluate(reading.RelativeHumidityPercent, reading.PanelSurfaceMoistureDetected)),
+            EquipmentTemperaturePolicy.Evaluate(reading.TemperatureCelsius, thresholds));
     private static DeviceBindingResource Resource(EquipmentDeviceBinding b) => new(b.Id, b.EquipmentId, b.DeviceId,
         b.SerialNumber, b.LinkedAtUtc);
 }

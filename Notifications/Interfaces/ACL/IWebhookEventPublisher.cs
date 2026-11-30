@@ -34,5 +34,6 @@ public interface IWebhookEventPublisher
 {
     /// <param name="eventName">One of <see cref="WebhookEvents"/>.</param>
     /// <param name="data">Serialized as the "data" object of the webhook body (camelCase JSON).</param>
-    void Enqueue(string eventName, string? storeId, object data);
+    /// <param name="subjectId">Optional id of the record the event is about (e.g. an alert id), to report its delivery status.</param>
+    void Enqueue(string eventName, string? storeId, object data, string? subjectId = null);
 }

@@ -15,7 +15,7 @@ public sealed class WebhookOutbox(IWebhookDeliveryRepository deliveries, IOption
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    public void Enqueue(string eventName, string? storeId, object data)
+    public void Enqueue(string eventName, string? storeId, object data, string? subjectId = null)
     {
         if (!WebhookEvents.All.Contains(eventName)) throw new ArgumentException($"Unknown webhook event '{eventName}'.", nameof(eventName));
         if (settings.Value.EndpointFor(eventName) == null)
@@ -26,6 +26,6 @@ public sealed class WebhookOutbox(IWebhookDeliveryRepository deliveries, IOption
         var now = DateTime.UtcNow;
         var id = "evt-" + Guid.NewGuid().ToString("N");
         var payload = JsonSerializer.Serialize(new { id, @event = eventName, occurredAtUtc = now, storeId, data }, Json);
-        deliveries.Add(WebhookDelivery.Queue(id, eventName, storeId, payload, now));
+        deliveries.Add(WebhookDelivery.Queue(id, eventName, storeId, payload, now, subjectId));
     }
 }
