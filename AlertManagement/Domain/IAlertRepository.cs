@@ -8,6 +8,16 @@ public sealed record AlertDescription(Alert Alert, string StoreName, string Area
 /// <summary>Alert of a store with the equipment it concerns (unscoped history for trusted internal callers).</summary>
 public sealed record StoreAlertRecord(Alert Alert, string AreaName, string EquipmentName);
 
+/// <summary>
+///     Position of an alert in the active-alerts order: critical first (<see cref="SeverityRank"/> 0, others 1), newest first,
+///     then by id. Keyset pagination continues strictly after it.
+/// </summary>
+public sealed record ActiveAlertPosition(int SeverityRank, DateTime CreatedAtUtc, string AlertId)
+{
+    public static int RankOf(string severity) => severity == "CRITICAL" ? 0 : 1;
+    public static ActiveAlertPosition Of(Alert alert) => new(RankOf(alert.Severity), alert.CreatedAtUtc, alert.Id);
+}
+
 public interface IAlertRepository
 {
     Task<Alert?> BySource(string bindingId, string readingId, CancellationToken ct);
@@ -27,8 +37,13 @@ public interface IAlertRepository
     Task<string?> StoreIdOfEquipment(string equipmentId, CancellationToken ct);
     /// <param name="acknowledgedBy">Recorded acknowledger; defaults to the scope actor (a worker acknowledges in its owner's scope).</param>
     Task Acknowledge(AlertScope scope, string id, DateTime now, CancellationToken ct, string? acknowledgedBy = null);
-    /// <summary>Active alerts of the store, critical first, newest first.</summary>
-    Task<List<Alert>> ListOpen(StoreAlertScope scope, int take, CancellationToken ct);
+    /// <summary>
+    ///     Active alerts of the store whose latest change is at or before <paramref name="upToSequence"/> (the snapshot), critical
+    ///     first, newest first, then by id, starting strictly after <paramref name="after"/> when given.
+    /// </summary>
+    Task<List<Alert>> ListActivePage(StoreAlertScope scope, long upToSequence, ActiveAlertPosition? after, int take, CancellationToken ct);
+    /// <summary>Whether the scope currently has an active critical earth-leakage alert (live, not limited to a page).</summary>
+    Task<bool> HasActiveCriticalLeakage(StoreAlertScope scope, CancellationToken ct);
     /// <summary>Unscoped lookup for trusted internal callers (machine dispatch).</summary>
     Task<Alert?> FindById(string id, CancellationToken ct);
     Task<AlertDescription?> Describe(string id, CancellationToken ct);

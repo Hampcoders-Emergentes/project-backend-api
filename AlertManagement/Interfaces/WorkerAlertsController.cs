@@ -46,11 +46,20 @@ public sealed class WorkerAlertsController(AlertService alerts, ReportPhotoServi
         catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
     }
 
+    /// <summary>
+    ///     Active alerts of the worker's store, paginated like the manager's GET .../alerts/active: at most
+    ///     <paramref name="limit"/> (1–100, default 100) per page, nextCursor while hasMore, live counters and leakage flag.
+    /// </summary>
     [HttpGet("alerts/active")]
-    public async Task<ActionResult<ActiveAlertsResource>> Active()
+    public async Task<ActionResult<ActiveAlertsResource>> Active([FromQuery] int limit = AlertService.DefaultActivePageSize,
+        [FromQuery] string? cursor = null)
     {
         if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
-        return Ok(await alerts.ListActive(new StoreAlertScope(ctx.Owner, ctx.Worker.StoreId), HttpContext.RequestAborted));
+        try
+        {
+            return Ok(await alerts.ListActive(new StoreAlertScope(ctx.Owner, ctx.Worker.StoreId), HttpContext.RequestAborted, limit, cursor));
+        }
+        catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
     }
 
     /// <summary>

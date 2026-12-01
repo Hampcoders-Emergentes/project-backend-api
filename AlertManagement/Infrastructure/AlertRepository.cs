@@ -70,12 +70,30 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
     public Task<string?> StoreIdOfEquipment(string equipmentId, CancellationToken ct) =>
         (from e in context.Equipment.AsNoTracking() join a in context.Areas.AsNoTracking() on e.AreaId equals a.Id
          where e.Id == equipmentId select (string?)a.StoreId).SingleOrDefaultAsync(ct);
-    public Task<List<Alert>> ListOpen(StoreAlertScope scope, int take, CancellationToken ct)
+    public Task<List<Alert>> ListActivePage(StoreAlertScope scope, long upToSequence, ActiveAlertPosition? after, int take, CancellationToken ct)
     {
         var active = AlertStatus.Active.ToArray();
-        return Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId).Where(a => active.Contains(a.Status))
-            .OrderBy(a => a.Severity == "CRITICAL" ? 0 : 1).ThenByDescending(a => a.CreatedAtUtc).ThenBy(a => a.Id)
+        var query = Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId)
+            .Where(a => active.Contains(a.Status) && a.Sequence <= upToSequence);
+        if (after != null)
+        {
+            var t = after.CreatedAtUtc;
+            var id = after.AlertId;
+            // Same column collation for the comparison and the ORDER BY below, so the keyset and the order always agree.
+            query = after.SeverityRank == 0
+                ? query.Where(a => a.Severity != "CRITICAL"
+                                   || a.CreatedAtUtc < t || (a.CreatedAtUtc == t && string.Compare(a.Id, id) > 0))
+                : query.Where(a => a.Severity != "CRITICAL"
+                                   && (a.CreatedAtUtc < t || (a.CreatedAtUtc == t && string.Compare(a.Id, id) > 0)));
+        }
+        return query.OrderBy(a => a.Severity == "CRITICAL" ? 0 : 1).ThenByDescending(a => a.CreatedAtUtc).ThenBy(a => a.Id)
             .Take(take).ToListAsync(ct);
+    }
+    public Task<bool> HasActiveCriticalLeakage(StoreAlertScope scope, CancellationToken ct)
+    {
+        var active = AlertStatus.Active.ToArray();
+        return Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId)
+            .AnyAsync(a => active.Contains(a.Status) && a.Severity == "CRITICAL" && a.AnomalyType == AlertAnomalyType.CurrentLeakage, ct);
     }
     public Task<Alert?> OpenManualReport(string equipmentId, CancellationToken ct) => context.Alerts
         .Where(a => a.EquipmentId == equipmentId && a.Source == AlertSource.ManualReport && a.Status != AlertStatus.Resolved)

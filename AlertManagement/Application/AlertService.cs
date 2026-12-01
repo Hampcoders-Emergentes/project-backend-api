@@ -173,10 +173,16 @@ public sealed record AttachedReportResource(string Category, string Description,
 public sealed record ReportPhotoResource(string PhotoId, string? Url, DateTime? UrlExpiresAtUtc, string? ThumbnailUrl, string Format,
     long SizeBytes, int? Width, int? Height, DateTime UploadedAtUtc);
 
-/// <param name="LatestSequence">Store change sequence the list is consistent with: pass it as afterSequence to
-///     GET .../alerts/changes to receive only what changed afterwards.</param>
+/// <param name="OpenCritical">Live count of active critical alerts in the scope (all of them, not only this page).</param>
+/// <param name="OpenNonCritical">Live count of active non-critical alerts in the scope (all of them, not only this page).</param>
+/// <param name="HasCriticalLeakage">Live: an active critical earth-leakage alert exists in the scope, on this page or not.</param>
+/// <param name="Items">At most <c>limit</c> active alerts, critical first, newest first.</param>
+/// <param name="LatestSequence">Snapshot the pages are cut at (the same on every page of one walk): pass it as afterSequence to
+///     GET .../alerts/changes to receive what changed after the snapshot.</param>
+/// <param name="HasMore">More active alerts of the snapshot follow: request the next page with <paramref name="NextCursor"/>.</param>
+/// <param name="NextCursor">Cursor of the next page; null on the last one.</param>
 public sealed record ActiveAlertsResource(string StoreId, DateTime GeneratedAtUtc, int OpenCritical, int OpenNonCritical,
-    bool HasCriticalLeakage, IReadOnlyList<AlertResource> Items, long LatestSequence);
+    bool HasCriticalLeakage, IReadOnlyList<AlertResource> Items, long LatestSequence, bool HasMore = false, string? NextCursor = null);
 
 /// <summary>Alerts created or changed after a sequence: the delta a reconnecting realtime client needs.</summary>
 /// <param name="Items">Current state of every alert whose latest change is after the requested sequence, by sequence.</param>
@@ -218,7 +224,8 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians, IAuditTrail? audit = null,
     IReportPhotoStorage? photoStorage = null)
 {
-    public const int ActiveAlertsLimit = 100;
+    public const int DefaultActivePageSize = 100;
+    public const int MaxActivePageSize = 100;
     public const int MaxChangesPageSize = 200;
     private static readonly string[] Severities = ["CRITICAL", "NON_CRITICAL"];
 
@@ -237,17 +244,28 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         return PagedResult<AlertResource>.Of(rows.Select(Resource).ToList(), page, pageSize, total);
     }
 
-    /// <summary>Open alerts of the store (critical first, newest first), capped at <see cref="ActiveAlertsLimit"/>.</summary>
-    public async Task<ActiveAlertsResource> ListActive(StoreAlertScope scope, CancellationToken ct)
+    /// <summary>
+    ///     One page of the active alerts (critical first, newest first, then by id), at most <paramref name="limit"/>. The first
+    ///     page (no cursor) cuts a snapshot at the store's latest change sequence; later pages keep it, so a walk never repeats or
+    ///     skips an alert. Anything that changes after the snapshot leaves it and arrives through
+    ///     <see cref="Changes"/>(afterSequence = snapshot). Counters and the leakage flag are live and cover the whole scope.
+    /// </summary>
+    public async Task<ActiveAlertsResource> ListActive(StoreAlertScope scope, CancellationToken ct, int limit = DefaultActivePageSize,
+        string? cursor = null)
     {
+        if (limit is < 1 or > MaxActivePageSize) throw new ArgumentException($"limit must be between 1 and {MaxActivePageSize}.");
+        var after = cursor == null ? null : AlertCursor.Decode(cursor, scope);
         await StoreAccess(scope, ct);
-        // Read first: every change up to it is committed, so a delta from this cursor misses nothing.
-        var latest = await repository.LatestSequence(scope.StoreId, ct);
-        var rows = await repository.ListOpen(scope, ActiveAlertsLimit, ct);
+        // Read before the rows: every change up to it is committed, so a delta from this cursor misses nothing.
+        var snapshot = after?.SnapshotSequence ?? await repository.LatestSequence(scope.StoreId, ct);
+        var rows = await repository.ListActivePage(scope, snapshot, after?.After, limit + 1, ct);
+        var hasMore = rows.Count > limit;
+        if (hasMore) rows = rows.Take(limit).ToList();
         var counts = await repository.OpenCountsByEquipment(scope.Actor, scope.StoreId, ct);
         var relevant = scope.EquipmentId == null ? counts.Values : counts.Where(kv => kv.Key == scope.EquipmentId).Select(kv => kv.Value);
-        return new(scope.StoreId, DateTime.UtcNow, relevant.Sum(c => c.Critical), relevant.Sum(c => c.NonCritical),
-            rows.Any(a => a.IsCriticalLeakage), rows.Select(Resource).ToList(), latest);
+        var leakage = await repository.HasActiveCriticalLeakage(scope, ct);
+        return new(scope.StoreId, DateTime.UtcNow, relevant.Sum(c => c.Critical), relevant.Sum(c => c.NonCritical), leakage,
+            rows.Select(Resource).ToList(), snapshot, hasMore, hasMore ? AlertCursor.Continuing(snapshot, scope, rows[^1]).Encode() : null);
     }
 
     /// <summary>

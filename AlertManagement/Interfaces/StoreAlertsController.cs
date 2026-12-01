@@ -31,10 +31,18 @@ public sealed class StoreAlertsController(AlertService alerts) : ControllerBase
         [FromQuery] PageRequest? paging = null, [FromQuery] string? from = null, [FromQuery] string? to = null) =>
         Execute(scope => alerts.ListStore(scope, status, severity, (paging ??= new()).Page, paging.PageSize, HttpContext.RequestAborted, from, to), storeId, equipmentId);
 
-    /// <summary>Open operational emergencies, critical first (at most 100), with store-wide open counters.</summary>
+    /// <summary>
+    ///     Active alerts (OPEN, ACKNOWLEDGED, ASSIGNED), critical first, newest first, at most <paramref name="limit"/> (1–100,
+    ///     default 100) per page. Without a cursor the response is the first page and fixes a snapshot (latestSequence); while
+    ///     hasMore is true, pass nextCursor to get the next page of the same snapshot. Then follow changes with
+    ///     GET .../alerts/changes?afterSequence=latestSequence. openCritical, openNonCritical and hasCriticalLeakage are live totals
+    ///     of the whole scope and may exceed the items returned. 400 for an invalid limit or cursor, or a cursor issued for another
+    ///     store or equipment filter.
+    /// </summary>
     [HttpGet("active")]
-    public Task<ActionResult<ActiveAlertsResource>> Active(string storeId, [FromQuery] string? equipmentId = null) =>
-        Execute(scope => alerts.ListActive(scope, HttpContext.RequestAborted), storeId, equipmentId);
+    public Task<ActionResult<ActiveAlertsResource>> Active(string storeId, [FromQuery] string? equipmentId = null,
+        [FromQuery] int limit = AlertService.DefaultActivePageSize, [FromQuery] string? cursor = null) =>
+        Execute(scope => alerts.ListActive(scope, HttpContext.RequestAborted, limit, cursor), storeId, equipmentId);
 
     /// <summary>
     ///     Delta for reconnecting realtime clients: alerts created or changed after <paramref name="afterSequence"/> (current
@@ -81,6 +89,6 @@ public sealed class StoreAlertsController(AlertService alerts) : ControllerBase
         var equipment = Request.Query.ContainsKey("equipmentId") ? equipmentId ?? "" : null;
         try { return Ok(await action(new StoreAlertScope(actor.Id, storeId, equipment))); }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
-        catch (ArgumentException e) { return BadRequest(new { message = e.Message }); }
+        catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
     }
 }
