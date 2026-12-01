@@ -31,7 +31,8 @@ migrations on startup (`Database:MigrateOnStartup=true`, guarded by EF's migrati
 | `PasswordReset__FrontendUrl` | Frontend URL used in password-reset emails |
 | `Email__FromAddress`, `Email__FromName`, `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__Username`, `Email__Smtp__Password`, `Email__Smtp__EnableSsl` | SMTP delivery (without a host, emails are only logged) |
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__PublishableKey`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__BaseUrl`, `Stripe__Prices__PremiumMonthly`, `Stripe__Prices__PremiumAnnual` | Premium checkout; or `ExternalProviders__Payment=disabled` |
-| `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret` | Profile photos; or `ExternalProviders__FileStorage=disabled` |
+| `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret` | Profile photos and anomaly report photos (without them the report photo endpoints answer 503); or `ExternalProviders__FileStorage=disabled` |
+| `ReportPhotos__UrlLifetimeMinutes`, `ReportPhotos__AttachWindowAfterResolutionHours`, `ReportPhotos__RetentionDays` | Report photo links (60), photos accepted after resolution (24 h), retention after resolution (365 days, 0 = forever) |
 | `Subscriptions__DemoRequests__SalesInbox` | Email that receives demo requests |
 | `Subscriptions__Plans__PremiumMonthlyPerStore`, `Subscriptions__Plans__PremiumAnnualPerStore`, `Subscriptions__Plans__Currency` | Public prices of `GET /api/v1/subscriptions/plans` |
 | `Notifications__Sms__GatewayUrl`, `Notifications__Sms__ApiKey` | SMS gateway (without it SMS are logged) |
