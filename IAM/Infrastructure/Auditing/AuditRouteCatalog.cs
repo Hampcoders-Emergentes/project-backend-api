@@ -40,6 +40,8 @@ public static partial class AuditRouteCatalog
         R("POST", @"alerts/\{alertId\}/assign$", AuditEventTypes.AlertAssigned, AuditCategories.Alerts, "Alert", "alertId", "Assigned an alert to a technician"),
         R("POST", @"alerts/\{alertId\}/resolve$", AuditEventTypes.AlertResolved, AuditCategories.Alerts, "Alert", "alertId", "Resolved an alert"),
         R("PUT", @"alerts/\{alertId\}/on-duty-worker$", AuditEventTypes.OnDutyWorkerChanged, AuditCategories.Alerts, "Alert", "alertId", "Changed the on-duty worker of an alert"),
+        R("POST", @"anomaly-reports/\{reportId\}/photos/upload-url$", "REPORT_PHOTO_UPLOAD_REQUESTED", AuditCategories.Alerts, "AnomalyReport", "reportId", "Requested a photo upload for an anomaly report"),
+        R("POST", @"anomaly-reports/\{reportId\}/photos$", "REPORT_PHOTO_ADDED", AuditCategories.Alerts, "AnomalyReport", "reportId", "Attached a photo to an anomaly report"),
         R("POST", @"anomaly-reports$", AuditEventTypes.AnomalyReported, AuditCategories.Alerts, "Equipment", "equipmentId", "Reported an equipment anomaly"),
         // Configuration
         R("PUT", @"/thresholds/?$", AuditEventTypes.ThresholdUpdated, AuditCategories.Configuration, "Equipment", "equipmentId", "Updated equipment thresholds"),

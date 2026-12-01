@@ -80,7 +80,7 @@ builder.Services.AddDbContext<ElectroLinkDbContext>(options =>
 builder.Services.AddStoreAssets();
 builder.Services.AddIoTDevices(builder.Configuration);
 builder.Services.AddElectricalMonitoring();
-builder.Services.AddAlertManagement();
+builder.Services.AddAlertManagement(builder.Configuration);
 builder.Services.AddNotifications(builder.Configuration);
 builder.Services.AddEnergyMaintenance(builder.Configuration);
 

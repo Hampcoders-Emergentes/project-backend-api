@@ -101,7 +101,7 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
         {
             try
             {
-                await mediator.Publish(new AlertRaisedEvent(storeId, AlertService.ToResource(alert)), ct);
+                await mediator.Publish(new AlertRaisedEvent(storeId, AlertService.ToResource(alert, null)), ct);
                 await mediator.Publish(AlertService.Raised(alert, storeId), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -112,7 +112,7 @@ public sealed class AlertMaterializer(IAlertRepository repository, IAlertNotific
         var updated = _updated.Values.ToArray();
         _updated.Clear();
         foreach (var (storeId, alert) in updated)
-            await AlertRealtime.PublishUpdated(realtime, logger, storeId, AlertService.ToResource(alert), ct);
+            await AlertRealtime.PublishUpdated(realtime, logger, storeId, AlertService.ToResource(alert, null), ct);
     }
 }
 
@@ -146,6 +146,8 @@ public sealed record AlertDeliveriesResource(string AlertId, string StoreId, str
 /// <param name="UsesDefaultThresholds">The equipment still used the system default thresholds when the alert was raised.</param>
 /// <param name="OnDutyShiftId">Roster shift a manager took the on-duty worker from; null otherwise.</param>
 /// <param name="OnDutyAssignedByUserId">Manager who completed the on-duty attribution; null when it was automatic.</param>
+/// <param name="ReportId">Report that opened a manual incident; null for telemetry alerts.</param>
+/// <param name="Photos">Photos of the opening report, oldest first (empty when there are none).</param>
 public sealed record AlertResource(string Id, string? BindingId, string? ReadingId, string EquipmentId, string AnomalyType,
     string DetectionSeverity, string Severity, DateTime CapturedAtUtc, DateTime CreatedAtUtc, string Status,
     string? AcknowledgedByUserId, DateTime? AcknowledgedAtUtc, bool IsCriticalLeakage, string Source, string? ReportCategory,
@@ -153,10 +155,23 @@ public sealed record AlertResource(string Id, string? BindingId, string? Reading
     string? AssignedTechnicianName, string? AssignedByUserId, DateTime? AssignedAtUtc, string? ResolvedByUserId,
     DateTime? ResolvedAtUtc, string? ResolutionNotes, long Sequence, int RepeatCount = 0, DateTime? LastDetectedAtUtc = null,
     IReadOnlyList<AttachedReportResource>? AttachedReports = null, bool UsesDefaultThresholds = false, string? OnDutyShiftId = null,
-    string? OnDutyAssignedByUserId = null, DateTime? OnDutyAssignedAtUtc = null);
+    string? OnDutyAssignedByUserId = null, DateTime? OnDutyAssignedAtUtc = null, string? ReportId = null,
+    IReadOnlyList<ReportPhotoResource>? Photos = null);
 
 /// <summary>A further staff report attached to an open manual incident.</summary>
-public sealed record AttachedReportResource(string Category, string Description, WorkerResource? ReportedBy, DateTime ReportedAtUtc);
+/// <param name="ReportId">Identifier of this report (photos are registered against it); null for reports attached before it existed.</param>
+/// <param name="Photos">Photos of this report, oldest first.</param>
+public sealed record AttachedReportResource(string Category, string Description, WorkerResource? ReportedBy, DateTime ReportedAtUtc,
+    string? ReportId = null, IReadOnlyList<ReportPhotoResource>? Photos = null);
+
+/// <summary>A photo of an anomaly report.</summary>
+/// <param name="Url">Temporary link to the image; null when photo storage is not configured. Read the alert again for a fresh one.</param>
+/// <param name="UrlExpiresAtUtc">When <paramref name="Url"/> stops working.</param>
+/// <param name="ThumbnailUrl">Signed link to a 400x300 rendition.</param>
+/// <param name="Format">jpg, png or webp, as stored by the provider.</param>
+/// <param name="SizeBytes">Size of the stored file (after the metadata-stripping transformation).</param>
+public sealed record ReportPhotoResource(string PhotoId, string? Url, DateTime? UrlExpiresAtUtc, string? ThumbnailUrl, string Format,
+    long SizeBytes, int? Width, int? Height, DateTime UploadedAtUtc);
 
 /// <param name="LatestSequence">Store change sequence the list is consistent with: pass it as afterSequence to
 ///     GET .../alerts/changes to receive only what changed afterwards.</param>
@@ -175,10 +190,23 @@ public sealed record AlertDispatchResultResource(string AlertId, string StoreId,
     int ExternalDispatchesQueued, bool ChannelConfigurationPending = false);
 
 /// <param name="AttachedToExistingIncident">An open report already existed for the equipment; this one was attached to it.</param>
-public sealed record ManualReportResult(AlertResource Alert, bool AttachedToExistingIncident, string Confirmation);
+/// <param name="ReportId">This submission, whether it opened the incident or was attached to an open one. Photos go to this id.</param>
+/// <param name="Replayed">A retry with the same Idempotency-Key: nothing new was recorded.</param>
+public sealed record ManualReportResult(AlertResource Alert, bool AttachedToExistingIncident, string Confirmation, string ReportId,
+    [property: System.Text.Json.Serialization.JsonIgnore] bool Replayed = false);
 
+/// <param name="SubmittedByUserId">User submitting the report (worker account or manager); defaults to <paramref name="Actor"/>.</param>
+/// <param name="ClientRequestKey">Idempotency-Key: a retry with the same key returns the first report instead of a new one.</param>
 public sealed record ReportEquipmentAnomalyCommand(UserId Actor, string StoreId, string AreaId, string EquipmentId, string Category,
-    string Description, string? ReportedByWorkerCode, string? ReportedByWorkerName);
+    string Description, string? ReportedByWorkerCode, string? ReportedByWorkerName, string? SubmittedByUserId = null,
+    string? ClientRequestKey = null);
+
+/// <summary>The Idempotency-Key was already used by this user for a report with different content (422).</summary>
+public sealed class AnomalyReportKeyReusedException()
+    : Exception("This Idempotency-Key was already used for a different anomaly report."), ICodedError
+{
+    public string ErrorCode => ErrorCodes.IdempotencyKeyReused;
+}
 public sealed record AssignAlertCommand(UserId Actor, string AlertId, string TechnicianId, string? TechnicianName);
 public sealed record ResolveAlertCommand(UserId Actor, string AlertId, string? Notes);
 
@@ -187,7 +215,8 @@ public sealed record AlertTransitionResult(string StoreId, AlertResource Alert);
 
 public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository repository, IAlertNotificationsFacade notifications,
     IAlertNotificationPort realtime, IOnDutyWorkerPort roster, MediatR.IMediator mediator, ILogger<AlertService> logger, IWebhookEventPublisher webhooks,
-    EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians, IAuditTrail? audit = null)
+    EnergyMaintenance.Interfaces.ACL.ITechnicianDirectoryFacade technicians, IAuditTrail? audit = null,
+    IReportPhotoStorage? photoStorage = null)
 {
     public const int ActiveAlertsLimit = 100;
     public const int MaxChangesPageSize = 200;
@@ -297,6 +326,12 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     public async Task<ManualReportResult> Handle(ReportEquipmentAnomalyCommand command, CancellationToken ct)
     {
         await stores.RequireEquipment(command.Actor, command.StoreId, command.AreaId, command.EquipmentId, ct);
+        var submittedBy = string.IsNullOrWhiteSpace(command.SubmittedByUserId) ? command.Actor.Value : command.SubmittedByUserId.Trim();
+        var clientKey = string.IsNullOrWhiteSpace(command.ClientRequestKey) ? null : command.ClientRequestKey.Trim();
+        if (clientKey is { Length: > 128 }) throw new ArgumentException("Idempotency-Key must contain at most 128 characters.");
+        var fingerprint = ManualReportRecord.Fingerprint(command.AreaId, command.EquipmentId, command.Category, command.Description);
+        if (clientKey != null && await repository.ReportByClientKey(command.StoreId, submittedBy, clientKey, ct) is { } previous)
+            return await Replay(previous, fingerprint, ct);
         var now = DateTime.UtcNow;
         var onDuty = await roster.OnDutyAt(command.StoreId, now, ct);
         WorkerAttribution? reporter = null;
@@ -308,16 +343,25 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
                 throw new ArgumentException("reportedByWorkerCode must contain at most 60 characters and reportedByWorkerName at most 120.");
             reporter = new WorkerAttribution(code, name ?? (onDuty?.WorkerCode == code ? onDuty.WorkerName : code));
         }
+        var reportId = ManualReportRecord.NewId();
         if (await repository.OpenManualReport(command.EquipmentId, ct) is { } existing)
-            return await Attach(existing, command, reporter ?? onDuty, now, ct);
+        {
+            var escalated = existing.AttachReport(now, command.Category, command.Description, reporter ?? onDuty, reportId);
+            var record = ManualReportRecord.Record(reportId, existing.Id, command.StoreId, submittedBy, clientKey, fingerprint, now);
+            repository.AddReport(record);
+            return await Attach(existing, command, record, escalated, ct);
+        }
 
-        var alert = Alert.ReportManually(command.EquipmentId, command.Actor, command.Category, command.Description, reporter ?? onDuty, now);
+        var alert = Alert.ReportManually(command.EquipmentId, command.Actor, command.Category, command.Description, reporter ?? onDuty, now, reportId);
         alert.AttributeOnDutyWorker(onDuty);
         repository.Add(alert);
+        var opening = ManualReportRecord.Record(reportId, alert.Id, command.StoreId, submittedBy, clientKey, fingerprint, now);
+        repository.AddReport(opening);
         await notifications.QueueExternal(NotificationRequest(alert, command.StoreId), ct);
-        EnqueueManualReported(alert, command.StoreId, alert.ReportCategory!, alert.Description!, alert.ReportedByWorkerCode, alert.ReportedByWorkerName);
+        EnqueueManualReported(alert, command.StoreId, reportId, alert.ReportCategory!, alert.Description!, alert.ReportedByWorkerCode,
+            alert.ReportedByWorkerName);
         if (alert.IsCritical) webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(alert, command.StoreId), alert.Id);
-        await repository.Save(ct);
+        if (await SaveOrReplay(opening, ct) is { } replayed) return replayed;
         var resource = Resource(alert);
         try
         {
@@ -330,15 +374,45 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         }
         return new(resource, false, alert.IsCritical
             ? "Report received as CRITICAL. The store manager has been alerted; keep away from the equipment."
-            : "Report received. The store manager has been alerted.");
+            : "Report received. The store manager has been alerted.", reportId);
     }
 
-    private async Task<ManualReportResult> Attach(Alert existing, ReportEquipmentAnomalyCommand command, WorkerAttribution? reporter,
-        DateTime now, CancellationToken ct)
+    /// <summary>A retry of a report already recorded under the same Idempotency-Key: the first report, current incident state.</summary>
+    private async Task<ManualReportResult> Replay(ManualReportRecord previous, string fingerprint, CancellationToken ct)
     {
-        var escalated = existing.AttachReport(now, command.Category, command.Description, reporter);
+        if (!string.Equals(previous.ContentFingerprint, fingerprint, StringComparison.Ordinal)) throw new AnomalyReportKeyReusedException();
+        var alert = await repository.FindById(previous.AlertId, ct) ?? throw new HierarchyNotFoundException();
+        var attached = alert.ReportId != previous.Id;
+        return new(Resource(alert), attached, attached
+            ? $"This report was already received and attached to incident {alert.Id}."
+            : "This report was already received. The store manager has been alerted.", previous.Id, true);
+    }
+
+    /// <summary>
+    ///     Saves a new report. When a parallel retry with the same Idempotency-Key was saved first (unique key index), nothing of
+    ///     this attempt is kept and the winner's report is returned instead.
+    /// </summary>
+    private async Task<ManualReportResult?> SaveOrReplay(ManualReportRecord report, CancellationToken ct)
+    {
+        try
+        {
+            await repository.Save(ct);
+            return null;
+        }
+        catch (Exception) when (report.ClientRequestKey != null)
+        {
+            repository.DiscardPendingChanges();
+            if (await repository.ReportByClientKey(report.StoreId, report.SubmittedByUserId, report.ClientRequestKey, ct) is not { } winner) throw;
+            return await Replay(winner, report.ContentFingerprint, ct);
+        }
+    }
+
+    private async Task<ManualReportResult> Attach(Alert existing, ReportEquipmentAnomalyCommand command, ManualReportRecord report, bool escalated,
+        CancellationToken ct)
+    {
+        var reportId = report.Id;
         var attached = existing.AttachedReports[^1];
-        EnqueueManualReported(existing, command.StoreId, attached.Category, attached.Description, attached.ReportedByWorkerCode,
+        EnqueueManualReported(existing, command.StoreId, reportId, attached.Category, attached.Description, attached.ReportedByWorkerCode,
             attached.ReportedByWorkerName);
         if (escalated)
         {
@@ -346,7 +420,7 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
             await notifications.QueueExternal(NotificationRequest(existing, command.StoreId), ct);
             webhooks.Enqueue(WebhookEvents.AlertCriticalCreated, command.StoreId, Raised(existing, command.StoreId), existing.Id);
         }
-        await repository.Save(ct);
+        if (await SaveOrReplay(report, ct) is { } replayed) return replayed;
         var resource = Resource(existing);
         await AlertRealtime.PublishUpdated(realtime, logger, command.StoreId, resource, ct);
         if (escalated)
@@ -359,13 +433,14 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         }
         return new(resource, true, escalated
             ? $"Your report was attached to open incident {existing.Id}, which is now CRITICAL. Keep away from the equipment."
-            : $"An open report already exists for this equipment; your report was attached to incident {existing.Id}.");
+            : $"An open report already exists for this equipment; your report was attached to incident {existing.Id}.", reportId);
     }
 
-    private void EnqueueManualReported(Alert alert, string storeId, string category, string description, string? workerCode, string? workerName) =>
+    private void EnqueueManualReported(Alert alert, string storeId, string reportId, string category, string description, string? workerCode,
+        string? workerName) =>
         webhooks.Enqueue(WebhookEvents.AlertManualReported, storeId, new
         {
-            alert = Raised(alert, storeId), category, description, reportedByWorkerCode = workerCode, reportedByWorkerName = workerName,
+            alert = Raised(alert, storeId), reportId, category, description, reportedByWorkerCode = workerCode, reportedByWorkerName = workerName,
             attachedToExistingIncident = alert.AttachedReportCount > 0, attachedReportCount = alert.AttachedReportCount
         }, alert.Id);
 
@@ -512,8 +587,27 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
     internal static AlertNotificationRequest NotificationRequest(Alert a, string storeId) => new(a.Id, storeId, a.Severity, a.IsCritical);
     internal static AlertRaised Raised(Alert a, string storeId) => new(a.Id, storeId, a.EquipmentId, a.AnomalyType, a.Severity, a.Source,
         a.IsCriticalLeakage, a.CreatedAtUtc);
-    internal static AlertResource ToResource(Alert a) => Resource(a);
-    private static AlertResource Resource(Alert a) => new(a.Id, a.BindingId, a.ReadingId, a.EquipmentId, a.AnomalyType,
+    internal AlertResource ToResource(Alert a) => Resource(a);
+    private AlertResource Resource(Alert a) => ToResource(a, photoStorage);
+
+    /// <summary>API view of an alert. Photo links are signed for this read when <paramref name="storage"/> is given.</summary>
+    internal static AlertResource ToResource(Alert a, IReportPhotoStorage? storage)
+    {
+        var now = DateTime.UtcNow;
+        var photos = (a.Photos ?? []).OrderBy(p => p.UploadedAtUtc).ThenBy(p => p.Id, StringComparer.Ordinal)
+            .Select(p => (p.ReportId, Resource: PhotoResource(p, storage, now))).ToList();
+        IReadOnlyList<ReportPhotoResource> Of(string? reportId) =>
+            reportId == null ? [] : photos.Where(p => p.ReportId == reportId).Select(p => p.Resource).ToList();
+        return Assemble(a, Of);
+    }
+
+    internal static ReportPhotoResource PhotoResource(ReportPhoto p, IReportPhotoStorage? storage, DateTime nowUtc)
+    {
+        var links = storage?.Links(p.ProviderId, p.Format, nowUtc);
+        return new(p.Id, links?.Url, links?.UrlExpiresAtUtc, links?.ThumbnailUrl, p.Format, p.SizeBytes, p.Width, p.Height, p.UploadedAtUtc);
+    }
+
+    private static AlertResource Assemble(Alert a, Func<string?, IReadOnlyList<ReportPhotoResource>> photosOf) => new(a.Id, a.BindingId, a.ReadingId, a.EquipmentId, a.AnomalyType,
         a.DetectionSeverity, a.Severity, a.CapturedAtUtc, a.CreatedAtUtc, a.Status, a.AcknowledgedByUserId, a.AcknowledgedAtUtc,
         a.IsCriticalLeakage, a.Source, a.ReportCategory, a.Description,
         a.ReportedByWorkerCode == null ? null : new WorkerResource(a.ReportedByWorkerCode, a.ReportedByWorkerName ?? a.ReportedByWorkerCode),
@@ -522,5 +616,6 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         a.ResolutionNotes, a.Sequence, a.RepeatCount, a.LastDetectedAtUtc,
         (a.AttachedReports ?? []).Select(r => new AttachedReportResource(r.Category, r.Description,
             r.ReportedByWorkerCode == null ? null : new WorkerResource(r.ReportedByWorkerCode, r.ReportedByWorkerName ?? r.ReportedByWorkerCode),
-            r.ReportedAtUtc)).ToList(), a.UsesDefaultThresholds, a.OnDutyShiftId, a.OnDutyAssignedByUserId, a.OnDutyAssignedAtUtc);
+            r.ReportedAtUtc, r.ReportId, photosOf(r.ReportId))).ToList(), a.UsesDefaultThresholds, a.OnDutyShiftId, a.OnDutyAssignedByUserId,
+        a.OnDutyAssignedAtUtc, a.ReportId, photosOf(a.ReportId));
 }

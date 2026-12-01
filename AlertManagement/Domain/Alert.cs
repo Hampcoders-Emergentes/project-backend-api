@@ -57,15 +57,17 @@ public static class ManualAnomalyCategory
 /// <summary>A further staff report attached to an open manual incident; kept so no observation is lost.</summary>
 public sealed class AttachedReport
 {
+    /// <summary>Identifier of this submission (photos are registered against it); null for reports attached before it existed.</summary>
+    public string? ReportId { get; private set; }
     public string Category { get; private set; } = null!;
     public string Description { get; private set; } = null!;
     public string? ReportedByWorkerCode { get; private set; }
     public string? ReportedByWorkerName { get; private set; }
     public DateTime ReportedAtUtc { get; private set; }
     private AttachedReport() { }
-    internal static AttachedReport Of(string category, string description, WorkerAttribution? reportedBy, DateTime atUtc) => new()
+    internal static AttachedReport Of(string reportId, string category, string description, WorkerAttribution? reportedBy, DateTime atUtc) => new()
     {
-        Category = category, Description = description, ReportedByWorkerCode = reportedBy?.WorkerCode,
+        ReportId = reportId, Category = category, Description = description, ReportedByWorkerCode = reportedBy?.WorkerCode,
         ReportedByWorkerName = reportedBy?.WorkerName, ReportedAtUtc = atUtc
     };
 }
@@ -88,6 +90,8 @@ public sealed class Alert
     public DateTime CapturedAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public string Status { get; private set; } = AlertStatus.Open;
+    /// <summary>Identifier of the report that opened this manual incident; null for telemetry alerts.</summary>
+    public string? ReportId { get; private set; }
     public string? ReportCategory { get; private set; }
     public string? Description { get; private set; }
     public string? ReportedByWorkerCode { get; private set; }
@@ -97,6 +101,11 @@ public sealed class Alert
     public DateTime? LastReportedAtUtc { get; private set; }
     /// <summary>Category, description and reporter of every attached report, oldest first.</summary>
     public List<AttachedReport> AttachedReports { get; private set; } = [];
+    /// <summary>Photos registered against the reports of this manual incident (opening and attached ones), oldest first.</summary>
+    public IReadOnlyCollection<ReportPhoto> Photos => _photos;
+    private readonly List<ReportPhoto> _photos = [];
+    /// <summary>When a photo was last registered; changing it stamps a new change sequence.</summary>
+    public DateTime? PhotosChangedAtUtc { get; private set; }
     public string? OnDutyWorkerCode { get; private set; }
     public string? OnDutyWorkerName { get; private set; }
     /// <summary>Shift the on-duty worker was taken from, when a manager attributed it from the roster.</summary>
@@ -175,7 +184,7 @@ public sealed class Alert
     ///     and are CRITICAL at once (they page and unlock panels like a critical sensor alert); other categories are NON_CRITICAL.
     /// </summary>
     public static Alert ReportManually(string equipmentId, UserId owner, string category, string description,
-        WorkerAttribution? reportedBy, DateTime nowUtc)
+        WorkerAttribution? reportedBy, DateTime nowUtc, string? reportId = null)
     {
         category = ManualCategory(category);
         description = ManualDescription(description);
@@ -185,6 +194,7 @@ public sealed class Alert
         return new()
         {
             Id = "alert-" + Guid.NewGuid().ToString("N"), EquipmentId = equipmentId, OwnerUserId = owner.Value,
+            ReportId = reportId ?? ManualReportRecord.NewId(),
             Source = AlertSource.ManualReport, AnomalyType = AlertAnomalyType.ManualReport, DetectionSeverity = critical ? "High" : "Medium",
             Severity = critical ? "CRITICAL" : "NON_CRITICAL", CapturedAtUtc = now, CreatedAtUtc = now, ReportCategory = category,
             Description = description, ReportedByWorkerCode = reportedBy?.WorkerCode, ReportedByWorkerName = reportedBy?.WorkerName
@@ -197,7 +207,7 @@ public sealed class Alert
     ///     non-critical incident to CRITICAL.
     /// </summary>
     /// <returns>True when the incident was escalated to CRITICAL by this report.</returns>
-    public bool AttachReport(DateTime nowUtc, string category, string description, WorkerAttribution? reportedBy)
+    public bool AttachReport(DateTime nowUtc, string category, string description, WorkerAttribution? reportedBy, string? reportId = null)
     {
         if (Source != AlertSource.ManualReport || Status == AlertStatus.Resolved)
             throw new AlertStateException("Only open manual reports accept attached reports.");
@@ -205,7 +215,7 @@ public sealed class Alert
         description = ManualDescription(description);
         var now = Truncate(RequireUtc(nowUtc));
         AttachedReports ??= [];
-        AttachedReports.Add(AttachedReport.Of(category, description, reportedBy, now));
+        AttachedReports.Add(AttachedReport.Of(reportId ?? ManualReportRecord.NewId(), category, description, reportedBy, now));
         AttachedReportCount++;
         LastReportedAtUtc = now;
         if (IsCritical || !ManualAnomalyCategory.HighHazard.Contains(category)) return false;
@@ -241,6 +251,20 @@ public sealed class Alert
         RepeatCount++;
         // A replayed (older) detection is counted but never moves the last-seen time backwards.
         LastDetectedAtUtc = at > LastSeenAtUtc ? at : LastSeenAtUtc;
+    }
+
+    /// <summary>
+    ///     Photos are accepted while the incident is active and, once resolved, for <paramref name="afterResolution"/> more, so
+    ///     photos queued offline on the phone are not lost when the manager resolves quickly.
+    /// </summary>
+    public bool AcceptsPhotos(DateTime nowUtc, TimeSpan afterResolution) =>
+        Source == AlertSource.ManualReport && (Status != AlertStatus.Resolved || ResolvedAtUtc + afterResolution >= nowUtc);
+
+    /// <summary>A photo was registered against one of this incident's reports (the alert changes, so clients are told).</summary>
+    public void RecordPhotoAdded(DateTime nowUtc)
+    {
+        if (Source != AlertSource.ManualReport) throw new AlertStateException("Only manual reports carry photos.");
+        PhotosChangedAtUtc = Truncate(RequireUtc(nowUtc));
     }
 
     /// <summary>Stamps the store-wide change sequence allocated when this change is persisted.</summary>

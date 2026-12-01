@@ -46,5 +46,36 @@ public interface IAlertRepository
     Task<Alert?> ActiveOfType(string equipmentId, string anomalyType, CancellationToken ct);
     /// <summary>Alert of a store the actor owns (no tracking), or null.</summary>
     Task<Alert?> FindInStore(UserId actor, string storeId, string alertId, CancellationToken ct);
+    /// <summary>Stages the record of a manual report submission (saved with the alert).</summary>
+    void AddReport(ManualReportRecord report);
+    /// <summary>Report the user already submitted in the store under this Idempotency-Key, or null.</summary>
+    Task<ManualReportRecord?> ReportByClientKey(string storeId, string submittedByUserId, string clientRequestKey, CancellationToken ct);
+    /// <summary>Forgets every staged change (after a failed save, before retrying in the same request).</summary>
+    void DiscardPendingChanges();
+    Task Save(CancellationToken ct);
+}
+
+public interface IReportPhotoRepository
+{
+    /// <summary>Report of the store, or null.</summary>
+    Task<ManualReportRecord?> Report(string storeId, string reportId, CancellationToken ct);
+    Task<int> PhotoCount(string reportId, CancellationToken ct);
+    Task<ReportPhoto?> PhotoByProviderId(string reportId, string providerId, CancellationToken ct);
+    /// <summary>Tracked upload signature issued under this provider id, or null.</summary>
+    Task<ReportPhotoUpload?> Upload(string providerId, CancellationToken ct);
+    Task<int> SignaturesIssuedSince(string reportId, DateTime sinceUtc, CancellationToken ct);
+    void Add(ReportPhoto photo);
+    void Add(ReportPhotoUpload upload);
+    /// <summary>
+    ///     Runs <paramref name="work"/> in a transaction that holds a row lock on the report, so concurrent registrations of the
+    ///     same report are counted one after the other (the photo limit cannot be exceeded).
+    /// </summary>
+    Task<T> WithReportLock<T>(string reportId, Func<Task<T>> work, CancellationToken ct);
+    /// <summary>Signatures issued before <paramref name="issuedBeforeUtc"/> that were never registered (tracked).</summary>
+    Task<List<ReportPhotoUpload>> UnregisteredUploads(DateTime issuedBeforeUtc, int take, CancellationToken ct);
+    /// <summary>Photos whose alert was resolved before <paramref name="resolvedBeforeUtc"/> (tracked).</summary>
+    Task<List<ReportPhoto>> PhotosResolvedBefore(DateTime resolvedBeforeUtc, int take, CancellationToken ct);
+    void Remove(ReportPhoto photo);
+    void Remove(ReportPhotoUpload upload);
     Task Save(CancellationToken ct);
 }

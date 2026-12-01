@@ -63,6 +63,10 @@ public static class ErrorCodes
     public const string TechnicianAssigned = "TECHNICIAN_ASSIGNED";
     /// <summary>The Idempotency-Key was already used with a different request (422).</summary>
     public const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
+    /// <summary>The anomaly report already holds the maximum number of photos (409).</summary>
+    public const string PhotoLimitReached = "PHOTO_LIMIT_REACHED";
+    /// <summary>The incident was resolved longer ago than the photo attach window (409).</summary>
+    public const string PhotoWindowClosed = "PHOTO_WINDOW_CLOSED";
 
     /// <summary>Default code for an HTTP status.</summary>
     public static string ForStatus(int status) => status switch

@@ -147,5 +147,49 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
         Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId)
             .Where(a => a.Sequence > afterSequence && a.Sequence <= upToSequence)
             .OrderBy(a => a.Sequence).Take(take).ToListAsync(ct);
+    public void AddReport(ManualReportRecord report) => context.Set<ManualReportRecord>().Add(report);
+    public Task<ManualReportRecord?> ReportByClientKey(string storeId, string submittedByUserId, string clientRequestKey, CancellationToken ct) =>
+        context.Set<ManualReportRecord>().AsNoTracking().SingleOrDefaultAsync(r => r.StoreId == storeId && r.SubmittedByUserId == submittedByUserId
+            && r.ClientRequestKey == clientRequestKey, ct);
+    public void DiscardPendingChanges() => context.ChangeTracker.Clear();
+    public Task Save(CancellationToken ct) => context.SaveChangesAsync(ct);
+}
+
+public sealed class ReportPhotoRepository(ElectroLinkDbContext context) : IReportPhotoRepository
+{
+    public Task<ManualReportRecord?> Report(string storeId, string reportId, CancellationToken ct) =>
+        context.Set<ManualReportRecord>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == reportId && r.StoreId == storeId, ct);
+    public Task<int> PhotoCount(string reportId, CancellationToken ct) =>
+        context.Set<ReportPhoto>().CountAsync(p => p.ReportId == reportId, ct);
+    public Task<ReportPhoto?> PhotoByProviderId(string reportId, string providerId, CancellationToken ct) =>
+        context.Set<ReportPhoto>().AsNoTracking().SingleOrDefaultAsync(p => p.ReportId == reportId && p.ProviderId == providerId, ct);
+    public Task<ReportPhotoUpload?> Upload(string providerId, CancellationToken ct) =>
+        context.Set<ReportPhotoUpload>().SingleOrDefaultAsync(u => u.ProviderId == providerId, ct);
+    public Task<int> SignaturesIssuedSince(string reportId, DateTime sinceUtc, CancellationToken ct) =>
+        context.Set<ReportPhotoUpload>().CountAsync(u => u.ReportId == reportId && u.IssuedAtUtc >= sinceUtc, ct);
+    public void Add(ReportPhoto photo) => context.Set<ReportPhoto>().Add(photo);
+    public void Add(ReportPhotoUpload upload) => context.Set<ReportPhotoUpload>().Add(upload);
+
+    public async Task<T> WithReportLock<T>(string reportId, Func<Task<T>> work, CancellationToken ct)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(ct);
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM alert_management.manual_reports WHERE \"Id\" = {reportId} FOR UPDATE", ct);
+        var result = await work();
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    public Task<List<ReportPhotoUpload>> UnregisteredUploads(DateTime issuedBeforeUtc, int take, CancellationToken ct) =>
+        context.Set<ReportPhotoUpload>().Where(u => u.RegisteredAtUtc == null && u.IssuedAtUtc < issuedBeforeUtc)
+            .OrderBy(u => u.IssuedAtUtc).Take(take).ToListAsync(ct);
+    public Task<List<ReportPhoto>> PhotosResolvedBefore(DateTime resolvedBeforeUtc, int take, CancellationToken ct) =>
+        (from photo in context.Set<ReportPhoto>()
+         join alert in context.Alerts on photo.AlertId equals alert.Id
+         where alert.Status == AlertStatus.Resolved && alert.ResolvedAtUtc < resolvedBeforeUtc
+         orderby photo.UploadedAtUtc
+         select photo).Take(take).ToListAsync(ct);
+    public void Remove(ReportPhoto photo) => context.Set<ReportPhoto>().Remove(photo);
+    public void Remove(ReportPhotoUpload upload) => context.Set<ReportPhotoUpload>().Remove(upload);
     public Task Save(CancellationToken ct) => context.SaveChangesAsync(ct);
 }
