@@ -1,3 +1,4 @@
+using Hampcoders.Electrolink.API.AlertManagement.Application;
 using Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Configuration;
 using Hampcoders.Electrolink.API.Subscriptions.Application.Internal.OutboundServices;
 using Microsoft.AspNetCore.Hosting;
@@ -22,6 +23,9 @@ public sealed class ElectroLinkApiFactory : WebApplicationFactory<Program>, IAsy
 {
     public const string StripeWebhookSecret = "whsec_integration_tests";
 
+    /// <summary>Photo storage provider of the host (in memory).</summary>
+    public FakeReportPhotoStorage Photos { get; } = new();
+
     private readonly PostgreSqlContainer _database = new PostgreSqlBuilder()
         .WithImage("postgres:16")
         .WithDatabase("electrolink_tests")
@@ -43,6 +47,8 @@ public sealed class ElectroLinkApiFactory : WebApplicationFactory<Program>, IAsy
         builder.UseSetting("RateLimiting:Enabled", "false");
         // Tests run the connection-loss sweep themselves (ConnectionLossMonitor.Run) so it cannot fire in unrelated tests.
         builder.UseSetting("Alerts:ConnectionLoss:Enabled", "false");
+        // Tests run the photo sweep themselves (ReportPhotoMaintenance.Run).
+        builder.UseSetting("ReportPhotos:MaintenanceEnabled", "false");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("N8n:BaseUrl", "http://localhost:9");
         builder.UseSetting("N8n:SigningSecret", "integration-tests-n8n-signing-secret-0123456789");
@@ -52,6 +58,9 @@ public sealed class ElectroLinkApiFactory : WebApplicationFactory<Program>, IAsy
         {
             services.RemoveAll<IPaymentProvider>();
             services.AddSingleton<IPaymentProvider, TestPaymentProvider>();
+            services.RemoveAll<IReportPhotoStorage>();
+            services.AddSingleton(Photos);
+            services.AddSingleton<IReportPhotoStorage>(Photos);
         });
     }
 
