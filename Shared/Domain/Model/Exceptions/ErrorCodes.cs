@@ -45,6 +45,10 @@ public static class ErrorCodes
     public const string PasswordLength = "PASSWORD_LENGTH";
     public const string RoleNotAllowed = "ROLE_NOT_ALLOWED";
     public const string WorkerAlreadyRegistered = "WORKER_ALREADY_REGISTERED";
+    /// <summary>A worker with this DNI already exists; returned by the QR self-registration (409).</summary>
+    public const string WorkerAlreadyExists = "WORKER_ALREADY_EXISTS";
+    /// <summary>The store worker invite code is unknown (404), expired or rotated (410).</summary>
+    public const string InviteInvalidOrExpired = "INVITE_INVALID_OR_EXPIRED";
     public const string AccountLocked = "ACCOUNT_LOCKED";
     public const string PlanLimitReached = "PLAN_LIMIT_REACHED";
     /// <summary>The subscription's current plan or status does not allow the operation (409).</summary>

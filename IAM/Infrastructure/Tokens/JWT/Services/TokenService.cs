@@ -110,4 +110,6 @@ public class TokenService(IOptions<TokenSettings> tokenSettings, ILogger<TokenSe
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
     public TimeSpan RefreshTokenLifetime => TimeSpan.FromDays(_tokenSettings.RefreshTokenDays);
+
+    public TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(_tokenSettings.AccessTokenMinutes);
 }

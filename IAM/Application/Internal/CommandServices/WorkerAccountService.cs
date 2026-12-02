@@ -32,7 +32,7 @@ public sealed record WorkerSession(User Worker, string Token, string RefreshToke
 /// </summary>
 public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRepository refreshTokens, ITokenService tokens,
     IHashingService hashing, IUnitOfWork unitOfWork, ExternalStoreAccessService stores, ILogger<WorkerAccountService> logger,
-    IAuditTrail? audit = null)
+    IAuditTrail? audit = null, WorkerCapacityGuard? capacity = null)
 {
     private static string? _decoyHash;
 
@@ -42,6 +42,7 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         var dni = WorkerCredential.NormalizeDni(command.Dni);
         WorkerCredential.NormalizeName(command.FullName);
         WorkerCredential.ValidatePin(command.Pin);
+        if (capacity != null) await capacity.EnsureRoom(command.StoreId, ct);
         if (await users.FindWorkerByDniAsync(dni) != null || await users.ExistsByEmail(User.WorkerEmail(dni).Value))
             throw new WorkerAlreadyRegisteredException(dni);
         var worker = User.ProvisionWorker(dni, command.FullName, command.StoreId, hashing.HashPassword(command.Pin), UnusablePassword(),

@@ -18,13 +18,16 @@ public sealed partial class WorkerCredential
     public int FailedPinAttempts { get; private set; }
     public DateTime? LockedUntilUtc { get; private set; }
     public string ProvisionedByUserId { get; private set; } = null!;
+    /// <summary>Free-text job label the worker gave when joining through a QR invite (e.g. "Cook"); null when not given.</summary>
+    public string? RoleLabel { get; private set; }
     public DateTime ProvisionedAtUtc { get; private set; }
     private WorkerCredential() { }
 
-    internal static WorkerCredential Issue(string dni, string storeId, string fullName, string pinHash, string provisionedBy, DateTime nowUtc) => new()
+    internal static WorkerCredential Issue(string dni, string storeId, string fullName, string pinHash, string provisionedBy, DateTime nowUtc,
+        string? roleLabel = null) => new()
     {
         Dni = NormalizeDni(dni), StoreId = storeId, FullName = NormalizeName(fullName), PinHash = pinHash,
-        ProvisionedByUserId = provisionedBy, ProvisionedAtUtc = nowUtc
+        ProvisionedByUserId = provisionedBy, ProvisionedAtUtc = nowUtc, RoleLabel = roleLabel
     };
 
     public bool IsLocked(DateTime nowUtc) => LockedUntilUtc != null && LockedUntilUtc > nowUtc;
@@ -71,9 +74,9 @@ public sealed partial class WorkerCredential
         if (allSame || ascending || descending) throw new ArgumentException("pin is too easy to guess (repeated or consecutive digits).");
     }
 
-    [GeneratedRegex(@"^\d{8}$")]
+    [GeneratedRegex(@"^[0-9]{8}$")]
     private static partial Regex DniFormat();
 
-    [GeneratedRegex(@"^\d{4}$")]
+    [GeneratedRegex(@"^[0-9]{4}$")]
     private static partial Regex PinFormat();
 }

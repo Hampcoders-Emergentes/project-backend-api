@@ -236,11 +236,12 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         var (rows, total) = await repository.List(scope, status, severity, (page - 1) * pageSize, pageSize, ct, interval?.FromUtc, interval?.ToUtc);
         return PagedResult<AlertResource>.Of(rows.Select(Resource).ToList(), page, pageSize, total);
     }
-    public async Task<PagedResult<AlertResource>> ListStore(StoreAlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null)
+    public async Task<PagedResult<AlertResource>> ListStore(StoreAlertScope scope, string? status, string? severity, int page, int pageSize, CancellationToken ct, string? from = null, string? to = null,
+        AlertArchiveView? archive = null)
     {
         await StoreAccess(scope, ct);
         var interval = ValidateFilters(ref status, ref severity, page, pageSize, from, to);
-        var (rows, total) = await repository.ListStore(scope, status, severity, (page - 1) * pageSize, pageSize, ct, interval?.FromUtc, interval?.ToUtc);
+        var (rows, total) = await repository.ListStore(scope, status, severity, (page - 1) * pageSize, pageSize, ct, interval?.FromUtc, interval?.ToUtc, archive);
         return PagedResult<AlertResource>.Of(rows.Select(Resource).ToList(), page, pageSize, total);
     }
 
@@ -333,6 +334,25 @@ public sealed class AlertService(IStoreAccessFacade stores, IAlertRepository rep
         if (alert.Status == AlertStatus.Resolved) throw new AlertAlreadyResolvedException(alert.Id, alert.ResolvedAtUtc);
         var equipment = await stores.RequireEquipmentInStore(owner, storeId, alert.EquipmentId, ct);
         return await Acknowledge(new AlertScope(owner, storeId, equipment.AreaId, equipment.EquipmentId), alertId, ct, worker);
+    }
+
+    /// <summary>
+    ///     Archives (or unarchives) a resolved alert of the worker's store in the worker's own history. Idempotent. Only resolved alerts
+    ///     can be archived (<see cref="AlertNotResolvedException"/>); unarchiving always works.
+    /// </summary>
+    public async Task<AlertResource> SetArchivedForWorker(UserId worker, string storeId, string alertId, bool archive, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(alertId) || alertId.Length > 70) throw new HierarchyNotFoundException();
+        var alert = await repository.FindById(alertId, ct) ?? throw new HierarchyNotFoundException();
+        if (await repository.StoreIdOfEquipment(alert.EquipmentId, ct) != storeId) throw new HierarchyNotFoundException();
+        if (archive)
+        {
+            if (alert.Status != AlertStatus.Resolved) throw new AlertNotResolvedException(alert.Id, alert.Status);
+            await repository.Archive(worker.Value, alert.Id, DateTime.UtcNow, ct);
+        }
+        else await repository.Unarchive(worker.Value, alert.Id, ct);
+        await repository.Save(ct);
+        return Resource(alert);
     }
 
     /// <summary>

@@ -31,6 +31,7 @@ public static class NotificationsServiceCollectionExtensions
         services.AddScoped<IAlertNotificationsFacade, AlertDispatcher>();
         services.Configure<AlertProviderSettings>(configuration.GetSection("Notifications"));
         services.Configure<CriticalEscalationSettings>(configuration.GetSection("Notifications:CriticalEscalation"));
+        services.AddScoped<N8nNotificationRelay>();
         services.AddScoped<IExternalAlertChannel, EmailAlertChannel>();
         // Third-party providers: HTTP SMS gateway when configured (otherwise SMS are logged) and signed webhooks.
         if (string.IsNullOrWhiteSpace(configuration["Notifications:Sms:GatewayUrl"]))
@@ -44,6 +45,7 @@ public static class NotificationsServiceCollectionExtensions
         // GET /api/v1/notification-channels: DELIVERED vs LOG_ONLY per channel, derived from the registrations above.
         services.AddScoped<INotificationChannelReadinessPort, NotificationChannelReadinessAdapter>();
         services.AddScoped<NotificationChannelReadinessQueryService>();
+        services.AddScoped<StoreNotificationTestService>();
         services.AddHostedService<AlertDispatchWorker>();
 
         // n8n automation: transactional webhook outbox, signed delivery, retries with backoff.

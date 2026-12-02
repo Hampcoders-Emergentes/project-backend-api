@@ -22,8 +22,14 @@ public interface IChannelOrderPort
 public sealed record ExternalAlertDetails(string AlertId, string StoreId, string StoreName, string AreaName, string EquipmentId,
     string EquipmentName, string AnomalyType, string Severity, bool IsCriticalLeakage, DateTime OccurredAtUtc);
 
+/// <summary>Who a notification is for. Fields that do not apply (e.g. user id of a stored route) are null.</summary>
+public sealed record NotificationRecipient(string? UserId, string? Name, string? Role, string? Email, string? Phone);
+
+/// <summary>Delivery context handed to channels that relay through n8n (dispatch id, store, recipient, test flag).</summary>
+public sealed record DispatchContext(string DispatchId, string StoreId, string? AlertId, NotificationRecipient Recipient, bool IsTest = false);
+
 /// <summary>Human-readable description of an alert for external channels, plus its structured details.</summary>
-public sealed record ExternalAlertMessage(string Subject, string Body, ExternalAlertDetails? Details = null);
+public sealed record ExternalAlertMessage(string Subject, string Body, ExternalAlertDetails? Details = null, DispatchContext? Context = null);
 
 /// <summary>
 ///     Third-party destinations that receive every CRITICAL alert of every store, in addition to the store's own routes

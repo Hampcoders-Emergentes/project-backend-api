@@ -69,11 +69,25 @@ public static class ModelBuilderExtensions
                 w.Property(x => x.LockedUntilUtc).HasColumnName("worker_locked_until_utc");
                 w.Property(x => x.ProvisionedByUserId).HasColumnName("worker_provisioned_by").HasMaxLength(64).IsRequired();
                 w.Property(x => x.ProvisionedAtUtc).HasColumnName("worker_provisioned_at_utc");
+                w.Property(x => x.RoleLabel).HasColumnName("worker_role_label").HasMaxLength(60);
                 w.HasIndex(x => x.Dni).IsUnique();
                 w.HasIndex(x => x.StoreId);
             });
         // Optional owned type with required columns: only workers have the credential.
         builder.Entity<User>().Navigation(u => u.Worker).IsRequired(false);
+
+        builder.Entity<StoreWorkerInvite>(i =>
+        {
+            i.ToTable("store_worker_invites");
+            i.HasKey(x => x.Id);
+            i.Property(x => x.Id).HasMaxLength(60);
+            i.Property(x => x.StoreId).HasMaxLength(64).IsRequired();
+            i.Property(x => x.Code).HasMaxLength(StoreWorkerInvite.MaxCodeLength).IsRequired();
+            i.Property(x => x.CreatedByUserId).HasMaxLength(64).IsRequired();
+            i.Ignore(x => x.QrPayload);
+            i.HasIndex(x => x.Code).IsUnique();
+            i.HasIndex(x => new { x.StoreId, x.RevokedAtUtc });
+        });
 
         builder.Entity<RefreshToken>(rt =>
         {

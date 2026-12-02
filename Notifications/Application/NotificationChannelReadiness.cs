@@ -12,7 +12,9 @@ public static class NotificationDeliveryMode
 /// <param name="Channel">EMAIL, SMS, DASHBOARD_PUSH or WEBHOOK (same vocabulary as store notification routes).</param>
 /// <param name="DeliveryMode">DELIVERED or LOG_ONLY.</param>
 /// <param name="Configured">True when the provider behind the channel is configured in this deployment.</param>
-public sealed record NotificationChannelReadiness(string Channel, string DeliveryMode, bool Configured);
+/// <param name="Provider">How the channel is delivered: SMTP, SMS_GATEWAY, N8N, SIGNALR, HTTPS_WEBHOOK or NONE. A label only, never a host or URL.</param>
+/// <param name="Legacy">True for developer/legacy channels (WEBHOOK) that managers should not need.</param>
+public sealed record NotificationChannelReadiness(string Channel, string DeliveryMode, bool Configured, string Provider = "NONE", bool Legacy = false);
 
 /// <summary>
 ///     Outbound port: inspects which delivery providers are wired in this deployment. Implementations must never expose
@@ -35,6 +37,6 @@ public sealed class NotificationChannelReadinessQueryService(INotificationChanne
         var described = port.Describe().ToDictionary(c => c.Channel, StringComparer.Ordinal);
         // A channel the adapter does not know about is reported as not configured rather than omitted.
         return Channels.Select(channel => described.GetValueOrDefault(channel)
-            ?? new NotificationChannelReadiness(channel, NotificationDeliveryMode.LogOnly, false)).ToList();
+            ?? new NotificationChannelReadiness(channel, NotificationDeliveryMode.LogOnly, false, "NONE", channel == "WEBHOOK")).ToList();
     }
 }

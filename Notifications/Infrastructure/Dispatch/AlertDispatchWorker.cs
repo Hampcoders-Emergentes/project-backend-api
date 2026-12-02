@@ -32,6 +32,7 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
         var dispatches = scope.ServiceProvider.GetRequiredService<IAlertDispatchRepository>();
         var alerts = scope.ServiceProvider.GetRequiredService<IAlertDescriptionFacade>();
         var channels = scope.ServiceProvider.GetServices<IExternalAlertChannel>().ToDictionary(c => c.Channel);
+        var routes = scope.ServiceProvider.GetRequiredService<Notifications.Domain.Repositories.IStoreNotificationPreferenceRepository>();
         var due = await dispatches.Due(DateTime.UtcNow, BatchSize, ct);
         foreach (var dispatch in due)
         {
@@ -41,7 +42,12 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
                     throw new InvalidOperationException($"No adapter for channel {dispatch.Channel}.");
                 var description = await alerts.Describe(dispatch.AlertId, ct) ?? throw new InvalidOperationException("Alert not found.");
                 var message = Compose(description);
-                await channel.DeliverAsync(dispatch.Destination, message with { Details = message.Details! with { StoreId = dispatch.StoreId } }, ct);
+                var recipient = await RecipientOf(routes, dispatch, ct);
+                await channel.DeliverAsync(dispatch.Destination, message with
+                {
+                    Details = message.Details! with { StoreId = dispatch.StoreId },
+                    Context = new DispatchContext(dispatch.Id, dispatch.StoreId, dispatch.AlertId, recipient)
+                }, ct);
                 if (channel.IsConfigured) dispatch.MarkSent(DateTime.UtcNow);
                 else
                 {
@@ -59,6 +65,17 @@ public sealed class AlertDispatchWorker(IServiceScopeFactory scopes, ILogger<Ale
             }
             await dispatches.Save(ct);
         }
+    }
+
+    /// <summary>Name and role of the stored route a dispatch was staged from (null fields for critical escalation targets).</summary>
+    private static async Task<NotificationRecipient> RecipientOf(Notifications.Domain.Repositories.IStoreNotificationPreferenceRepository routes,
+        AlertDispatch dispatch, CancellationToken ct)
+    {
+        var route = (await routes.ListByStore(dispatch.StoreId, ct)).FirstOrDefault(r => r.Channel == dispatch.Channel
+            && string.Equals(r.Destination, dispatch.Destination, StringComparison.OrdinalIgnoreCase));
+        var isEmail = dispatch.Channel == "EMAIL";
+        return new NotificationRecipient(null, route?.RecipientName, route?.RecipientRole,
+            isEmail ? dispatch.Destination : null, isEmail ? null : dispatch.Destination);
     }
 
     /// <summary>

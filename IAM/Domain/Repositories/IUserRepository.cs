@@ -51,6 +51,9 @@ public interface IUserRepository : IBaseRepository<User, UserId>
     /// <summary>Worker account by DNI (any status).</summary>
     Task<User?> FindWorkerByDniAsync(string dni);
 
+    /// <summary>Number of worker accounts of a store, active and suspended.</summary>
+    Task<int> CountWorkersAsync(string storeId);
+
     /// <summary>Workers of a store, active and suspended, ordered by name.</summary>
     Task<List<User>> ListWorkersAsync(string storeId);
 }

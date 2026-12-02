@@ -47,8 +47,27 @@ public sealed class AlertRepository(ElectroLinkDbContext context) : IAlertReposi
     public Task<(List<Alert> Rows, int Total)> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
         DateTime? fromUtc = null, DateTime? toUtc = null) => List(Scoped(scope), status, severity, skip, take, ct, fromUtc, toUtc);
     public Task<(List<Alert> Rows, int Total)> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct,
-        DateTime? fromUtc = null, DateTime? toUtc = null) =>
-        List(Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId), status, severity, skip, take, ct, fromUtc, toUtc);
+        DateTime? fromUtc = null, DateTime? toUtc = null, AlertArchiveView? archive = null)
+    {
+        var scoped = Scoped(scope.Actor, scope.StoreId, null, scope.EquipmentId);
+        if (archive is { Mode: not ArchiveMode.All })
+        {
+            var userId = archive.UserId;
+            var archived = context.Set<AlertArchive>().AsNoTracking().Where(x => x.UserId == userId).Select(x => x.AlertId);
+            scoped = archive.Mode == ArchiveMode.Only ? scoped.Where(a => archived.Contains(a.Id)) : scoped.Where(a => !archived.Contains(a.Id));
+        }
+        return List(scoped, status, severity, skip, take, ct, fromUtc, toUtc);
+    }
+    public async Task Archive(string userId, string alertId, DateTime nowUtc, CancellationToken ct)
+    {
+        if (await context.Set<AlertArchive>().AnyAsync(x => x.UserId == userId && x.AlertId == alertId, ct)) return;
+        context.Set<AlertArchive>().Add(AlertArchive.Of(userId, alertId, nowUtc));
+    }
+    public async Task Unarchive(string userId, string alertId, CancellationToken ct)
+    {
+        var row = await context.Set<AlertArchive>().SingleOrDefaultAsync(x => x.UserId == userId && x.AlertId == alertId, ct);
+        if (row != null) context.Set<AlertArchive>().Remove(row);
+    }
     private static async Task<(List<Alert> Rows, int Total)> List(IQueryable<Alert> scoped, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc, DateTime? toUtc)
     {
         var query = scoped.Where(a => (status == null || a.Status == status) && (severity == null || a.Severity == severity));

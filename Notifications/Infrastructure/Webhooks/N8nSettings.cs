@@ -36,7 +36,9 @@ public sealed class N8nSettings
         Routes.TryGetValue(eventName, out var r) || Routes.TryGetValue(eventName.Replace('.', '_'), out r)
             ? string.IsNullOrWhiteSpace(r) ? null : r.Trim() : null;
 
-    private static bool IsAbsolute(string route) => Uri.TryCreate(route, UriKind.Absolute, out _);
+    /// <remarks>Only http(s) URLs count: on Unix a path such as "/webhook/x" also parses as an absolute file:// URI.</remarks>
+    private static bool IsAbsolute(string route) =>
+        Uri.TryCreate(route, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 }
 
 /// <summary>

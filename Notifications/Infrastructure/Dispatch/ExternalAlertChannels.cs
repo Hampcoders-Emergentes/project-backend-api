@@ -34,25 +34,40 @@ public sealed class AlertProviderSettings
     }
 }
 
-public sealed class EmailAlertChannel(IEmailSender email) : IExternalAlertChannel
+/// <summary>
+///     Direct SMTP when Email:Smtp:Host is set; otherwise relayed through n8n when it is active; otherwise log-only.
+/// </summary>
+public sealed class EmailAlertChannel(IEmailSender email, Webhooks.N8nNotificationRelay n8n) : IExternalAlertChannel
 {
     public string Channel => "EMAIL";
-    /// <summary>Without Email:Smtp:Host the sender only writes to the log.</summary>
-    public bool IsConfigured => email is not Email.LoggingEmailSender;
-    public Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct) =>
-        email.SendAsync(new EmailMessage(destination, message.Subject, message.Body), ct);
+    public bool ViaSmtp => email is not Email.LoggingEmailSender;
+    public bool IsConfigured => ViaSmtp || n8n.IsActive;
+    public Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct)
+    {
+        if (!ViaSmtp && n8n.IsActive && message.Context != null)
+        {
+            n8n.Relay(Channel, destination, message);
+            return Task.CompletedTask;
+        }
+        return email.SendAsync(new EmailMessage(destination, message.Subject, message.Body), ct);
+    }
 }
 
 /// <summary>
-///     SMS fallback used when no SMS gateway is configured: messages are written to the log (phone number masked).
-///     Configure Notifications:Sms:GatewayUrl to deliver for real through <see cref="HttpSmsGatewayAlertChannel"/>.
+///     SMS used when no SMS gateway is configured: relayed through n8n when it is active, otherwise written to the log
+///     (phone number masked). Configure Notifications:Sms:GatewayUrl to deliver directly through <see cref="HttpSmsGatewayAlertChannel"/>.
 /// </summary>
-public sealed class LoggingSmsAlertChannel(ILogger<LoggingSmsAlertChannel> logger) : IExternalAlertChannel
+public sealed class LoggingSmsAlertChannel(ILogger<LoggingSmsAlertChannel> logger, Webhooks.N8nNotificationRelay n8n) : IExternalAlertChannel
 {
     public string Channel => "SMS";
-    public bool IsConfigured => false;
+    public bool IsConfigured => n8n.IsActive;
     public Task DeliverAsync(string destination, ExternalAlertMessage message, CancellationToken ct)
     {
+        if (n8n.IsActive && message.Context != null)
+        {
+            n8n.Relay(Channel, destination, message);
+            return Task.CompletedTask;
+        }
         logger.LogWarning("[Alerts] SMS to {Phone} (no SMS provider configured): {Subject}", Mask(destination), message.Subject);
         return Task.CompletedTask;
     }

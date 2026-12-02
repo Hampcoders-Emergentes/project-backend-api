@@ -31,17 +31,23 @@ public sealed class WorkerAlertsController(AlertService alerts, ReportPhotoServi
 {
     /// <summary>
     ///     Alert history of the worker's store, newest first, in the standard pagination envelope. Filters:
-    ///     status=OPEN|ACKNOWLEDGED|ASSIGNED|RESOLVED, severity=CRITICAL|NON_CRITICAL, from/to (ISO timestamps with offset).
+    ///     status=OPEN|ACKNOWLEDGED|ASSIGNED|RESOLVED, severity=CRITICAL|NON_CRITICAL, from/to (ISO timestamps with offset),
+    ///     archived=false (default: hide the alerts this worker archived) | true (only archived) | all.
     /// </summary>
     [HttpGet("alerts")]
     public async Task<ActionResult<PagedResult<AlertResource>>> History([FromQuery] PageRequest paging, [FromQuery] string? status = null,
-        [FromQuery] string? severity = null, [FromQuery] string? from = null, [FromQuery] string? to = null)
+        [FromQuery] string? severity = null, [FromQuery] string? from = null, [FromQuery] string? to = null, [FromQuery] string? archived = null)
     {
         if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        var mode = (archived?.Trim().ToLowerInvariant()) switch
+        {
+            null or "" or "false" => ArchiveMode.Exclude, "true" => ArchiveMode.Only, "all" => ArchiveMode.All, _ => (ArchiveMode?)null
+        };
+        if (mode is null) return BadRequest(ErrorBodies.Coded("archived must be false, true or all.", ErrorCodes.ValidationFailed));
         try
         {
             return Ok(await alerts.ListStore(new StoreAlertScope(ctx.Owner, ctx.Worker.StoreId), status, severity, paging.Page, paging.PageSize,
-                HttpContext.RequestAborted, from, to));
+                HttpContext.RequestAborted, from, to, new AlertArchiveView(ctx.Worker.UserId.Value, mode.Value)));
         }
         catch (ArgumentException e) { return BadRequest(ErrorBodies.Coded(e.Message, ErrorCodes.ValidationFailed)); }
     }
@@ -81,6 +87,32 @@ public sealed class WorkerAlertsController(AlertService alerts, ReportPhotoServi
             return Conflict(new { message = e.Message, errorCode = "ALERT_ALREADY_RESOLVED", alertId = e.AlertId, status = AlertStatus.Resolved,
                 resolvedAtUtc = e.ResolvedAtUtc });
         }
+    }
+
+    /// <summary>
+    ///     Hides a resolved alert from this worker's history (GET alerts, default archived=false). Per worker: the alert, the manager's
+    ///     view and other workers are unaffected. Idempotent, 200 with the alert. 404 for alerts of another store; 409
+    ///     ALERT_NOT_RESOLVED while the alert is still active.
+    /// </summary>
+    [HttpPost("alerts/{alertId}/archive")]
+    public async Task<ActionResult<AlertResource>> Archive(string alertId)
+    {
+        if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        try { return Ok(await alerts.SetArchivedForWorker(ctx.Worker.UserId, ctx.Worker.StoreId, alertId, true, HttpContext.RequestAborted)); }
+        catch (HierarchyNotFoundException) { return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.ResourceNotFound)); }
+        catch (AlertNotResolvedException e)
+        {
+            return Conflict(new { message = e.Message, errorCode = "ALERT_NOT_RESOLVED", alertId = e.AlertId, status = e.Status });
+        }
+    }
+
+    /// <summary>Restores an archived alert to this worker's history. Idempotent, 200 with the alert.</summary>
+    [HttpDelete("alerts/{alertId}/archive")]
+    public async Task<ActionResult<AlertResource>> Unarchive(string alertId)
+    {
+        if (await Owner() is not { } ctx) return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.StoreNotFound));
+        try { return Ok(await alerts.SetArchivedForWorker(ctx.Worker.UserId, ctx.Worker.StoreId, alertId, false, HttpContext.RequestAborted)); }
+        catch (HierarchyNotFoundException) { return NotFound(ErrorBodies.Coded("Resource not found.", ErrorCodes.ResourceNotFound)); }
     }
 
     /// <summary>

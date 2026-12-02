@@ -25,6 +25,8 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IPasswordResetNotificationPort, EmailPasswordResetNotifier>();
         builder.Services.AddScoped<IUserCommandService, UserCommandService>();
         builder.Services.AddScoped<WorkerAccountService>();
+        builder.Services.AddScoped<IStoreWorkerInviteRepository, StoreWorkerInviteRepository>();
+        builder.Services.AddScoped<WorkerOnboardingService>();
         builder.Services.AddScoped<IUserQueryService, UserQueryService>();
         builder.Services.AddScoped<ITokenService, TokenService>();
         builder.Services.AddScoped<IHashingService, HashingService>();
@@ -39,6 +41,8 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<Hampcoders.Electrolink.API.Shared.Application.Auditing.IAuditTrail, Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.HttpAuditTrail>();
         builder.Services.AddScoped<IAuditLogRepository, Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogRepository>();
         builder.Services.AddScoped<ExternalStoreAccessService>();
+        builder.Services.AddScoped<ExternalSubscriptionPlanService>();
+        builder.Services.AddScoped<WorkerCapacityGuard>();
         builder.Services.AddScoped<AuditLogQueryService>();
     }
 }

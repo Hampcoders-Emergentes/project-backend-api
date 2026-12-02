@@ -35,6 +35,8 @@ public static partial class AuditRouteCatalog
         R("PUT", @"/\{workerId\}/pin$", AuditEventTypes.WorkerPinReset, AuditCategories.Security, "Worker", "workerId", "Reset a worker PIN"),
         R("PATCH", @"/\{workerId\}$", AuditEventTypes.WorkerUpdated, AuditCategories.Security, "Worker", "workerId", "Updated a worker account"),
         R("DELETE", @"/\{workerId\}$", AuditEventTypes.WorkerDeactivated, AuditCategories.Security, "Worker", "workerId", "Removed a worker account"),
+        R("POST", @"auth/workers/join$", AuditEventTypes.WorkerJoinedViaQr, AuditCategories.Operations, "Worker", null, "Joined the store through the QR invite"),
+        R("POST", @"stores/\{storeId\}/worker-invite/rotate$", AuditEventTypes.WorkerInviteRotated, AuditCategories.Security, "Store", "storeId", "Rotated the worker invite code"),
         // Alerts
         R("POST", @"alerts/\{alertId\}/(acknowledge|acknowledgement)$", AuditEventTypes.AlertAcknowledged, AuditCategories.Alerts, "Alert", "alertId", "Acknowledged an alert"),
         R("POST", @"alerts/\{alertId\}/assign$", AuditEventTypes.AlertAssigned, AuditCategories.Alerts, "Alert", "alertId", "Assigned an alert to a technician"),
@@ -53,6 +55,7 @@ public static partial class AuditRouteCatalog
         R("GET", @"devices/\{deviceId\}/key$", "DEVICE_KEY_REVEALED", AuditCategories.Security, "Device", "deviceId", "Viewed a device key"),
         R("POST", @"stores/\{storeId\}/devices/?$", "DEVICE_REGISTERED", AuditCategories.Configuration, "Device", null, "Registered a device"),
         R("PUT", @"notification-preferences/?$", "NOTIFICATION_ROUTES_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated alert notification routes"),
+        R("POST", @"notification-routes/test/?$", "NOTIFICATION_TEST_SENT", AuditCategories.Operations, "Store", "storeId", "Sent a test notification"),
         R("PUT", @"notification-channels/?$", "NOTIFICATION_CHANNELS_UPDATED", AuditCategories.Configuration, "User", null, "Updated preferred notification channels"),
         R("PUT", @"analytics/budget$", "ENERGY_BUDGET_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated the energy budget"),
         R("PUT", @"analytics/opening-hours$", "OPENING_HOURS_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated the opening hours"),

@@ -1,14 +1,14 @@
 namespace Hampcoders.Electrolink.API.Subscriptions.Domain.Model.ValueObjects;
 
 /// <summary>Limits of a plan; null means unlimited. Equipment and sensor limits apply to each store.</summary>
-public sealed record PlanLimits(string Plan, int? MaxStores, int? MaxEquipmentPerStore, int? MaxSensorsPerStore);
+public sealed record PlanLimits(string Plan, int? MaxStores, int? MaxEquipmentPerStore, int? MaxSensorsPerStore, int? MaxWorkersPerStore);
 
 /// <summary>Per-store plans.</summary>
 public static class PlanCatalog
 {
-    public static readonly PlanLimits Basic = new("BASIC", 1, 10, 10);
-    public static readonly PlanLimits Premium = new("PREMIUM", 5, 60, 60);
-    public static readonly PlanLimits Enterprise = new("ENTERPRISE", null, null, null);
+    public static readonly PlanLimits Basic = new("BASIC", 1, 10, 10, 10);
+    public static readonly PlanLimits Premium = new("PREMIUM", 5, 60, 60, 50);
+    public static readonly PlanLimits Enterprise = new("ENTERPRISE", null, null, null, null);
     public static readonly IReadOnlyList<PlanLimits> All = [Basic, Premium, Enterprise];
 
     public static PlanLimits For(PlanType plan) => plan.Value switch
