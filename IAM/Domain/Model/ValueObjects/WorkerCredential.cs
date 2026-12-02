@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Hampcoders.Electrolink.API.IAM.Domain.Model.ValueObjects;
 
 /// <summary>
-///     Quick-login credential of a kitchen worker: national id (DNI) and a 4 to 6 digit PIN, bound to one store and
+///     Quick-login credential of a kitchen worker: national id (DNI) and a 4-digit PIN, bound to one store and
 ///     provisioned by that store's manager. Repeated wrong PINs lock the credential for <see cref="LockoutDuration"/>.
 /// </summary>
 public sealed partial class WorkerCredential
@@ -63,23 +63,20 @@ public sealed partial class WorkerCredential
         return value;
     }
 
-    public const int MinPinLength = 4;
-    public const int MaxPinLength = 6;
-
-    /// <summary>4 to 6 digits; PINs made of one repeated digit (1111) or a consecutive run (1234, 654321) are rejected.</summary>
+    /// <summary>Exactly 4 digits; repeated (1111) and consecutive (1234, 4321) PINs are rejected.</summary>
     public static void ValidatePin(string? pin)
     {
-        if (pin == null || !PinFormat().IsMatch(pin)) throw new ArgumentException("pin must contain between 4 and 6 digits.");
+        if (pin == null || !PinFormat().IsMatch(pin)) throw new ArgumentException("pin must contain exactly 4 digits.");
         var d = pin.Select(c => c - '0').ToArray();
         var allSame = d.All(x => x == d[0]);
-        var ascending = Enumerable.Range(1, d.Length - 1).All(i => d[i] == d[i - 1] + 1);
-        var descending = Enumerable.Range(1, d.Length - 1).All(i => d[i] == d[i - 1] - 1);
+        var ascending = Enumerable.Range(1, 3).All(i => d[i] == d[i - 1] + 1);
+        var descending = Enumerable.Range(1, 3).All(i => d[i] == d[i - 1] - 1);
         if (allSame || ascending || descending) throw new ArgumentException("pin is too easy to guess (repeated or consecutive digits).");
     }
 
-    [GeneratedRegex(@"^\d{8}$")]
+    [GeneratedRegex(@"^[0-9]{8}$")]
     private static partial Regex DniFormat();
 
-    [GeneratedRegex(@"^[0-9]{4,6}$")]
+    [GeneratedRegex(@"^[0-9]{4}$")]
     private static partial Regex PinFormat();
 }

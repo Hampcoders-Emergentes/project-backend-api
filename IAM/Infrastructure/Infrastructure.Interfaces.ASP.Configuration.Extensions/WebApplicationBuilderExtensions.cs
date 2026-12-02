@@ -42,6 +42,7 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IAuditLogRepository, Hampcoders.Electrolink.API.IAM.Infrastructure.Auditing.AuditLogRepository>();
         builder.Services.AddScoped<ExternalStoreAccessService>();
         builder.Services.AddScoped<ExternalSubscriptionPlanService>();
+        builder.Services.AddScoped<WorkerCapacityGuard>();
         builder.Services.AddScoped<AuditLogQueryService>();
     }
 }

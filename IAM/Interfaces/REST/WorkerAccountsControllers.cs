@@ -12,7 +12,7 @@ using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Mi
 
 namespace Hampcoders.Electrolink.API.IAM.Interfaces.REST;
 
-public sealed record WorkerSignInResource([Required, StringLength(8, MinimumLength = 8)] string Dni, [Required, StringLength(6, MinimumLength = 4)] string Pin);
+public sealed record WorkerSignInResource([Required, StringLength(8, MinimumLength = 8)] string Dni, [Required, StringLength(4, MinimumLength = 4)] string Pin);
 
 /// <param name="Role">Always WORKER.</param>
 public sealed record AuthenticatedWorkerResource(string UserId, string FullName, string StoreId, string Role, string Token, string RefreshToken);

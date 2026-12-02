@@ -10,7 +10,6 @@ using Hampcoders.Electrolink.API.Shared.Application.Auditing;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.Exceptions;
 using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 using Hampcoders.Electrolink.API.Shared.Domain.Repositories;
-using Hampcoders.Electrolink.API.Subscriptions.Interfaces.ACL;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hampcoders.Electrolink.API.IAM.Application.Internal.CommandServices;
@@ -42,7 +41,7 @@ public sealed class WorkerAlreadyExistsException(string dni) : Exception($"A wor
 /// </summary>
 public sealed class WorkerOnboardingService(IStoreWorkerInviteRepository invites, IUserRepository users, IRefreshTokenRepository refreshTokens,
     ITokenService tokens, IHashingService hashing, IUnitOfWork unitOfWork, ExternalStoreAccessService stores,
-    ExternalSubscriptionPlanService plans, IStoreRealtimeChannel realtime, IConfiguration configuration,
+    WorkerCapacityGuard capacity, IStoreRealtimeChannel realtime, IConfiguration configuration,
     ILogger<WorkerOnboardingService> logger, IAuditTrail? audit = null)
 {
     public const string WorkerJoinedEvent = "WorkerJoined";
@@ -98,11 +97,7 @@ public sealed class WorkerOnboardingService(IStoreWorkerInviteRepository invites
         var pin = Validated("pin", command.Pin, () => { WorkerCredential.ValidatePin(command.Pin); return command.Pin!; });
         var roleLabel = RoleLabel(command.RoleLabel);
 
-        if (await stores.OwnerOf(invite.StoreId, ct) is { } owner)
-        {
-            var limits = await plans.LimitsFor(owner, ct);
-            PlanLimitGuard.EnsureRoom(limits, limits.MaxWorkersPerStore, await users.CountWorkersAsync(invite.StoreId), "workers");
-        }
+        await capacity.EnsureRoom(invite.StoreId, ct);
         if (await users.FindWorkerByDniAsync(dni) != null) throw new WorkerAlreadyExistsException(dni);
         if (await users.ExistsByEmail(email.Value)) throw new EmailAlreadyInUseException(email);
 

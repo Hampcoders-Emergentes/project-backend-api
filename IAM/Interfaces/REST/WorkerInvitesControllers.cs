@@ -12,7 +12,7 @@ using HumanAuthorize = Hampcoders.Electrolink.API.IAM.Infrastructure.Pipeline.Mi
 namespace Hampcoders.Electrolink.API.IAM.Interfaces.REST;
 
 /// <param name="Dni">Exactly 8 digits.</param>
-/// <param name="Pin">4 to 6 digits.</param>
+/// <param name="Pin">Exactly 4 digits.</param>
 /// <param name="RoleLabel">Optional job label shown to the manager, up to 60 characters.</param>
 public sealed record JoinStoreAsWorkerResource(string? InviteCode, string? FullName, string? Email, string? Dni, string? Pin, string? RoleLabel = null);
 

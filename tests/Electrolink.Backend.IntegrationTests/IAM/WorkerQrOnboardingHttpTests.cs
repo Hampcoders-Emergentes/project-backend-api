@@ -150,7 +150,9 @@ public sealed class WorkerQrOnboardingHttpTests(ElectroLinkApiFactory factory)
     [InlineData("email", "not-an-email", "INVALID_EMAIL")]
     [InlineData("dni", "1234567", "INVALID_FORMAT")]
     [InlineData("pin", "123", "INVALID_FORMAT")]
-    [InlineData("pin", "1234567", "INVALID_FORMAT")]
+    [InlineData("pin", "48261", "INVALID_FORMAT")]
+    [InlineData("pin", "482615", "INVALID_FORMAT")]
+    [InlineData("dni", "١٢٣٤٥٦٧٨", "INVALID_FORMAT")]
     [InlineData("pin", "1111", "INVALID_FORMAT")]
     public async Task Join_validates_each_field(string field, string value, string fieldCode)
     {
@@ -161,17 +163,6 @@ public sealed class WorkerQrOnboardingHttpTests(ElectroLinkApiFactory factory)
         using var response = await _client.PostAsJsonAsync("/api/v1/auth/workers/join", body);
         var error = await ReadJsonAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal(fieldCode, error["errors"]![field]![0]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task Six_digit_pin_is_accepted_and_signs_in()
-    {
-        var (_, _, invite) = await StoreWithInviteAsync();
-        var dni = NextDni();
-        using var join = await _client.PostAsJsonAsync("/api/v1/auth/workers/join", JoinBody(invite.Str("inviteCode")!, dni, pin: "482615"));
-        await ReadJsonAsync(join, HttpStatusCode.Created);
-        using var signIn = await _client.PostAsJsonAsync("/api/v1/auth/worker/sign-in", new { dni, pin = "482615" });
-        await ReadJsonAsync(signIn, HttpStatusCode.OK);
     }
 
     [Fact]
@@ -192,6 +183,22 @@ public sealed class WorkerQrOnboardingHttpTests(ElectroLinkApiFactory factory)
         // A DNI provisioned by another store's manager is taken as well.
         using var otherStore = await _client.PostAsJsonAsync("/api/v1/auth/workers/join", JoinBody(code, workerDni));
         Assert.Equal("WORKER_ALREADY_EXISTS", (await ReadJsonAsync(otherStore, HttpStatusCode.Conflict)).Str("errorCode"));
+    }
+
+    [Fact]
+    public async Task Manager_provisioning_stops_at_the_same_plan_worker_limit()
+    {
+        var (manager, _, storeId) = await ManagerWithWorkerAsync(_client); // one worker already; BASIC allows 10
+        for (var i = 0; i < 9; i++)
+            await SendJsonAsync(_client, HttpMethod.Post, $"/api/v1/stores/{storeId}/workers", manager.Token,
+                new { dni = NextDni(), fullName = "Extra Worker", pin = WorkerPin }, HttpStatusCode.Created);
+        var over = await SendJsonAsync(_client, HttpMethod.Post, $"/api/v1/stores/{storeId}/workers", manager.Token,
+            new { dni = NextDni(), fullName = "One Too Many", pin = WorkerPin }, HttpStatusCode.Conflict);
+        Assert.Equal("PLAN_LIMIT_REACHED", over.Str("errorCode"));
+        // Join through the QR invite is refused as well.
+        var invite = await GetJsonAsync(_client, $"/api/v1/stores/{storeId}/worker-invite", manager.Token);
+        using var join = await _client.PostAsJsonAsync("/api/v1/auth/workers/join", JoinBody(invite.Str("inviteCode")!));
+        await ReadJsonAsync(join, HttpStatusCode.Conflict);
     }
 
     [Fact]

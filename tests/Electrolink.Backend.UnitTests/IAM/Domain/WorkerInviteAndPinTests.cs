@@ -7,17 +7,17 @@ public sealed class WorkerInviteAndPinTests
 {
     [Theory]
     [InlineData("4826")]
-    [InlineData("48261")]
-    [InlineData("482615")]
-    public void Pins_of_four_to_six_digits_are_accepted(string pin) => WorkerCredential.ValidatePin(pin);
+    public void A_four_digit_pin_is_accepted(string pin) => WorkerCredential.ValidatePin(pin);
 
     [Theory]
     [InlineData("123")]
-    [InlineData("1234567")]
+    [InlineData("48261")]
+    [InlineData("482615")]
+    [InlineData("٤٨٢٦")]
     [InlineData("48a6")]
     [InlineData("1111")]
-    [InlineData("123456")]
-    [InlineData("654321")]
+    [InlineData("4321")]
+    [InlineData("1234")]
     [InlineData("")]
     [InlineData(null)]
     public void Malformed_or_guessable_pins_are_rejected(string? pin) => Assert.Throws<ArgumentException>(() => WorkerCredential.ValidatePin(pin));
