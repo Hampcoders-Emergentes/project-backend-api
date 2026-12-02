@@ -6,7 +6,9 @@ namespace Hampcoders.Electrolink.API.Notifications.Interfaces.REST;
 /// <param name="Channel">EMAIL, SMS, DASHBOARD_PUSH or WEBHOOK.</param>
 /// <param name="DeliveryMode">DELIVERED (a real provider sends it) or LOG_ONLY (only written to the server log).</param>
 /// <param name="Configured">Whether the provider behind the channel is configured in this deployment.</param>
-public sealed record NotificationChannelResponse(string Channel, string DeliveryMode, bool Configured);
+/// <param name="Provider">SMTP, SMS_GATEWAY, N8N, SIGNALR, HTTPS_WEBHOOK or NONE (a label, never a host or URL).</param>
+/// <param name="Legacy">True for developer/legacy channels (WEBHOOK): hide them from regular manager flows.</param>
+public sealed record NotificationChannelResponse(string Channel, string DeliveryMode, bool Configured, string Provider, bool Legacy);
 
 public sealed record NotificationChannelsResponse(IReadOnlyList<NotificationChannelResponse> Items);
 
@@ -26,6 +28,6 @@ public sealed class NotificationChannelsController(NotificationChannelReadinessQ
     {
         Response.Headers.CacheControl = "private, max-age=60";
         return Ok(new NotificationChannelsResponse(readiness.Handle(new GetNotificationChannelReadinessQuery())
-            .Select(c => new NotificationChannelResponse(c.Channel, c.DeliveryMode, c.Configured)).ToList()));
+            .Select(c => new NotificationChannelResponse(c.Channel, c.DeliveryMode, c.Configured, c.Provider, c.Legacy)).ToList()));
     }
 }

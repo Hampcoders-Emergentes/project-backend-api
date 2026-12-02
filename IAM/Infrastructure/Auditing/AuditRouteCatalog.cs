@@ -54,6 +54,7 @@ public static partial class AuditRouteCatalog
         R("POST", @"devices/\{deviceId\}/key-rotation$", "DEVICE_KEY_ROTATED", AuditCategories.Security, "Device", "deviceId", "Rotated a device key"),
         R("POST", @"stores/\{storeId\}/devices/?$", "DEVICE_REGISTERED", AuditCategories.Configuration, "Device", null, "Registered a device"),
         R("PUT", @"notification-preferences/?$", "NOTIFICATION_ROUTES_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated alert notification routes"),
+        R("POST", @"notification-routes/test/?$", "NOTIFICATION_TEST_SENT", AuditCategories.Operations, "Store", "storeId", "Sent a test notification"),
         R("PUT", @"notification-channels/?$", "NOTIFICATION_CHANNELS_UPDATED", AuditCategories.Configuration, "User", null, "Updated preferred notification channels"),
         R("PUT", @"analytics/budget$", "ENERGY_BUDGET_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated the energy budget"),
         R("PUT", @"analytics/opening-hours$", "OPENING_HOURS_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated the opening hours"),

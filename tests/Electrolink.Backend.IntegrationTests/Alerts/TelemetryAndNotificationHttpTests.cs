@@ -75,9 +75,9 @@ public sealed class TelemetryAndNotificationHttpTests(ElectroLinkApiFactory fact
         var alert = await pushes.WaitFor(a => a.GetProperty("equipmentId").GetString() == equipment.EquipmentId);
         var alertId = alert.GetProperty("id").GetString()!;
 
-        // No SMTP in the test host: the EMAIL dispatch is recorded as skipped, never as SENT.
+        // No SMTP in the test host, but n8n is active: the EMAIL dispatch is relayed through n8n and recorded as SENT.
         var status = await WaitForDispatchStatus(alertId);
-        Assert.Equal("SKIPPED_UNCONFIGURED", status);
+        Assert.Equal("SENT", status);
         Assert.Equal(1, await CriticalEvents(equipment.EquipmentId)); // n8n is unaffected
     }
 

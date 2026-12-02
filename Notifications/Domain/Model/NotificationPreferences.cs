@@ -103,7 +103,8 @@ public sealed class StoreNotificationPreference
         };
     }
 
-    private static string? NormalizeDestination(string channel, string? destination)
+    /// <summary>Validates and normalizes a destination for the channel (email lower-cased, E.164 phone); throws ArgumentException.</summary>
+    public static string? NormalizeDestination(string channel, string? destination)
     {
         var value = destination?.Trim();
         switch (channel)
