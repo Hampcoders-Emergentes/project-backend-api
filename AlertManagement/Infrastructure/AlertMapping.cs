@@ -92,6 +92,13 @@ public static class AlertMapping
         uploads.HasIndex(x => new { x.RegisteredAtUtc, x.IssuedAtUtc });
         uploads.HasOne<ManualReportRecord>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
 
+        var archives = model.Entity<AlertArchive>();
+        archives.ToTable("alert_archives", "alert_management"); archives.HasKey(x => new { x.UserId, x.AlertId });
+        archives.Property(x => x.UserId).HasMaxLength(100);
+        archives.Property(x => x.AlertId).HasMaxLength(70);
+        archives.HasIndex(x => x.AlertId);
+        archives.HasOne<Alert>().WithMany().HasForeignKey(x => x.AlertId).OnDelete(DeleteBehavior.Cascade);
+
         var sequences = model.Entity<StoreAlertSequence>();
         sequences.ToTable(AlertSequencer.Table, AlertSequencer.Schema); sequences.HasKey(x => x.StoreId);
         sequences.Property(x => x.StoreId).HasColumnName("store_id").HasMaxLength(38);

@@ -297,6 +297,26 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.ToTable("report_photos", "alert_management");
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AlertId")
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
+                    b.Property<DateTime>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "AlertId");
+
+                    b.HasIndex("AlertId");
+
+                    b.ToTable("alert_archives", "alert_management");
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.ReportPhotoUpload", b =>
                 {
                     b.Property<string>("ProviderId")
@@ -2177,6 +2197,15 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.ManualReportRecord", null)
                         .WithMany()
                         .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
+                {
+                    b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.Alert", null)
+                        .WithMany()
+                        .HasForeignKey("AlertId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

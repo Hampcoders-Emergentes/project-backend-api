@@ -24,7 +24,12 @@ public interface IAlertRepository
     void Add(Alert alert);
     Task<Alert?> Find(AlertScope scope, string id, CancellationToken ct);
     Task<(List<Alert> Rows, int Total)> List(AlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
-    Task<(List<Alert> Rows, int Total)> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null);
+    Task<(List<Alert> Rows, int Total)> ListStore(StoreAlertScope scope, string? status, string? severity, int skip, int take, CancellationToken ct, DateTime? fromUtc = null, DateTime? toUtc = null,
+        AlertArchiveView? archive = null);
+    /// <summary>Stages the user's archive of the alert (no-op when already archived); the caller saves.</summary>
+    Task Archive(string userId, string alertId, DateTime nowUtc, CancellationToken ct);
+    /// <summary>Stages the removal of the user's archive of the alert (no-op when not archived); the caller saves.</summary>
+    Task Unarchive(string userId, string alertId, CancellationToken ct);
     /// <summary>
     ///     Tracked active telemetry alert of the equipment for the same anomaly type and severity, last seen within
     ///     <paramref name="cooldown"/> of <paramref name="capturedAtUtc"/> (including alerts staged in this unit of work), or null.

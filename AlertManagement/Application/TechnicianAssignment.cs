@@ -10,6 +10,13 @@ public sealed class TechnicianUnavailableException(string technicianId, IReadOnl
     public IReadOnlyList<TechnicianContact> Alternatives { get; } = alternatives;
 }
 
+/// <summary>Only resolved alerts can be archived: an active alert must stay visible.</summary>
+public sealed class AlertNotResolvedException(string alertId, string status) : Exception("Only resolved alerts can be archived.")
+{
+    public string AlertId { get; } = alertId;
+    public string Status { get; } = status;
+}
+
 /// <summary>The alert was already resolved; the attempt is linked to the existing case.</summary>
 public sealed class AlertAlreadyResolvedException(string alertId, DateTime? resolvedAtUtc)
     : Exception("The alert is already resolved.")
