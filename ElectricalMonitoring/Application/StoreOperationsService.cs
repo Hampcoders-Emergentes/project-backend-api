@@ -15,9 +15,15 @@ public sealed record GetSensorsConnectivityQuery(UserId Actor, string StoreId);
 
 /// <param name="OperationalState">UNMONITORED, UNKNOWN, STALE, NORMAL or ANOMALY (same vocabulary as the dashboard).</param>
 /// <param name="RiskLevel">SAFE, WARNING, CRITICAL_RISK, DISCONNECTED or UNKNOWN.</param>
+/// <param name="Reasons">English explanation, kept for clients that do not translate.</param>
+/// <param name="ReasonDetails">The same reasons as stable codes with their values, in the same order, for translation.</param>
 public sealed record EquipmentRiskResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel,
     string OperationalState, IReadOnlyList<string> Reasons, int OpenCriticalAlerts, int OpenNonCriticalAlerts,
-    ElectricalReadingResource? LastReading, DateTime EvaluatedAtUtc);
+    ElectricalReadingResource? LastReading, DateTime EvaluatedAtUtc, IReadOnlyList<RiskReasonResource>? ReasonDetails = null);
+
+/// <param name="Code">One of <see cref="RiskReasonCodes"/>.</param>
+/// <param name="Values">Interpolation values (numbers formatted with a dot), e.g. value and limit.</param>
+public sealed record RiskReasonResource(string Code, IReadOnlyDictionary<string, string> Values);
 
 /// <param name="TemperatureCelsius">Equipment temperature of the latest fresh reading; null without a temperature probe or fresh data.</param>
 public sealed record GridEquipmentResource(string EquipmentId, string Name, string AreaId, string AreaName, string RiskLevel,
@@ -54,7 +60,8 @@ public sealed class StoreOperationsService(IStoreAccessFacade access, IStoreDash
         var now = DateTime.UtcNow;
         var risk = Assess(row, counts, now);
         return new(row.EquipmentId, row.Name, row.AreaId, row.AreaName, risk.Level, State(row, now), risk.Reasons,
-            counts?.Critical ?? 0, counts?.NonCritical ?? 0, Reading(row.Last), now);
+            counts?.Critical ?? 0, counts?.NonCritical ?? 0, Reading(row.Last), now,
+            risk.Details.Select(d => new RiskReasonResource(d.Code, d.Values)).ToArray());
     }
 
     public async Task<StoreElectricalGridStatusResource> Handle(GetStoreElectricalGridStatusQuery query, CancellationToken ct)
