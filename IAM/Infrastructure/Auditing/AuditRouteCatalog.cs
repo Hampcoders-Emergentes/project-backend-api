@@ -50,6 +50,7 @@ public static partial class AuditRouteCatalog
         R("DELETE", @"/device-binding$", AuditEventTypes.SensorUnbound, AuditCategories.Configuration, "Equipment", "equipmentId", "Unlinked a sensor"),
         R("POST", @"devices/\{deviceId\}/decommission$", "DEVICE_DECOMMISSIONED", AuditCategories.Configuration, "Device", "deviceId", "Decommissioned a device"),
         R("POST", @"devices/\{deviceId\}/key-rotation$", "DEVICE_KEY_ROTATED", AuditCategories.Security, "Device", "deviceId", "Rotated a device key"),
+        R("GET", @"devices/\{deviceId\}/key$", "DEVICE_KEY_REVEALED", AuditCategories.Security, "Device", "deviceId", "Viewed a device key"),
         R("POST", @"stores/\{storeId\}/devices/?$", "DEVICE_REGISTERED", AuditCategories.Configuration, "Device", null, "Registered a device"),
         R("PUT", @"notification-preferences/?$", "NOTIFICATION_ROUTES_UPDATED", AuditCategories.Configuration, "Store", "storeId", "Updated alert notification routes"),
         R("PUT", @"notification-channels/?$", "NOTIFICATION_CHANNELS_UPDATED", AuditCategories.Configuration, "User", null, "Updated preferred notification channels"),
