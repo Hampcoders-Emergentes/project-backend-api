@@ -1,6 +1,7 @@
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Application;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Repositories;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Infrastructure.Persistence;
+using Hampcoders.Electrolink.API.ElectricalMonitoring.Infrastructure.Realtime;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Infrastructure.Services;
 using Hampcoders.Electrolink.API.ElectricalMonitoring.Interfaces.ACL;
 
@@ -13,6 +14,7 @@ public static class ElectricalMonitoringServiceCollectionExtensions
     {
         services.AddScoped<IEquipmentTelemetryRepository, EquipmentTelemetryRepository>();
         services.AddScoped<IDeviceLinkAuthority, DeviceRegistryLinkAuthority>();
+        services.AddScoped<ITelemetryBroadcastPort, RealtimeTelemetryAdapter>();
         services.AddScoped<EquipmentTelemetryService>();
         services.AddScoped<IStoreDashboardReadRepository, StoreDashboardReadRepository>();
         services.AddScoped<IStoreAlertSummaryPort, StoreAlertSummaryAdapter>();

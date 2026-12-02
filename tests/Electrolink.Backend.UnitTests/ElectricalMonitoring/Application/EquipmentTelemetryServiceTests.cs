@@ -18,7 +18,10 @@ public class EquipmentTelemetryServiceTests
     private readonly EquipmentDeviceBinding _binding =
         EquipmentDeviceBinding.Link("equipment-" + Guid.NewGuid().ToString("N"), Ids.Actor, DeviceId, Serial);
 
-    private EquipmentTelemetryService CreateSut() => new(null!, _telemetry.Object, _authority.Object, new Fake<IAlertIntakeFacade>().Object);
+    private readonly Fake<ITelemetryBroadcastPort> _broadcast = new();
+
+    private EquipmentTelemetryService CreateSut() => new(null!, _telemetry.Object, _authority.Object, new Fake<IAlertIntakeFacade>().Object,
+        broadcast: _broadcast.Object);
 
 
     private void LinkedAndVerified()
@@ -87,6 +90,37 @@ public class EquipmentTelemetryServiceTests
         Assert.Equal(ReadingOutcome.Accepted, outcome);
         var stored = _telemetry.CallsTo(nameof(IEquipmentTelemetryRepository.Add)).Single().Arg<EquipmentMeasurement>();
         Assert.Equal((_binding.Id, "rd-1"), (stored.BindingId, stored.ReadingId));
+    }
+
+    [Fact]
+    public async Task Ingest_LiveReading_IsAnnouncedToTheStoreOfItsDevice()
+    {
+        // Arrange
+        LinkedAndVerified();
+        var sut = CreateSut();
+
+        // Act
+        await sut.Ingest(DeviceId, Reading("rd-live"), CancellationToken.None);
+
+        // Assert
+        var call = _broadcast.CallsTo(nameof(ITelemetryBroadcastPort.PublishAsync)).Single();
+        Assert.Equal("store-1", call.Args[0]);
+        var announced = Assert.IsType<LiveTelemetryResource>(call.Args[1]);
+        Assert.Equal((_binding.EquipmentId, "rd-live"), (announced.EquipmentId, announced.Reading.ReadingId));
+    }
+
+    [Fact]
+    public async Task Ingest_ReadingOlderThanTheLiveWindow_IsNotAnnounced()
+    {
+        // Arrange
+        LinkedAndVerified();
+        var sut = CreateSut();
+
+        // Act: a buffered reading from two hours ago is history, not live telemetry
+        await sut.Ingest(DeviceId, Reading("rd-old", DateTime.UtcNow.AddHours(-2)), CancellationToken.None);
+
+        // Assert
+        Assert.Empty(_broadcast.CallsTo(nameof(ITelemetryBroadcastPort.PublishAsync)));
     }
 
     [Fact]

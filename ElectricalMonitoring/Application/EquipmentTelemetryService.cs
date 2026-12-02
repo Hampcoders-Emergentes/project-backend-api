@@ -41,7 +41,7 @@ public sealed record EquipmentTelemetryResource(string EquipmentId, string State
     EquipmentMeasurementResource? LastMeasurement);
 
 public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipmentTelemetryRepository repository,
-    IDeviceLinkAuthority authority, IAlertIntakeFacade alerts, IAuditTrail? audit = null)
+    IDeviceLinkAuthority authority, IAlertIntakeFacade alerts, IAuditTrail? audit = null, ITelemetryBroadcastPort? broadcast = null)
 {
     public async Task<DeviceBindingResource> Link(UserId actor, string storeId, string areaId, string equipmentId,
         string deviceId, CancellationToken ct)
@@ -121,23 +121,27 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
     private static bool Verified(EquipmentDeviceBinding link, AuthorizedDevice? device) =>
         device != null && device.SerialNumber == link.SerialNumber;
     /// <summary>The binding of an authenticated device, re-checked against the registry on every call.</summary>
-    private async Task<EquipmentDeviceBinding> MachineLink(string deviceId, CancellationToken ct)
+    private async Task<EquipmentDeviceBinding> MachineLink(string deviceId, CancellationToken ct) => (await VerifiedMachineLink(deviceId, ct)).Link;
+    /// <summary>The binding plus the store of its verified device (the realtime group the reading is announced to).</summary>
+    private async Task<(EquipmentDeviceBinding Link, string StoreId)> VerifiedMachineLink(string deviceId, CancellationToken ct)
     {
         var link = await repository.ByDevice(deviceId, ct) ?? throw new DeviceNotLinkedException();
-        if (!Verified(link, await authority.Verify(link.OwnerUserId, link.DeviceId, ct))) throw new EquipmentAccessException();
-        return link;
+        var device = await authority.Verify(link.OwnerUserId, link.DeviceId, ct);
+        if (!Verified(link, device)) throw new EquipmentAccessException();
+        return (link, device!.StoreId);
     }
     /// <summary>Stores one live reading and evaluates it. Returns ACCEPTED, or DUPLICATE for an identical resend.</summary>
     public async Task<string> Ingest(string deviceId, DeviceReadingInput input, CancellationToken ct)
     {
-        var link = await MachineLink(deviceId, ct);
+        var (link, storeId) = await VerifiedMachineLink(deviceId, ct);
         var thresholds = await repository.ThresholdsOf(link.EquipmentId, ct);
         var reading = EquipmentMeasurement.Capture(link, input.ReadingId, input.Timestamp, input.Voltage, input.Current,
             input.PowerFactor, input.Frequency, input.Source, DateTime.UtcNow, input.LeakageCurrentAmps, input.RelativeHumidityPercent,
             input.PanelSurfaceMoistureDetected, input.TemperatureCelsius);
         var existing = await repository.FindReading(link.Id, input.ReadingId, ct);
         if (existing != null) { if (!existing.SamePayload(reading)) throw new EquipmentConflictException(); return ReadingOutcome.Duplicate; }
-        if (DateTime.UtcNow - reading.CapturedAtUtc <= TimeSpan.FromMinutes(thresholds.DisconnectionThresholdMin))
+        var live = DateTime.UtcNow - reading.CapturedAtUtc <= TimeSpan.FromMinutes(thresholds.DisconnectionThresholdMin);
+        if (live)
         {
             var window = (await repository.Recent(link.Id, ct)).Where(r => r.CapturedAtUtc <= reading.CapturedAtUtc)
                 .Take(119).Select(r => r.AsReading()).Append(reading.AsReading()).ToArray();
@@ -152,6 +156,13 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
         repository.Add(reading); await repository.Save(ct);
         // The measurement and its alert are committed; only now may subscribers be told about the alert.
         await alerts.PublishCommitted(ct);
+        // Only live readings are announced: a late reading is history, and the realtime view must not go back in time.
+        if (live && broadcast != null)
+            await broadcast.PublishAsync(storeId, new(link.EquipmentId, new EquipmentMeasurementResource(reading.ReadingId,
+                reading.CapturedAtUtc, reading.ReceivedAtUtc, reading.TimestampBasis, reading.Voltage, reading.Current,
+                reading.PowerFactor, reading.Frequency, reading.Source, reading.AsReading().ActivePowerKw, reading.AnomalyType,
+                reading.Severity, reading.LeakageCurrentAmps, reading.RelativeHumidityPercent, reading.PanelSurfaceMoistureDetected,
+                reading.TemperatureCelsius)), ct);
         return ReadingOutcome.Accepted;
     }
 
