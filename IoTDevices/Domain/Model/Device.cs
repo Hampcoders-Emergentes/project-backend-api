@@ -34,6 +34,11 @@ public sealed partial class Device
     public string SerialNumber { get; private set; } = null!;
     public string? FirmwareVersion { get; private set; }
     public string KeyHash { get; private set; } = null!;
+    /// <summary>
+    ///     The key secret encrypted at rest so the owner can view the key again. Null when it was issued before recovery
+    ///     existed or key encryption is not configured. Authentication only ever uses <see cref="KeyHash"/>.
+    /// </summary>
+    public string? KeySecretProtected { get; private set; }
     public string Status { get; private set; } = null!;
     public string ConnectionState { get; private set; } = null!;
     public DateTime? LastSeenAtUtc { get; private set; }
@@ -77,6 +82,7 @@ public sealed partial class Device
     {
         if (!IsActive) return;
         Status = DeviceStatus.Decommissioned;
+        KeySecretProtected = null;
         DecommissionedAtUtc = nowUtc;
         ConnectionState = DeviceConnectionState.Offline;
         ConnectionChangedAtUtc = nowUtc;
@@ -114,8 +120,17 @@ public sealed partial class Device
     {
         var (plain, hash) = DeviceKey.Issue(Id);
         KeyHash = hash;
+        KeySecretProtected = null; // a stale ciphertext must never outlive the key it belongs to
         KeyIssuedAtUtc = nowUtc;
         return plain;
+    }
+
+    /// <summary>Stores the encrypted secret of the key just issued so it can be shown again.</summary>
+    public void KeepRecoverable(string protectedSecret)
+    {
+        if (string.IsNullOrWhiteSpace(protectedSecret)) throw new ArgumentException("The protected secret is required.");
+        EnsureActive();
+        KeySecretProtected = protectedSecret;
     }
 
     private void EnsureActive()

@@ -1149,6 +1149,10 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Property<DateTime>("KeyIssuedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("KeySecretProtected")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime?>("LastSeenAtUtc")
                         .HasColumnType("timestamp with time zone");
 

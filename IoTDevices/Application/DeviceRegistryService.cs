@@ -12,7 +12,7 @@ public sealed record DeviceCredentialResource(DeviceResource Device, string Devi
 
 /// <summary>Store manager operations on the store's device registry.</summary>
 public sealed class DeviceRegistryService(IDeviceRepository devices, IStoreAccessFacade stores,
-    Subscriptions.Interfaces.ACL.ISubscriptionPlanFacade? plans = null)
+    Subscriptions.Interfaces.ACL.ISubscriptionPlanFacade? plans = null, IDeviceKeyVault? vault = null)
 {
     public async Task<DeviceCredentialResource> Register(UserId actor, string storeId, string serialNumber, string? firmwareVersion,
         CancellationToken ct)
@@ -25,6 +25,7 @@ public sealed class DeviceRegistryService(IDeviceRepository devices, IStoreAcces
                 (await devices.ListByStoreAsync(actor, storeId, ct)).Count(d => d.IsActive), "sensors per store");
         }
         var (device, key) = Device.Register(actor, storeId, serialNumber, firmwareVersion, DateTime.UtcNow);
+        KeepRecoverable(device, key);
         devices.Add(device);
         await devices.Save(ct);
         return new(Resource(device), key);
@@ -43,8 +44,28 @@ public sealed class DeviceRegistryService(IDeviceRepository devices, IStoreAcces
     {
         var device = await RequireDevice(actor, storeId, deviceId, ct);
         var key = device.RotateKey(DateTime.UtcNow);
+        KeepRecoverable(device, key);
         await devices.Save(ct);
         return new(Resource(device), key);
+    }
+
+    /// <summary>
+    ///     Shows the current key again to the store manager. The secret is decrypted only for this call; a ciphertext that
+    ///     no longer matches the stored hash is treated as unrecoverable instead of returning a key that would not work.
+    /// </summary>
+    public async Task<DeviceCredentialResource> RevealKey(UserId actor, string storeId, string deviceId, CancellationToken ct)
+    {
+        var device = await RequireDevice(actor, storeId, deviceId, ct);
+        if (!device.IsActive) throw new InvalidOperationException("The device is decommissioned.");
+        var secret = device.KeySecretProtected is { } sealedSecret ? vault?.Unprotect(device.Id, sealedSecret) : null;
+        if (secret == null || !DeviceKey.Matches(secret, device.KeyHash)) throw new DeviceKeyNotRecoverableException();
+        return new(Resource(device), $"{device.Id}.{secret}");
+    }
+
+    private void KeepRecoverable(Device device, string plainKey)
+    {
+        if (vault is not { IsAvailable: true } || !DeviceKey.TryParse(plainKey, out _, out var secret)) return;
+        device.KeepRecoverable(vault.Protect(device.Id, secret));
     }
 
     public async Task<DeviceResource> Decommission(UserId actor, string storeId, string deviceId, CancellationToken ct)

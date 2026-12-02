@@ -17,3 +17,7 @@ public interface IDeviceRepository
 
 public sealed class DeviceConflictException() : Exception("A device with this serial number is already registered.");
 public sealed class DeviceNotFoundException() : Exception("Device not found.");
+
+/// <summary>The device key cannot be shown again: issued before recovery existed, or key encryption is not configured.</summary>
+public sealed class DeviceKeyNotRecoverableException()
+    : InvalidOperationException("This device key cannot be recovered. Rotate the key to issue a new one.");

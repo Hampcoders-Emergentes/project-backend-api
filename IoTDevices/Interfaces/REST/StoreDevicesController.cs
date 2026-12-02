@@ -40,6 +40,19 @@ public sealed class StoreDevicesController(DeviceRegistryService registry) : Con
     public Task<ActionResult<DeviceCredentialResource>> RotateKey(string storeId, string deviceId) =>
         Execute(actor => registry.RotateKey(actor, storeId, deviceId, HttpContext.RequestAborted));
 
+    /// <summary>
+    ///     Shows the current device key again (manager of the store only, audited, never cached). 409 when the key was issued
+    ///     before recovery existed or key encryption is not configured: rotate the key instead.
+    /// </summary>
+    [HttpGet("{deviceId}/key")]
+    [ProducesResponseType(typeof(DeviceCredentialResource), StatusCodes.Status200OK)]
+    public Task<ActionResult<DeviceCredentialResource>> RevealKey(string storeId, string deviceId)
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.Pragma = "no-cache";
+        return Execute(actor => registry.RevealKey(actor, storeId, deviceId, HttpContext.RequestAborted));
+    }
+
     [HttpPost("{deviceId}/decommission")]
     public Task<ActionResult<DeviceResource>> Decommission(string storeId, string deviceId) =>
         Execute(actor => registry.Decommission(actor, storeId, deviceId, HttpContext.RequestAborted));

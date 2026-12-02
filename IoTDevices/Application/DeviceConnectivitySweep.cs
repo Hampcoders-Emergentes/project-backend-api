@@ -13,6 +13,8 @@ public sealed class IoTDeviceSettings
     /// <summary>An online device with no heartbeat for longer than this is marked OFFLINE (30 s).</summary>
     public int OfflineAfterSeconds { get; set; } = 30;
     public int SweepIntervalSeconds { get; set; } = 10;
+    /// <summary>Base64 of 32 random bytes that encrypt device key secrets at rest. Environment variable IoT__KeyEncryptionKey.</summary>
+    public string? KeyEncryptionKey { get; set; }
 }
 
 /// <summary>Marks silent devices offline and announces each transition after it is committed.</summary>

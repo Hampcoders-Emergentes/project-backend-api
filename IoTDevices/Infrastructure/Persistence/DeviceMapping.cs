@@ -20,6 +20,7 @@ public static class DeviceMapping
         devices.Property(d => d.SerialNumber).HasMaxLength(Device.SerialMaxLength).IsRequired();
         devices.Property(d => d.FirmwareVersion).HasMaxLength(Device.FirmwareMaxLength);
         devices.Property(d => d.KeyHash).HasMaxLength(64).IsRequired();
+        devices.Property(d => d.KeySecretProtected).HasMaxLength(200);
         devices.Property(d => d.Status).HasMaxLength(20).IsRequired();
         devices.Property(d => d.ConnectionState).HasMaxLength(20).IsRequired();
         devices.HasIndex(d => d.SerialNumber).IsUnique();
