@@ -104,6 +104,20 @@ public sealed class EquipmentTelemetryService(IStoreAccessFacade access, IEquipm
             r.ReceivedAtUtc, r.TimestampBasis, r.Voltage, r.Current, r.PowerFactor, r.Frequency, r.Source,
             r.AnomalyType, r.Severity)).ToArray(), query.Page, query.PageSize, total);
     }
+    public async Task<MeasurementSeriesResource> GetSeries(UserId actor, string storeId, string areaId, string equipmentId,
+        MeasurementSeriesQuery query, CancellationToken ct)
+    {
+        await access.RequireEquipment(actor, storeId, areaId, equipmentId, ct);
+        var rows = await repository.Series(actor, equipmentId, query.FromUtc, query.ToUtc, query.BucketSeconds, ct);
+        var step = TimeSpan.FromSeconds(query.BucketSeconds);
+        var buckets = rows.Select(r => new MeasurementSeriesBucketResource(
+            DateTime.SpecifyKind(query.FromUtc + step * r.Index, DateTimeKind.Utc), r.LastCapturedAtUtc, r.Count, r.AnomalyCount,
+            r.AnomalyType, new(r.VoltageAvg, r.VoltageMin, r.VoltageMax), new(r.CurrentAvg, r.CurrentMin, r.CurrentMax),
+            new(r.PowerFactorAvg, r.PowerFactorMin, r.PowerFactorMax), new(r.FrequencyAvg, r.FrequencyMin, r.FrequencyMax),
+            r.TemperatureAvg is { } avg && r.TemperatureMin is { } min && r.TemperatureMax is { } max ? new SeriesStat(avg, min, max) : null))
+            .ToArray();
+        return new(query.FromUtc, query.ToUtc, query.BucketSeconds, rows.Sum(r => r.Count), buckets);
+    }
     private static bool Verified(EquipmentDeviceBinding link, AuthorizedDevice? device) =>
         device != null && device.SerialNumber == link.SerialNumber;
     /// <summary>The binding of an authenticated device, re-checked against the registry on every call.</summary>

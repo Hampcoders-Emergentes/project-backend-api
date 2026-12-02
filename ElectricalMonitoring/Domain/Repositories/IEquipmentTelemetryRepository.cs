@@ -7,6 +7,12 @@ namespace Hampcoders.Electrolink.API.ElectricalMonitoring.Domain.Repositories;
 public sealed record BindingSilenceRow(string BindingId, string EquipmentId, UserId OwnerUserId, DateTime LinkedAtUtc,
     DateTime? LastCapturedAtUtc, int DisconnectionThresholdMin, bool UsesDefaultThresholds);
 
+/// <summary>Database aggregate of one bucket, keyed by its zero-based index from the start of the range.</summary>
+public sealed record SeriesBucketRow(long Index, int Count, DateTime LastCapturedAtUtc, int AnomalyCount, string? AnomalyType,
+    float VoltageAvg, float VoltageMin, float VoltageMax, float CurrentAvg, float CurrentMin, float CurrentMax,
+    float PowerFactorAvg, float PowerFactorMin, float PowerFactorMax, float FrequencyAvg, float FrequencyMin, float FrequencyMax,
+    float? TemperatureAvg, float? TemperatureMin, float? TemperatureMax);
+
 public sealed record PowerSampleRow(string EquipmentId, DateTime CapturedAtUtc, float Voltage, float Current, float PowerFactor);
 
 public interface IEquipmentTelemetryRepository
@@ -25,6 +31,12 @@ public interface IEquipmentTelemetryRepository
     Task<List<EquipmentMeasurement>> Recent(string bindingId, CancellationToken ct);
     Task<(List<EquipmentMeasurement> Rows, int Total)> History(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor,
         string storeId, string areaId, string equipmentId, DateTime fromUtc, DateTime toUtc, int skip, int take, CancellationToken ct);
+    /// <summary>
+    ///     Readings of the equipment (every binding it ever had, owned by the actor) in [fromUtc, toUtc) aggregated into
+    ///     buckets of <paramref name="bucketSeconds"/> by one grouped query. Empty buckets are not returned.
+    /// </summary>
+    Task<List<SeriesBucketRow>> Series(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor, string equipmentId,
+        DateTime fromUtc, DateTime toUtc, int bucketSeconds, CancellationToken ct);
     /// <summary>All stored samples of a store's equipment in [fromUtc, toUtc), by equipment then capture time.</summary>
     /// <param name="equipmentId">Optional: limit the samples to one equipment of the store.</param>
     Task<List<PowerSampleRow>> PowerSamples(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor, string storeId,

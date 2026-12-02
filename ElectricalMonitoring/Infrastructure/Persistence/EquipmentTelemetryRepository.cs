@@ -58,6 +58,28 @@ public sealed class EquipmentTelemetryRepository(ElectroLinkDbContext context) :
             .Skip(skip).Take(take).ToListAsync(ct);
         return (rows, total);
     }
+    public Task<List<SeriesBucketRow>> Series(UserId actor, string equipmentId, DateTime fromUtc, DateTime toUtc, int bucketSeconds,
+        CancellationToken ct) => SeriesQuery(actor, equipmentId, fromUtc, toUtc, bucketSeconds).ToListAsync(ct);
+    /// <summary>
+    ///     One grouped query. The service has already authorized the store/area/equipment chain; this keeps the binding-owner
+    ///     check and lets PostgreSQL use the (BindingId, CapturedAtUtc) index with a semi-join instead of a five-table join.
+    /// </summary>
+    public IQueryable<SeriesBucketRow> SeriesQuery(UserId actor, string equipmentId, DateTime fromUtc, DateTime toUtc, int bucketSeconds)
+    {
+        var bindingIds = context.DeviceBindings.AsNoTracking()
+            .Where(b => b.EquipmentId == equipmentId && b.OwnerUserId == actor).Select(b => b.Id);
+        return context.Measurements.AsNoTracking()
+            .Where(r => bindingIds.Contains(r.BindingId) && r.CapturedAtUtc >= fromUtc && r.CapturedAtUtc < toUtc)
+            .GroupBy(r => Math.Floor((r.CapturedAtUtc - fromUtc).TotalSeconds / bucketSeconds))
+            .OrderBy(g => g.Key)
+            .Select(g => new SeriesBucketRow((long)g.Key, g.Count(), g.Max(r => r.CapturedAtUtc),
+                g.Count(r => r.AnomalyType != null), g.Max(r => r.AnomalyType),
+                g.Average(r => r.Voltage), g.Min(r => r.Voltage), g.Max(r => r.Voltage),
+                g.Average(r => r.Current), g.Min(r => r.Current), g.Max(r => r.Current),
+                g.Average(r => r.PowerFactor), g.Min(r => r.PowerFactor), g.Max(r => r.PowerFactor),
+                g.Average(r => r.Frequency), g.Min(r => r.Frequency), g.Max(r => r.Frequency),
+                g.Average(r => r.TemperatureCelsius), g.Min(r => r.TemperatureCelsius), g.Max(r => r.TemperatureCelsius)));
+    }
     public Task<List<PowerSampleRow>> PowerSamples(Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects.UserId actor, string storeId,
         DateTime fromUtc, DateTime toUtc, CancellationToken ct, string? equipmentId = null) =>
         (from reading in context.Measurements.AsNoTracking()

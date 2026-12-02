@@ -48,6 +48,15 @@ public sealed class EquipmentDeviceController(EquipmentTelemetryService telemetr
         [FromQuery] string? from, [FromQuery] string? to, [FromQuery] PageRequest? paging = null) =>
         Execute(actor => telemetry.GetHistory(actor, storeId, areaId, equipmentId,
             MeasurementHistoryQuery.Parse(from, to, (paging ??= new()).Page, paging.PageSize), HttpContext.RequestAborted));
+    /// <summary>
+    ///     Chart-ready history of [from, to) (up to 366 days) aggregated server-side into at most <c>buckets</c> time buckets
+    ///     (default 120, max 500): avg/min/max per metric and the anomaly count. Use it instead of paging raw samples.
+    /// </summary>
+    [HttpGet("measurements/series")]
+    public Task<ActionResult<MeasurementSeriesResource>> GetSeries(string storeId, string areaId, string equipmentId,
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? buckets = null) =>
+        Execute(actor => telemetry.GetSeries(actor, storeId, areaId, equipmentId,
+            MeasurementSeriesQuery.Parse(from, to, buckets), HttpContext.RequestAborted));
     private async Task<ActionResult<T>> Execute<T>(Func<UserId, Task<T>> action, Func<T, ActionResult<T>>? created = null)
     {
         if (HttpContext.Items["User"] is not User actor) return Unauthorized();
