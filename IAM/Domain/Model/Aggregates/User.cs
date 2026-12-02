@@ -126,20 +126,21 @@ public class User : BaseAggregateRoot
 
     /// <summary>
     ///     Provisions a store worker. The password hash must be unusable (random): workers authenticate only with
-    ///     their DNI and PIN. No profile is created for workers.
+    ///     their DNI and PIN. No profile is created for workers. Managers provision workers under a synthetic email; a worker
+    ///     who joins through a QR invite keeps the real <paramref name="email"/> they registered with.
     /// </summary>
     public static User ProvisionWorker(string dni, string fullName, string storeId, string pinHash, HashedPassword unusablePassword,
-        UserId provisionedBy, DateTime nowUtc)
+        UserId provisionedBy, DateTime nowUtc, Email? email = null, string? roleLabel = null)
     {
         if (string.IsNullOrWhiteSpace(storeId)) throw new ArgumentException("storeId is required.");
         var user = new User
         {
             Id = UserId.NewUserId(),
-            Email = WorkerEmail(dni),
+            Email = email ?? WorkerEmail(dni),
             PasswordHash = unusablePassword,
             Role = AccessRole.Worker,
             Status = EUserStatus.Active,
-            Worker = WorkerCredential.Issue(dni, storeId, fullName, pinHash, provisionedBy.Value, nowUtc)
+            Worker = WorkerCredential.Issue(dni, storeId, fullName, pinHash, provisionedBy.Value, nowUtc, roleLabel)
         };
         user.RaiseDomainEvent(new WorkerProvisionedEvent(user.Id.Value, storeId, provisionedBy.Value, nowUtc));
         return user;

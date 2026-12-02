@@ -39,4 +39,7 @@ public interface ITokenService
     string HashRefreshToken(string refreshToken);
 
     TimeSpan RefreshTokenLifetime { get; }
+
+    /// <summary>Lifetime of an access token (the <c>expiresIn</c> of a new session).</summary>
+    TimeSpan AccessTokenLifetime { get; }
 }

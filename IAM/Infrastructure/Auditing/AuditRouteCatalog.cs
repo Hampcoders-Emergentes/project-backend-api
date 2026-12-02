@@ -35,6 +35,8 @@ public static partial class AuditRouteCatalog
         R("PUT", @"/\{workerId\}/pin$", AuditEventTypes.WorkerPinReset, AuditCategories.Security, "Worker", "workerId", "Reset a worker PIN"),
         R("PATCH", @"/\{workerId\}$", AuditEventTypes.WorkerUpdated, AuditCategories.Security, "Worker", "workerId", "Updated a worker account"),
         R("DELETE", @"/\{workerId\}$", AuditEventTypes.WorkerDeactivated, AuditCategories.Security, "Worker", "workerId", "Removed a worker account"),
+        R("POST", @"auth/workers/join$", AuditEventTypes.WorkerJoinedViaQr, AuditCategories.Operations, "Worker", null, "Joined the store through the QR invite"),
+        R("POST", @"stores/\{storeId\}/worker-invite/rotate$", AuditEventTypes.WorkerInviteRotated, AuditCategories.Security, "Store", "storeId", "Rotated the worker invite code"),
         // Alerts
         R("POST", @"alerts/\{alertId\}/(acknowledge|acknowledgement)$", AuditEventTypes.AlertAcknowledged, AuditCategories.Alerts, "Alert", "alertId", "Acknowledged an alert"),
         R("POST", @"alerts/\{alertId\}/assign$", AuditEventTypes.AlertAssigned, AuditCategories.Alerts, "Alert", "alertId", "Assigned an alert to a technician"),

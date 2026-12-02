@@ -17,7 +17,7 @@ public sealed class PlanPricingSettings
 /// <param name="Price">Null when the plan is quoted by sales (ENTERPRISE) or pricing is unavailable.</param>
 public sealed record PlanPriceResource(string Currency, decimal? MonthlyPerStore, decimal? AnnualPerStore);
 public sealed record PlanResource(string Code, string Name, int? MaxStores, int? MaxEquipmentPerStore, int? MaxSensorsPerStore,
-    IReadOnlyList<string> Features, PlanPriceResource? Price, bool PurchasableOnline, string? ContactUrl);
+    int? MaxWorkersPerStore, IReadOnlyList<string> Features, PlanPriceResource? Price, bool PurchasableOnline, string? ContactUrl);
 public sealed record ComplianceEvidenceResource(string Title, string Description);
 
 /// <param name="PricingAvailable">False when prices could not be loaded; plans and the contact option are still shown.</param>
@@ -45,7 +45,7 @@ public sealed class SubscriptionPlansController(Microsoft.Extensions.Options.IOp
         }
         var available = prices is { BasicMonthlyPerStore: not null, PremiumMonthlyPerStore: not null };
         var plans = PlanCatalog.All.Select(l => new PlanResource(l.Plan, Name(l.Plan), l.MaxStores, l.MaxEquipmentPerStore, l.MaxSensorsPerStore,
-            PlanCatalog.Features(l.Plan), available ? Price(l.Plan, prices!) : null, l.Plan != "ENTERPRISE" && available,
+            l.MaxWorkersPerStore, PlanCatalog.Features(l.Plan), available ? Price(l.Plan, prices!) : null, l.Plan != "ENTERPRISE" && available,
             l.Plan == "ENTERPRISE" || !available ? ContactUrl : null)).ToList();
         Response.Headers.CacheControl = "public, max-age=300";
         return Ok(new PlanCatalogResource(available, available ? null : "Pricing is temporarily unavailable. Contact us for a quote.",

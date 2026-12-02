@@ -40,6 +40,8 @@ public static class AuditEventTypes
     public const string WorkerDeactivated = "WORKER_DEACTIVATED";
     public const string WorkerReactivated = "WORKER_REACTIVATED";
     public const string WorkerPinReset = "WORKER_PIN_RESET";
+    public const string WorkerJoinedViaQr = "WORKER_JOINED_VIA_QR";
+    public const string WorkerInviteRotated = "WORKER_INVITE_ROTATED";
     public const string ComplianceSubmitted = "COMPLIANCE_SUBMITTED";
     public const string ChecklistDraftSaved = "CHECKLIST_DRAFT_SAVED";
     public const string CertificateRegistered = "CERTIFICATE_REGISTERED";

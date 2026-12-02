@@ -66,6 +66,9 @@ public class UserRepository(ElectroLinkDbContext context) : BaseRepository<User,
     public Task<User?> FindWorkerByDniAsync(string dni) =>
         Context.Set<User>().FirstOrDefaultAsync(u => u.Worker != null && u.Worker.Dni == dni);
 
+    public Task<int> CountWorkersAsync(string storeId) =>
+        Context.Set<User>().CountAsync(u => u.Worker != null && u.Worker.StoreId == storeId);
+
     public Task<List<User>> ListWorkersAsync(string storeId) =>
         Context.Set<User>().Where(u => u.Worker != null && u.Worker.StoreId == storeId).OrderBy(u => u.Worker!.FullName).ToListAsync();
 }

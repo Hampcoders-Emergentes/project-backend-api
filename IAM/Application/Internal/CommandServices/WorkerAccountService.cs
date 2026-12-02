@@ -130,7 +130,7 @@ public sealed class WorkerAccountService(IUserRepository users, IRefreshTokenRep
         bool accepted;
         try
         {
-            accepted = worker.CompletePinSignIn(pin.Length == 4 && hashing.VerifyPassword(pin, worker.Worker.PinHash), now);
+            accepted = worker.CompletePinSignIn(pin.Length is >= 4 and <= 6 && hashing.VerifyPassword(pin, worker.Worker.PinHash), now);
         }
         catch (WorkerAccountLockedException)
         {

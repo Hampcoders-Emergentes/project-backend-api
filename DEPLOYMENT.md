@@ -33,6 +33,7 @@ migrations on startup (`Database:MigrateOnStartup=true`, guarded by EF's migrati
 | `Stripe__SecretKey`, `Stripe__WebhookSecret`, `Stripe__PublishableKey`, `Stripe__SuccessUrl`, `Stripe__CancelUrl`, `Stripe__BaseUrl`, `Stripe__Prices__PremiumMonthly`, `Stripe__Prices__PremiumAnnual` | Premium checkout; or `ExternalProviders__Payment=disabled` |
 | `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret` | Profile photos and anomaly report photos (without them the report photo endpoints answer 503); or `ExternalProviders__FileStorage=disabled` |
 | `ReportPhotos__UrlLifetimeMinutes`, `ReportPhotos__AttachWindowAfterResolutionHours`, `ReportPhotos__RetentionDays` | Report photo links (60), photos accepted after resolution (24 h), retention after resolution (365 days, 0 = forever) |
+| `WorkerInvites__LifetimeDays` | Days a store worker QR invite stays valid before a new one is issued (7, range 1–90) |
 | `Subscriptions__DemoRequests__SalesInbox` | Email that receives demo requests |
 | `Subscriptions__Plans__PremiumMonthlyPerStore`, `Subscriptions__Plans__PremiumAnnualPerStore`, `Subscriptions__Plans__Currency` | Public prices of `GET /api/v1/subscriptions/plans` |
 | `Notifications__Sms__GatewayUrl`, `Notifications__Sms__ApiKey` | SMS gateway (without it SMS are logged) |
