@@ -24,6 +24,24 @@ public class DeviceTests
         Assert.True(DeviceKey.Matches(secret, device.KeyHash));
     }
 
+    [Fact]
+    public void KeepRecoverable_IsClearedByRotationAndDecommission()
+    {
+        // Arrange
+        var (device, _) = NewDevice();
+        device.KeepRecoverable("v1.sealed");
+        Assert.Equal("v1.sealed", device.KeySecretProtected);
+
+        // Act & Assert: a rotated key must not keep the old ciphertext
+        device.RotateKey(Now);
+        Assert.Null(device.KeySecretProtected);
+
+        device.KeepRecoverable("v1.sealed");
+        device.Decommission(Now);
+        Assert.Null(device.KeySecretProtected);
+        Assert.Throws<InvalidOperationException>(() => device.KeepRecoverable("v1.sealed"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
