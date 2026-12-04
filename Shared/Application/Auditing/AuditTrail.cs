@@ -46,6 +46,9 @@ public static class AuditEventTypes
     public const string ChecklistDraftSaved = "CHECKLIST_DRAFT_SAVED";
     public const string CertificateRegistered = "CERTIFICATE_REGISTERED";
     public const string SignatureRegistered = "SIGNATURE_REGISTERED";
+    public const string InspectorCreated = "INSPECTOR_CREATED";
+    public const string InspectorUpdated = "INSPECTOR_UPDATED";
+    public const string InspectorDeleted = "INSPECTOR_DELETED";
     public const string ReportRequested = "REPORT_REQUESTED";
     public const string ReportGenerated = "REPORT_GENERATED";
     public const string ReportFailed = "REPORT_FAILED";

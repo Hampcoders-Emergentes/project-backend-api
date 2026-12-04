@@ -193,6 +193,26 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.ToTable("alerts", "alert_management");
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("AlertId")
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
+                    b.Property<DateTime>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "AlertId");
+
+                    b.HasIndex("AlertId");
+
+                    b.ToTable("alert_archives", "alert_management");
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.ManualReportRecord", b =>
                 {
                     b.Property<string>("Id")
@@ -295,26 +315,6 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasIndex("ReportId", "UploadedAtUtc");
 
                     b.ToTable("report_photos", "alert_management");
-                });
-
-            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("AlertId")
-                        .HasMaxLength(70)
-                        .HasColumnType("character varying(70)");
-
-                    b.Property<DateTime>("ArchivedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("UserId", "AlertId");
-
-                    b.HasIndex("AlertId");
-
-                    b.ToTable("alert_archives", "alert_management");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.ReportPhotoUpload", b =>
@@ -495,6 +495,53 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasIndex("StoreId", "CreatedAtUtc");
 
                     b.ToTable("report_jobs", "analytics");
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance.ChecklistInspector", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(42)
+                        .HasColumnType("character varying(42)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("StaffCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("StaffCodeKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("StoreId")
+                        .IsRequired()
+                        .HasMaxLength(38)
+                        .HasColumnType("character varying(38)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId", "StaffCodeKey")
+                        .IsUnique();
+
+                    b.ToTable("checklist_inspectors", "store_management");
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance.OhsReport", b =>
@@ -2175,6 +2222,15 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.Navigation("AttachedReports");
                 });
 
+            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
+                {
+                    b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.Alert", null)
+                        .WithMany()
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.ManualReportRecord", b =>
                 {
                     b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.Alert", null)
@@ -2201,15 +2257,6 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                     b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.ManualReportRecord", null)
                         .WithMany()
                         .HasForeignKey("ReportId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Hampcoders.Electrolink.API.AlertManagement.Domain.AlertArchive", b =>
-                {
-                    b.HasOne("Hampcoders.Electrolink.API.AlertManagement.Domain.Alert", null)
-                        .WithMany()
-                        .HasForeignKey("AlertId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -2242,6 +2289,15 @@ namespace Hampcoders.Electrolink.API.Shared.Infrastructure.Persistence.EFC.Migra
                 });
 
             modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Aggregates.ReportJob", b =>
+                {
+                    b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hampcoders.Electrolink.API.Analytics.Domain.Model.Compliance.ChecklistInspector", b =>
                 {
                     b.HasOne("Hampcoders.Electrolink.API.StoreAssets.Domain.Model.Store", null)
                         .WithMany()

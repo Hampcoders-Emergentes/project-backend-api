@@ -38,6 +38,7 @@ public static class WebApplicationBuilderExtensions
         builder.Services.AddScoped<IComplianceSignaturePort, ComplianceSignatureAdapter>();
         builder.Services.AddSingleton<IOhsReportGenerator, OhsReportPdfGenerator>();
         builder.Services.AddScoped<SafetyChecklistService>();
+        builder.Services.AddScoped<ChecklistInspectorService>();
         builder.Services.AddScoped<ComplianceAssessmentService>();
 
         // Queued (asynchronous) energy and OHS report generation

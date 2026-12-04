@@ -14,6 +14,9 @@ public class AuditRouteCatalogTests
     [InlineData("POST", "api/v1/stores/{storeId}/workers", "WORKER_CREATED", "SECURITY", null)]
     [InlineData("POST", "api/v1/stores/{storeId}/compliance/checklists", "COMPLIANCE_SUBMITTED", "COMPLIANCE", null)]
     [InlineData("GET", "api/v1/stores/{storeId}/compliance/reports/{reportId}/download", "REPORT_EXPORTED", "COMPLIANCE", "reportId")]
+    [InlineData("POST", "api/v1/stores/{storeId}/compliance/inspectors", "INSPECTOR_CREATED", "COMPLIANCE", null)]
+    [InlineData("PUT", "api/v1/stores/{storeId}/compliance/inspectors/{inspectorId}", "INSPECTOR_UPDATED", "COMPLIANCE", "inspectorId")]
+    [InlineData("DELETE", "api/v1/stores/{storeId}/compliance/inspectors/{inspectorId}", "INSPECTOR_DELETED", "COMPLIANCE", "inspectorId")]
     public void Describe_WithKnownEndpoint_ReturnsItsBusinessEvent(string method, string template, string eventType, string category, string? key)
     {
         // Act

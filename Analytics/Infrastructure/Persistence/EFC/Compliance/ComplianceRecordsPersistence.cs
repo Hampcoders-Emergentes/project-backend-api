@@ -27,6 +27,17 @@ public static class ComplianceRecordsMapping
         c.HasIndex(x => new { x.StoreId, x.WeekStartDate });
         c.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Cascade);
 
+        var i = model.Entity<ChecklistInspector>();
+        i.ToTable("checklist_inspectors", Schema); i.HasKey(x => x.Id);
+        i.Property(x => x.Id).HasMaxLength(42);
+        i.Property(x => x.StoreId).HasMaxLength(38).IsRequired();
+        i.Property(x => x.StaffCode).HasMaxLength(ChecklistInspector.StaffCodeMax).IsRequired();
+        i.Property(x => x.StaffCodeKey).HasMaxLength(ChecklistInspector.StaffCodeMax).IsRequired();
+        i.Property(x => x.FullName).HasMaxLength(ChecklistInspector.FullNameMax).IsRequired();
+        i.Property(x => x.JobTitle).HasMaxLength(ChecklistInspector.JobTitleMax);
+        i.HasIndex(x => new { x.StoreId, x.StaffCodeKey }).IsUnique();
+        i.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Cascade);
+
         var r = model.Entity<OhsReport>();
         r.ToTable("ohs_reports", Schema); r.HasKey(x => x.Id);
         r.Property(x => x.Id).HasMaxLength(42);
@@ -65,6 +76,14 @@ public sealed class ComplianceRecordsRepository(ElectroLinkDbContext context) : 
     }
 
 
+
+    public void Add(ChecklistInspector inspector) => context.Set<ChecklistInspector>().Add(inspector);
+    public Task<ChecklistInspector?> FindInspector(string storeId, string inspectorId, CancellationToken ct) =>
+        context.Set<ChecklistInspector>().SingleOrDefaultAsync(i => i.StoreId == storeId && i.Id == inspectorId, ct);
+    public Task<List<ChecklistInspector>> ListInspectors(string storeId, CancellationToken ct) =>
+        context.Set<ChecklistInspector>().Where(i => i.StoreId == storeId).OrderByDescending(i => i.IsDefault).ThenBy(i => i.FullName).ThenBy(i => i.Id)
+            .ToListAsync(ct);
+    public void Remove(ChecklistInspector inspector) => context.Set<ChecklistInspector>().Remove(inspector);
 
     public void Add(OhsReport report) => context.Set<OhsReport>().Add(report);
     public Task<OhsReport?> FindReport(string storeId, string reportId, CancellationToken ct) =>

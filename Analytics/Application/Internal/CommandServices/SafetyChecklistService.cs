@@ -10,7 +10,9 @@ using Hampcoders.Electrolink.API.Shared.Domain.Model.ValueObjects;
 namespace Hampcoders.Electrolink.API.Analytics.Application.Internal.CommandServices;
 
 public sealed record ChecklistItemInput(string Code, string Result, string? Notes);
-public sealed record SaveWeeklyChecklistCommand(UserId Actor, string StoreId, string? ChecklistId, string InspectorStaffId, string InspectorName,
+/// <param name="InspectorId">Saved inspector to record. Alternative to <c>InspectorStaffId</c> + <c>InspectorName</c>; when none is sent the store's
+/// default inspector is used (a draft being revised keeps its current inspector).</param>
+public sealed record SaveWeeklyChecklistCommand(UserId Actor, string StoreId, string? ChecklistId, string? InspectorId, string? InspectorStaffId, string? InspectorName,
     DateOnly? WeekOf, IReadOnlyList<ChecklistItemInput> Items, string? Observations, bool Submit);
 public sealed record ListWeeklyChecklistsQuery(UserId Actor, string StoreId, string? Status, DateOnly? FromWeek, DateOnly? ToWeek, int Page, int PageSize);
 
@@ -22,8 +24,11 @@ public sealed record WeeklySafetyChecklistResource(string Id, string StoreId, st
     DateTime UpdatedAtUtc, DateTime? SubmittedAtUtc, IReadOnlyList<string> MissingFields, bool SubmissionRequested = false);
 public sealed record ChecklistTemplateResource(IReadOnlyList<ChecklistItemDefinition> Items, IReadOnlyList<string> Results);
 
-/// <summary>The record conflicts with an existing one (submitted checklist).</summary>
-public sealed class ComplianceConflictException(string message) : Exception(message);
+/// <summary>The record conflicts with an existing one (submitted checklist, duplicate inspector...). <c>ErrorCode</c> is null for the generic conflict.</summary>
+public sealed class ComplianceConflictException(string message, string? errorCode = null) : Exception(message)
+{
+    public string? ErrorCode { get; } = errorCode;
+}
 
 /// <summary>Weekly electrical safety checklists of a store.</summary>
 public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComplianceRecordsRepository repository,
@@ -36,18 +41,21 @@ public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComp
     {
         await stores.Profile(command.Actor, command.StoreId, ct);
         var now = DateTime.UtcNow;
+        var inspector = await ResolveInspector(command, ct);
         var items = (command.Items ?? []).Select(i => new ChecklistItem(i.Code, "", i.Result, i.Notes)).ToList();
         WeeklySafetyChecklist checklist;
         if (command.ChecklistId == null)
         {
-            checklist = WeeklySafetyChecklist.Start(command.StoreId, command.InspectorStaffId, command.InspectorName,
+            inspector ??= await DefaultInspector(command.StoreId, ct)
+                ?? throw new ArgumentException("An inspector is required: send inspectorId, or inspectorStaffId and inspectorName, or save a default inspector.");
+            checklist = WeeklySafetyChecklist.Start(command.StoreId, inspector.Value.StaffId, inspector.Value.Name,
                 command.WeekOf ?? DateOnly.FromDateTime(now), items, command.Observations, command.Submit, command.Actor.Value, now);
             repository.Add(checklist);
         }
         else
         {
             checklist = await repository.FindChecklist(command.StoreId, command.ChecklistId, ct) ?? throw new HierarchyNotFoundException();
-            try { checklist.Revise(command.InspectorStaffId, command.InspectorName, items, command.Observations, command.Submit, now); }
+            try { checklist.Revise(inspector?.StaffId ?? checklist.InspectorStaffId, inspector?.Name ?? checklist.InspectorName, items, command.Observations, command.Submit, now); }
             catch (ChecklistLockedException e) { throw new ComplianceConflictException(e.Message); }
         }
         await repository.Save(ct);
@@ -59,6 +67,27 @@ public sealed class SafetyChecklistService(ComplianceStoreProfiles stores, IComp
                 : $"Safety checklist {checklist.WeekLabel} saved as draft ({checklist.MissingFields.Count} missing fields)",
             "Checklist", checklist.Id, checklist.WeekLabel, null, command.StoreId));
         return Resource(checklist) with { SubmissionRequested = command.Submit };
+    }
+
+    /// <summary>The inspector named by the request, or null when it names none.</summary>
+    private async Task<(string StaffId, string Name)?> ResolveInspector(SaveWeeklyChecklistCommand command, CancellationToken ct)
+    {
+        var hasStaffId = !string.IsNullOrWhiteSpace(command.InspectorStaffId);
+        var hasName = !string.IsNullOrWhiteSpace(command.InspectorName);
+        if (command.InspectorId != null)
+        {
+            if (hasStaffId || hasName) throw new ArgumentException("Send either inspectorId or inspectorStaffId with inspectorName, not both.");
+            var saved = await repository.FindInspector(command.StoreId, command.InspectorId, ct) ?? throw new HierarchyNotFoundException();
+            return (saved.StaffCode, saved.FullName);
+        }
+        if (hasStaffId != hasName) throw new ArgumentException("inspectorStaffId and inspectorName must be sent together.");
+        return hasStaffId ? (command.InspectorStaffId!, command.InspectorName!) : null;
+    }
+
+    private async Task<(string StaffId, string Name)?> DefaultInspector(string storeId, CancellationToken ct)
+    {
+        var inspector = (await repository.ListInspectors(storeId, ct)).FirstOrDefault(i => i.IsDefault);
+        return inspector == null ? null : (inspector.StaffCode, inspector.FullName);
     }
 
     public async Task<PagedResult<WeeklySafetyChecklistResource>> Handle(ListWeeklyChecklistsQuery query, CancellationToken ct)
