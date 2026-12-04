@@ -69,6 +69,10 @@ public static class ErrorCodes
     public const string IdempotencyKeyReused = "IDEMPOTENCY_KEY_REUSED";
     /// <summary>The anomaly report already holds the maximum number of photos (409).</summary>
     public const string PhotoLimitReached = "PHOTO_LIMIT_REACHED";
+    /// <summary>The store already has an inspector with this staff code (409).</summary>
+    public const string InspectorAlreadyRegistered = "INSPECTOR_ALREADY_REGISTERED";
+    /// <summary>The store already holds the maximum number of saved inspectors (409).</summary>
+    public const string InspectorLimitReached = "INSPECTOR_LIMIT_REACHED";
     /// <summary>The incident was resolved longer ago than the photo attach window (409).</summary>
     public const string PhotoWindowClosed = "PHOTO_WINDOW_CLOSED";
 

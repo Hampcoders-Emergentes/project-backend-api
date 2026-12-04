@@ -11,6 +11,12 @@ public interface IComplianceRecordsRepository
     Task<int> CountChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, CancellationToken ct);
     Task<List<WeeklySafetyChecklist>> ListChecklists(string storeId, string? status, DateOnly? fromWeek, DateOnly? toWeek, int skip, int take, CancellationToken ct);
 
+    void Add(ChecklistInspector inspector);
+    Task<ChecklistInspector?> FindInspector(string storeId, string inspectorId, CancellationToken ct);
+    /// <summary>All inspectors of the store (tracked), default first, then by name.</summary>
+    Task<List<ChecklistInspector>> ListInspectors(string storeId, CancellationToken ct);
+    void Remove(ChecklistInspector inspector);
+
     void Add(OhsReport report);
     Task<OhsReport?> FindReport(string storeId, string reportId, CancellationToken ct);
     /// <summary>Report metadata only (no file content), newest first.</summary>
