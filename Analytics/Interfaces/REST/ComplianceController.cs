@@ -21,18 +21,21 @@ public sealed record ChecklistItemInputResource([Required, StringLength(40)] str
     [StringLength(500)] string? Notes);
 
 /// <param name="ChecklistId">Draft to revise; omit to start a new checklist.</param>
+/// <param name="InspectorId">Saved inspector (see compliance/inspectors) to record. Send it, or InspectorStaffId with InspectorName, not both.
+/// With none of them a new checklist uses the store's default inspector and a draft keeps its current one.</param>
 /// <param name="Status">DRAFT (default) saves progress; SUBMITTED finalizes the inspection when every item is answered (failed
 /// items with notes), otherwise the checklist is kept as DRAFT and the response lists missingFields.</param>
 /// <param name="WeekOf">Any date of the inspected week (defaults to today).</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveChecklistResource(
     [StringLength(42)] string? ChecklistId,
-    [Required, StringLength(60)] string InspectorStaffId,
-    [Required, StringLength(120)] string InspectorName,
+    [StringLength(60)] string? InspectorStaffId,
+    [StringLength(120)] string? InspectorName,
     DateOnly? WeekOf,
     [Required, MaxLength(50)] IReadOnlyList<ChecklistItemInputResource> Items,
     [StringLength(2000)] string? Observations,
-    [StringLength(20)] string Status = "DRAFT");
+    [StringLength(20)] string Status = "DRAFT",
+    [StringLength(42)] string? InspectorId = null);
 
 
 
@@ -72,7 +75,7 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
         {
             var status = (body.Status ?? "DRAFT").Trim().ToUpperInvariant();
             if (status is not ("DRAFT" or "SUBMITTED")) throw new ArgumentException("status must be DRAFT or SUBMITTED.");
-            return records.Handle(new SaveWeeklyChecklistCommand(actor.Id, storeId, body.ChecklistId, body.InspectorStaffId, body.InspectorName,
+            return records.Handle(new SaveWeeklyChecklistCommand(actor.Id, storeId, body.ChecklistId, body.InspectorId, body.InspectorStaffId, body.InspectorName,
                 body.WeekOf, body.Items.Select(i => new ChecklistItemInput(i.Code, i.Result, i.Notes)).ToList(), body.Observations,
                 status == "SUBMITTED"), HttpContext.RequestAborted);
         });
@@ -152,7 +155,7 @@ public sealed class ComplianceController(SafetyChecklistService records, Complia
         if (HttpContext.Items["User"] is not User actor) return Unauthorized();
         try { var value = await action(actor); return created != null ? created(value) : Ok(value); }
         catch (HierarchyNotFoundException notFound) { return NotFound(ErrorBodies.Coded("Resource not found.", notFound.ErrorCode)); }
-        catch (ComplianceConflictException e) { return Conflict(new { message = e.Message }); }
+        catch (ComplianceConflictException e) { return Conflict(e.ErrorCode == null ? new { message = e.Message } : ErrorBodies.Coded(e.Message, e.ErrorCode)); }
         catch (ReportGenerationTimeoutException e)
         {
             Response.Headers.RetryAfter = "30";
